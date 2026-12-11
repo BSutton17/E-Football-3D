@@ -78,7 +78,8 @@ This is the first thing the user reads when they come back, so be specific and h
   - **The opening kickoff** from the broadcast camera, on desktop and phone.
   - **The final box score on desktop:** a 0-0 overtime tie in a 10-second-quarter test game. That shot
     showed the scorebug still saying "Kickoff" after the final, which is now fixed.
-  - The phone final-screen shot was still running when I wrote this; see the end of this entry.
+  - **The phone final box score** (844×390, 8-second-quarter test game, 0-0 after overtime): all 9 rows
+    fit, including penalties, and the scorebug no longer says "Kickoff" after the final.
 
 ### Known weak spots and not built
 
