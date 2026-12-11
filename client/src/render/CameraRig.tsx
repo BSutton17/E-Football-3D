@@ -12,6 +12,10 @@ const tmp = { x: 0, y: 0, z: 0 }
 const TOP_VIEW = new URLSearchParams(location.search).get('cam') === 'top'
 // Dev: ?cam=side watches the line of scrimmage from just off the field (to check stances and animation).
 const SIDE_VIEW = new URLSearchParams(location.search).get('cam') === 'side'
+// Dev: ?cam=wide (high over a corner, like an aerial photo) and ?cam=stands (a lower-bowl seat at the
+// 10) to check stadiums against photos (D53).
+const WIDE_VIEW = new URLSearchParams(location.search).get('cam')
+const GAP_X = 18 // a few rows up the sideline stands
 const look = new THREE.Vector3()
 
 export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPerson: boolean }) {
@@ -31,6 +35,16 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
       // Dev: look straight down at the whole field (?cam=top) to check the markings.
       camera.position.set(26.67, 128, 60)
       camera.rotation.set(-Math.PI / 2, 0, 0)
+      return
+    }
+    if (WIDE_VIEW === 'wide') {
+      camera.position.set(-95, 85, -60)
+      camera.lookAt(26.67, 0, 60)
+      return
+    }
+    if (WIDE_VIEW === 'stands') {
+      camera.position.set(-GAP_X, 4.2, 22)
+      camera.lookAt(40, 6, 60)
       return
     }
     if (SIDE_VIEW && s.play) {

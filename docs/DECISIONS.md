@@ -1029,3 +1029,39 @@ at once.
 
 **Checked:** `scripts/drive-layout.mjs` drags ACTION and SPRINT in the editor, checks the saved layout,
 then starts a game. The phone screenshot shows CATCH and SPRINT in their new spots.
+
+## D53: The Bengals' stadium from the user's photos (user request)
+
+The user sent three photos of the Bengals' home stadium: an aerial, a top-down view and a seat view.
+The CIN style now copies its signature shapes. Like every stadium here, it's built from shapes in code,
+with no names, logos or downloaded art. The end zones read "CINCINNATI" and "BENGALS", the home city
+and name the game already uses.
+
+**What's in it:**
+- **Crescent canopies** over both sideline upper decks: white fabric, deepest at midfield and pulling
+  back toward the ends, on bowstring steel ribs. Masts run down behind the stands, and banks of lights
+  sit on the front edge. The usual light towers are left out because the canopy carries the lights.
+- **Three sideline decks.** The ends are low (15 rows) and open, so the sky shows over them, as in the
+  photos.
+- **A lower bowl that wraps the corners,** with seats and fans, so the ends join the sidelines.
+- **Dark green seats** and a black wall around the field.
+- **A video board above the north end**, on legs, with a texture: replay window, stat panels, and a
+  striped band in the home colors.
+- **Orange and black tiger-striped end zones** (slanted, tapered stripes) with the name outlined.
+
+**How it's built:** `StadiumStyle` gained optional fields: `canopy: 'crescent'`, `endRows`, `corners`,
+`board`, `stripes`, `seats`, `wall`. Every other stadium leaves them unset and looks exactly as before.
+I compared a KC screenshot before and after. So any other stadium can get its own signature details
+the same way, from photos.
+
+**A fix on the way:** `mergeGeos` (`Field.tsx`) dropped texture coordinates, so the board's screen showed
+one flat color. It now keeps UVs when every part has them. Nothing else merged had UVs, so nothing
+else changed.
+
+**Dev cameras:** `?cam=wide` (an aerial from the corner) and `?cam=stands` (a lower-bowl seat), next to
+the existing `side` and `top`.
+
+**Not done:**
+- The white exterior shell and the river and skyline outside. The in-game camera never sees outside
+  the bowl.
+- Seat-color patterns.

@@ -1,4 +1,4 @@
-// Each team's home stadium, as a style for the procedural bowl (D39): not a replica, but the things you
+// Each team's home stadium, as a style for the procedural bowl (D39, D53): not a replica, but the things you
 // notice first. Is there a roof (fixed dome, retractable roof shown open, or a canopy over the stands)?
 // How many decks, split by suite levels? What color are the seats? Roof types and deck counts are public
 // facts about each venue as of the 2026 season; no names, logos or art are used.
@@ -11,6 +11,23 @@ export interface StadiumStyle {
   tiers: 1 | 2 | 3
   /** A light, see-through roof (a translucent fixed roof) instead of a solid one. */
   bright?: boolean
+  // ── Signature details (from the user's photos, D53). All optional: a stadium without them is the
+  //    generic bowl in its style.
+  /** Seat color, when it isn't the home color (Cincinnati's are dark green). */
+  seats?: string
+  /** How a canopy roof looks: a flat slab over each sideline (default), or a crescent of white fabric on
+   *  exposed white steel ribs, high over each sideline's upper deck, lights along its front edge. */
+  canopy?: 'slab' | 'crescent'
+  /** Rows in the end-zone stands (default: as many as the sidelines). Shorter ends = open ends. */
+  endRows?: number
+  /** The lower bowl wraps around the corners. */
+  corners?: boolean
+  /** A big video board above the end-zone stands: at the z=120 end ('north'), z=0 ('south') or both. */
+  board?: 'north' | 'south' | 'both'
+  /** End zones painted in diagonal stripes of the team's two colors (instead of one solid color). */
+  stripes?: boolean
+  /** The wall around the field (default: the seat color). */
+  wall?: string
 }
 
 const S = (roof: Roof, tiers: 1 | 2 | 3, bright = false): StadiumStyle => ({ roof, tiers, bright })
@@ -22,7 +39,10 @@ const STADIUMS: Record<string, StadiumStyle> = {
   BUF: S('canopy', 3), // the new stadium (2026): a canopy over most of the seats
   CAR: S('open', 2),
   CHI: S('open', 2),
-  CIN: S('open', 2),
+  // From the user's photos: white crescent canopies on white truss ribs over both sideline upper decks,
+  // three decks on the sides and lower open ends, a bowl that wraps the corners, green seats, a video
+  // board over the north end, striped end zones and a black field wall.
+  CIN: { roof: 'canopy', tiers: 3, canopy: 'crescent', seats: '#24443a', endRows: 15, corners: true, board: 'north', stripes: true, wall: '#141414' },
   CLE: S('open', 2),
   DAL: S('retract', 3),
   DEN: S('open', 3),

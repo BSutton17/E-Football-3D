@@ -11,6 +11,45 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-11 (night): Click actions, kickoffs, phone button layout, the Bengals' stadium
+
+**Built** (details and numbers are in DECISIONS D50–D53):
+- **Controls** (D50):
+  - Click is the action: Ready before the snap on defense, a block attempt on blocking plays (also
+    when blocking for a returner), and a diving tackle near the carrier.
+  - Dive moved to E and free look to Q. Both are rebindable, and old default bindings migrate.
+  - Backpedal (62%) and shuffle (70%) are slower than running forward.
+  - Free look (Q, or the LOOK toggle on a phone) turns the hips to the run direction while the camera
+    keeps watching the QB.
+- **Kickoffs** (D51):
+  - Landing spots follow the user's numbers. Over 400 kicks: 23% in the end zone, 51.5% at 0–10, 24% at
+    10–20, 1.5% outside the landing zone.
+  - Fixed a defender kicking off instead of the kicker.
+  - "Interception → kickoff" was not reproduced: 20 interceptions in 14 games, all first downs. A
+    regression test was added.
+- **Phone buttons** (D52): Settings → Display → Phone buttons → Arrange… lets you drag every button,
+  scale them all with a Size slider, and reset.
+- **The Bengals' stadium** (D53), from the user's photos: crescent canopies on steel ribs, three
+  sideline decks, low open ends, a lower bowl wrapping the corners, green seats, a black wall, a video
+  board at the north end, and tiger-striped end zones.
+
+**Checked:**
+- `tsc` for sim and client: clean.
+- `npx vitest run`: 18 files, 131 tests, all pass.
+- `npm run build`: OK.
+- Screenshots I looked at:
+  - CIN in game at 1280×720 and 844×390 touch;
+  - CIN from above, from the stands, and wide aerial;
+  - KC at 1280×720, to confirm the other stadiums are unchanged;
+  - the layout editor and a phone game with moved buttons (`scripts/drive-layout.mjs`);
+  - D50 controls (`scripts/drive-d50.mjs`).
+
+**Unfinished:**
+- The screen test's limit was loosened (D51, explained there).
+- The Bengals' stadium has no exterior or skyline.
+- Other stadiums are still the generic style. Photos of them would let each get its own signature
+  shapes the same way.
+
 ## 2026-12-11 (late evening): Holding, deceleration, the computer QB, return blocking, receivers
 
 **Built** (details and numbers are in DECISIONS D45–D49):

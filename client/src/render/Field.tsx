@@ -4,6 +4,7 @@ import { FIELD } from '@efb/sim'
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { TEAM_COLORS } from './teamColors'
+import { stadiumFor } from './stadiums'
 
 const PPY = 19.2 // canvas pixels per yard (1024 px across 53.33 yd)
 
@@ -31,8 +32,10 @@ function makeFieldTexture(maxAniso: number): THREE.CanvasTexture {
   }
   // End zones in team colors with the team name. z=0 end zone belongs to HOME, z=120 to AWAY.
   // Both end zones are the home team's, as in the NFL: the city in one, the nickname in the other.
-  endZone(g, 0, TEAM_COLORS[0].endZone, TEAM_COLORS[0].city, 0, W)
-  endZone(g, 110, TEAM_COLORS[0].endZone, TEAM_COLORS[0].nick, Math.PI, W)
+  // Some stadiums stripe them in the team's two colors (D53).
+  const stripe = stadiumFor(TEAM_COLORS[0].name).stripes ? TEAM_COLORS[0].fans[2] ?? '#111111' : null
+  endZone(g, 0, TEAM_COLORS[0].endZone, TEAM_COLORS[0].city, 0, W, stripe)
+  endZone(g, 110, TEAM_COLORS[0].endZone, TEAM_COLORS[0].nick, Math.PI, W, stripe)
   // Yard numbers: 6 ft tall, tops ~9 yd from each sideline, bottoms toward the sideline.
   g.fillStyle = 'rgba(255,255,255,0.92)'
   g.font = `bold ${Math.round(2.0 * PPY * 1.25)}px Arial, Helvetica, sans-serif`
@@ -82,9 +85,38 @@ function numberAt(g: CanvasRenderingContext2D, x: number, y: number, label: stri
   g.textAlign = 'center'
 }
 
-function endZone(g: CanvasRenderingContext2D, z0: number, color: string, name: string, rot: number, W: number) {
+function endZone(g: CanvasRenderingContext2D, z0: number, color: string, name: string, rot: number, W: number, stripe: string | null = null) {
   g.fillStyle = color
   g.fillRect(0, z0 * PPY, W, 10 * PPY)
+  if (stripe) {
+    // Slanted stripes that taper to a point, wide end at alternating sides (a striped-cat look).
+    g.save()
+    g.beginPath()
+    g.rect(0, z0 * PPY, W, 10 * PPY)
+    g.clip()
+    g.fillStyle = stripe
+    const step = 3.4 * PPY
+    let k = 0
+    for (let x = -12 * PPY; x < W + 12 * PPY; x += step, k++) {
+      const top = z0 * PPY
+      const bot = (z0 + 10) * PPY
+      const wide = (1.15 + ((k * 37) % 5) * 0.12) * PPY
+      const lean = 4.5 * PPY
+      g.beginPath()
+      if (k % 2 === 0) {
+        g.moveTo(x, bot)
+        g.lineTo(x + wide, bot)
+        g.lineTo(x + lean + wide * 0.15, top + 1.5 * PPY)
+      } else {
+        g.moveTo(x + lean, top)
+        g.lineTo(x + lean + wide, top)
+        g.lineTo(x + wide * 0.85, bot - 1.5 * PPY)
+      }
+      g.closePath()
+      g.fill()
+    }
+    g.restore()
+  }
   g.save()
   g.translate(W / 2, (z0 + 5) * PPY)
   g.rotate(rot)
@@ -98,6 +130,11 @@ function endZone(g: CanvasRenderingContext2D, z0: number, color: string, name: s
   }
   g.textAlign = 'center'
   g.textBaseline = 'middle'
+  if (stripe) {
+    g.lineWidth = Math.max(4, px * 0.09)
+    g.strokeStyle = stripe
+    g.strokeText(name, 0, 0)
+  }
   g.fillText(name, 0, 0)
   g.restore()
 }
@@ -169,7 +206,7 @@ function makeGoalpost(): THREE.BufferGeometry {
 }
 
 export function mergeGeos(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  // Minimal merge for non-indexed + indexed geometries with position/normal only.
+  // Minimal merge for non-indexed + indexed geometries: position, normal, and uv when all have it.
   let vCount = 0
   let iCount = 0
   const prepared = geos.map((g) => {
@@ -180,12 +217,15 @@ export function mergeGeos(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
   })
   const pos = new Float32Array(vCount * 3)
   const nor = new Float32Array(vCount * 3)
+  // UVs survive only when every part has them (the video board's screen needs its texture).
+  const uv = prepared.every((g) => g.attributes.uv) ? new Float32Array(vCount * 2) : null
   const idx = new Uint32Array(iCount)
   let vo = 0
   let io = 0
   for (const g of prepared) {
     pos.set(g.attributes.position.array as Float32Array, vo * 3)
     if (g.attributes.normal) nor.set(g.attributes.normal.array as Float32Array, vo * 3)
+    if (uv) uv.set(g.attributes.uv.array as Float32Array, vo * 2)
     if (g.index) {
       const a = g.index.array
       for (let i = 0; i < a.length; i++) idx[io + i] = a[i] + vo
@@ -199,6 +239,7 @@ export function mergeGeos(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry()
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3))
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
+  if (uv) out.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   out.setIndex(new THREE.BufferAttribute(idx, 1))
   return out
 }
