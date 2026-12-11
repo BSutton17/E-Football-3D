@@ -442,13 +442,20 @@ export function tackles(s: GameState, inputs: Inputs, rng: RngState): void {
     }
     c.downT = 1.4
     d.downT = Math.max(d.downT, 0.8)
-    // Falling forward: a runner hit from the side or behind goes down in the direction he was running;
-    // a square hit stops him where he stands (or drives him back).
+    // Yards after contact (D30): the two bodies meet like an inelastic collision along the runner's
+    // path. The pile keeps the net momentum for a moment, the runner leans and drives (run power), and a
+    // hit from the side or behind can't stop him square. A back at full speed drives a linebacker's
+    // square tackle 1–2 yards; a big hit from a fast safety stops him where he stands.
     const cs = hypot2(c.vx, c.vz)
     if (cs > 0.5) {
-      const fall = clamp((res.angle === 'square' ? -0.3 : res.angle === 'side' ? 0.6 : 1.0) + cs * 0.12 + (c.mass - d.mass) / 200, -0.8, 2.2)
-      c.x += (c.vx / cs) * fall
-      c.z += (c.vz / cs) * fall
+      const ux = c.vx / cs
+      const uz = c.vz / cs
+      const against = Math.max(0, -(d.vx * ux + d.vz * uz)) // tackler's speed into the runner's path
+      const net = (c.mass * cs - d.mass * against) / (c.mass + d.mass)
+      const drive = c.ai.tag === 'QB' ? 0.1 : 0.25 + (Math.max(c.r.runPower, c.r.strength * 0.85) / 99) * 0.45
+      const fall = clamp(net * 0.35 + drive + (res.angle === 'side' ? 0.35 : res.angle === 'behind' ? 0.7 : 0), -0.8, 3)
+      c.x += ux * fall
+      c.z += uz * fall
     }
     emit(s, 'hit', d.id, c.id, res.impact.toFixed(2))
     const sack = c.ai.tag === 'QB' && !play.passThrown && !play.handedOff && (c.z - play.losZ) * play.dir < 0 && !play.isRun

@@ -161,6 +161,14 @@ for (const [id, af] of Object.entries(AUTH_FORMATIONS)) {
     underCenter: false,
     group: af.category === 'pistol' ? 'Pistol' : 'Shotgun',
     slots,
-    spots: af.spots.map(([slot, dx, depth]) => ({ role: slots[slot], pos: POS_OF[slot.slice(0, 2)] ?? 'WR', dx, depth })),
+    spots: af.spots.map(([slot, dx, depth]) => {
+      // A gun back offset from the QB stands where the core shotgun sets put him (1.6 yd beside the QB,
+      // level with him): E-Football-Two drew him ~3 yd wide and a yard deeper, which made every handoff
+      // late (D30). Pistol backs (straight behind) and backs split out wide keep their spot.
+      const backfield = slot === 'RB1' && depth >= 3 && Math.abs(dx) < 5 && Math.abs(dx) > 0.6
+      return backfield
+        ? { role: slots[slot], pos: 'RB' as Pos, dx: Math.sign(dx) * 1.6, depth: af.category === 'pistol' ? 4 : 5 }
+        : { role: slots[slot], pos: POS_OF[slot.slice(0, 2)] ?? 'WR', dx, depth }
+    }),
   }
 }

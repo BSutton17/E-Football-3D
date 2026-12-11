@@ -86,41 +86,61 @@ export function thinkPassPro(s: GameState, p: Player): void {
 }
 
 /**
- * The run-blocking call for everyone at once: defenders in the box, most dangerous to the hole first,
- * each get the blocker who can reach him best (linemen take the front, the lead blocker and climbing
- * linemen take linebackers). Receivers take the nearest defensive backs. One box defender is usually
- * left over: the back reads him.
+ * The run-blocking call for everyone at once, in the order a real line makes it (D30):
+ *   1. Linemen take the defensive front (anyone within 2.2 yards of the line in the box), with the
+ *      closest blocker/defender pairs matched first, so nobody walks past the man in front of him.
+ *   2. Whoever is left (uncovered linemen, the pullers and the lead back) climbs to the linebackers
+ *      nearest the hole, or picks up a front man nobody got.
+ *   3. Receivers take the nearest defensive backs.
+ * One defender is usually left over, normally the backside end: the back runs away from him.
  */
 function assignRunBlocks(s: GameState, team: number, holeX: number): void {
   const play = s.play!
   const blockers = s.players.filter((p) => p.onField && p.team === team && p.ai.role === 'runBlock' && p.downT <= 0)
   const defs = s.players.filter((d) => d.onField && d.team !== team && d.downT <= 0)
-  const threat = (d: Player) => Math.abs(d.x - holeX) + Math.max(0, (d.z - play.losZ) * play.dir) * 0.6
-  defs.sort((a, b) => threat(a) - threat(b))
   const free = new Set(blockers.map((b) => b.id))
+  const taken = new Set<number>()
   const isLine = (b: Player) => b.ai.tag.startsWith('OL') || b.pos === 'TE'
-  for (const d of defs) {
-    const depth = (d.z - play.losZ) * play.dir
-    let best: Player | null = null
-    let bc = 9
-    for (const b of blockers) {
-      if (!free.has(b.id)) continue
-      const wide = !isLine(b) && b.ai.flag !== 2 // receivers
-      if (wide && Math.abs(d.x - b.x) > 9) continue
-      let c = Math.abs(d.x - b.x) + Math.abs(depth) * 0.25
-      if (b.ai.flag === 1 || b.ai.flag === 2) c = Math.abs(d.x - holeX) * 0.6 + (depth > 2 ? 0 : 3) // pullers/lead: second level at the hole
-      if (b.engaged === d.id) c -= 4
-      else if (b.ai.target === d.id) c -= 2.5 // stick with your man
-      if (c < bc) {
-        bc = c
-        best = b
-      }
+  const isWide = (b: Player) => !isLine(b) && b.ai.flag !== 2
+  const depthOf = (d: Player) => (d.z - play.losZ) * play.dir
+  const sticky = (b: Player, d: Player) => (b.engaged === d.id ? -4 : b.ai.target === d.id ? -2.5 : 0)
+  /** Match blockers to defenders cheapest pair first (cost Infinity = not allowed). */
+  const match = (bs: Player[], ds: Player[], cost: (b: Player, d: Player) => number) => {
+    const pairs: { b: Player; d: Player; c: number }[] = []
+    for (const b of bs) for (const d of ds) {
+      const c = cost(b, d)
+      if (Number.isFinite(c)) pairs.push({ b, d, c: c + sticky(b, d) })
     }
-    if (best) {
-      best.ai.target = d.id
-      free.delete(best.id)
+    pairs.sort((x, y) => x.c - y.c)
+    for (const { b, d } of pairs) {
+      if (!free.has(b.id) || taken.has(d.id)) continue
+      b.ai.target = d.id
+      free.delete(b.id)
+      taken.add(d.id)
     }
   }
+  const box = (d: Player) => Math.abs(d.x - s.sit.ballX) < 10 || Math.abs(d.x - holeX) < 6
+  // A pressed corner near the box isn't part of the front: he's on a receiver.
+  const front = defs.filter((d) => depthOf(d) < 2.2 && box(d) && d.pos !== 'CB')
+  const second = defs.filter((d) => !front.includes(d) && depthOf(d) < 9 && box(d))
+  // 1. The front, by the linemen who aren't pulling.
+  match(blockers.filter((b) => isLine(b) && b.ai.flag === 0), front, (b, d) => {
+    const dx = Math.abs(d.x - b.x)
+    return dx > 6 ? Infinity : dx
+  })
+  // 2. The second level (and any front man still free), by everyone else who blocks inside.
+  match(blockers.filter((b) => !isWide(b) && free.has(b.id)), [...front.filter((d) => !taken.has(d.id)), ...second], (b, d) => {
+    const depth = depthOf(d)
+    if (b.ai.flag === 1 || b.ai.flag === 2) return Math.abs(d.x - holeX) * 0.6 + (depth > 2 ? 0 : 1.5) // pullers/lead: at the hole
+    // Linebackers first, the ones who can get to the hole first; a DB in the box only if nobody's left.
+    const c = Math.abs(d.x - b.x) + Math.abs(depth) * 0.3 + Math.abs(d.x - holeX) * 0.45 + (d.pos === 'CB' || d.pos === 'S' ? 3 : 0)
+    return c > 12 ? Infinity : c
+  })
+  // 3. Receivers on the nearest defensive backs.
+  match(blockers.filter((b) => isWide(b) && free.has(b.id)), defs.filter((d) => !taken.has(d.id)), (b, d) => {
+    const c = hypot2(d.x - b.x, (d.z - b.z) * 0.7)
+    return Math.abs(d.x - b.x) > 9 ? Infinity : c
+  })
   for (const b of blockers) {
     if (free.has(b.id)) b.ai.target = -1
     b.ai.t = 0.45

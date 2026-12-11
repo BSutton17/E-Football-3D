@@ -477,3 +477,44 @@ in a 5-minute quarter (`lateSecs` in flow.ts, never below 20 s).
   - Your own players are highlighted.
 - **Text uses names everywhere:** tackles, sacks, fair catches, downed punts, recoveries, and the
   fouling player in penalty text.
+
+## D30: AI tuning — run blocking, gun handoffs, yards after contact, the hot read (2026-12-11, run 2)
+
+Measured with headless labs (6 seeds × 200 plays, CPU vs CPU). The scratch lab files were not kept;
+`sim/test/lab.ts` has the harness.
+
+| | before | after |
+|---|---|---|
+| Rush yards per carry | 2.39 | ~2.85 (core inside zone ~5.5, power ~4.5) |
+| Sack rate | 13.3% | ~5.1% |
+| Completion % | 66.8 | ~62–67 |
+| Yards per attempt | 8.1 | ~7.0–7.7 |
+
+- **Run blocking assignment, in three passes** (`assignRunBlocks`):
+  1. Linemen take the front, cheapest pairs first.
+  2. Then the second level (linebackers by threat to the hole; DBs only if nobody else).
+  3. Then receivers on DBs.
+  - The old greedy "most dangerous defender first" sent linemen to the linebackers and left the
+    defensive ends unblocked: DEs had been making 100 tackles, 64 of them never blocked, at −0.5 yd.
+  - A pressed corner no longer counts as part of the front.
+- **Gun back alignment.** E-Football-Two's formations put the back 3 yd beside the QB and a yard deeper.
+  He's now at 1.6 yd and level with the QB, like the core shotgun sets. The mesh moved from 1.2 s to
+  0.4 s after the snap.
+  - "Empty" formations (RB1 split wide) no longer get run plays: their QB "runs" averaged −4.3.
+  - Gun outside zone aims at 5.5, not 7.5.
+- **Yards after contact.** The tackle is an inelastic collision along the runner's path:
+  - fall = net momentum × 0.35 + drive (run power) + angle bonus;
+  - a back at full speed falls 1–2 yd forward through a linebacker's square hit;
+  - a big hit from a fast safety stops him.
+- **QB vs the blitz.** `rushArrival()` gives the seconds until the nearest free rusher arrives, at his
+  closing speed.
+  - Under feel + 0.3 s, the QB takes what's open sooner (the hot read). Under feel, he takes his best
+    option, a throwaway or a scramble.
+  - Feel is 0.12–0.42 s, by awareness.
+  - On some plays the QB is locked on his read and doesn't feel the rush: about 28% at 60 awareness and
+    about 35% at 82. This is where sacks come from.
+  - Before: cover 0 gave up a sack on 86% of dropbacks.
+- **Still weak:** the backside linebacker is usually unblocked (by design, 6 blockers v 7) and makes
+  many tackles at 0–2 yd. Counters from the core book are still poor (~0 ypc). The next steps would be a
+  double-team-then-climb for the point-of-attack linemen, and a linebacker read delay (shuffle before
+  filling).

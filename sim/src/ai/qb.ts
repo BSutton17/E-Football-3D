@@ -97,6 +97,25 @@ export function pressureOn(s: GameState, qb: Player): number {
   return best
 }
 
+/**
+ * Seconds until the nearest free rusher gets to the QB, at the speed he's closing (D30). A blitzer
+ * 6 yards away at full speed is as urgent as a lineman 2 yards away: this is what makes the QB throw
+ * hot instead of taking a sack.
+ */
+export function rushArrival(s: GameState, qb: Player): number {
+  let best = 9
+  for (const d of s.players) {
+    if (!d.onField || d.team === qb.team || d.downT > 0 || d.engaged >= 0) continue
+    const dx = qb.x - d.x
+    const dz = qb.z - d.z
+    const dist = hypot2(dx, dz) || 0.01
+    const closing = (d.vx * dx + d.vz * dz) / dist
+    if (dist > 9) continue
+    best = Math.min(best, Math.max(0, dist - 1.1) / Math.max(2.5, closing))
+  }
+  return best
+}
+
 export type QbDecision = { kind: 'none' } | { kind: 'throw'; plan: ThrowPlan } | { kind: 'scramble' } | { kind: 'throwAway' }
 
 /** The computer QB's movement + decision for this tick (the caller executes a throw). */
@@ -198,12 +217,20 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
       bestOpen = pOpen
     }
   }
-  const want = Math.max(1.2, 10 - 3 * Math.max(0, t - 1.0)) * (pressure < 2.5 ? 0.5 : 1)
-  if (bestPlan && bestValue >= want && bestOpen > 0.42) return { kind: 'throw', plan: bestPlan }
+  // A free rusher on the way: the hot read. Take what's there sooner (and a smart QB senses it sooner).
+  // Some plays he's locked on his read and never feels the free man coming (more often for a low-
+  // awareness QB): that's where most sacks come from. Decided once per play from its noise seed.
+  const lockP = 0.62 - (qb.r.awareness / 99) * 0.32
+  const lockedOn = 1 / (1 + Math.exp(-1.702 * hashGauss(play.noise, 9001))) < lockP
+  const arrive = lockedOn ? 9 : rushArrival(s, qb)
+  const feel = 0.12 + (qb.r.awareness / 99) * 0.3 // 0.12–0.42 s of warning
+  const hot = arrive < feel + 0.3
+  const want = Math.max(1.2, 10 - 3 * Math.max(0, t - 1.0)) * (pressure < 2.5 || hot ? 0.45 : 1)
+  if (bestPlan && bestValue >= want && bestOpen > (hot ? 0.3 : 0.42)) return { kind: 'throw', plan: bestPlan }
   // Under real pressure: best available if it's not suicidal; else a mobile QB with a lane takes off;
   // a smart one throws it away; others hang on (and may take the sack).
   const lane = scrambleLane(s, qb)
-  if (pressure < 2.4 && t > 1.0) {
+  if ((pressure < 2.4 || arrive < feel) && t > 0.8) {
     if (bestPlan && bestPlan.margin > -0.6) return { kind: 'throw', plan: bestPlan }
     if (lane && qb.r.speed >= 78) return { kind: 'scramble' }
     if (qb.r.awareness >= 60) return { kind: 'throwAway' }

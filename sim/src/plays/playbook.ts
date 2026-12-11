@@ -143,7 +143,9 @@ export const PLAYBOOK: OffPlay[] = [
 // ── E-Football-Two's authored pass plays (131), plus a run from each of its formations ───────────────
 const RUN_SCHEMES: { scheme: 'insideZone' | 'outsideZone' | 'counter' | 'draw'; name: string; hole: number; blurb: string; pullers?: number[] }[] = [
   { scheme: 'insideZone', name: 'Inside Zone', hole: 2.4, blurb: 'Zone step playside; the back reads the first down lineman past the center.' },
-  { scheme: 'outsideZone', name: 'Outside Zone', hole: 7.5, blurb: 'Stretch to the edge, one cut up the first crease.' },
+  // From the gun the back starts beside the QB, so the stretch aims just outside the tackle (5.5), not
+  // at the under-center 7.5 he'd never reach in time.
+  { scheme: 'outsideZone', name: 'Outside Zone', hole: 5.5, blurb: 'Stretch to the edge, one cut up the first crease.' },
   { scheme: 'draw', name: 'HB Draw', hole: 0.8, blurb: 'Show pass, let the rush run upfield, late handoff up the middle.' },
   { scheme: 'counter', name: 'Counter', hole: 3.4, pullers: [1], blurb: 'Step one way, follow the pulling guard back the other.' },
 ]
@@ -186,7 +188,8 @@ function authoredPlays(): OffPlay[] {
   let i = 0
   for (const [id, af] of Object.entries(AUTH_FORMATIONS)) {
     const f = FORMATIONS[id]
-    if (!f?.slots || !af.spots.some((q) => q[0] === 'RB1')) continue
+    // Only formations with a real backfield back: an "empty" RB1 split out wide can't take a handoff.
+    if (!f?.slots || !af.spots.some((q) => q[0] === 'RB1' && q[2] >= 3 && Math.abs(q[1]) < 5)) continue
     const sch = RUN_SCHEMES[i++ % RUN_SCHEMES.length]
     const routes: Partial<Record<SlotRole, string>> = {}
     for (const [slot] of af.spots) if (slot !== 'RB1') routes[f.slots[slot]] = sch.scheme === 'draw' && slot.startsWith('WR') ? 'go' : 'block'
