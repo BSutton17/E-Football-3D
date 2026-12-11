@@ -184,6 +184,13 @@ full short game in the browser without a soft lock.
   player. Reconnects are supported (see E-Football-Two's pause/reconnect lessons).
 - Deployment matches the user's other games (Heroku server, Netlify/Vercel client), **only when the user
   asks.**
+- **The user's rules for online play** (saved 2026-12-11, not built yet):
+  - **Teams:** at most 3 human players per team.
+  - **Head-to-head humans are always matched up man to man.** When two humans line up across from each
+    other, the defender is always in man coverage on the offensive player, whatever the call. Examples:
+    a WR and a CB, an RB and the Mike linebacker, a TE and a safety.
+  - **The computer QB looks for that matchup.** When a human receiver is manned up by a human defender,
+    the computer QB is more likely to throw to him on a pass play.
 
 ---
 

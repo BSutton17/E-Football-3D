@@ -7,3 +7,6 @@ test-results/
 *.log
 .env
 .env.*
+
+# Reference photos from the user (stadiums, uniforms): used locally, never committed
+Stadium Photos/
