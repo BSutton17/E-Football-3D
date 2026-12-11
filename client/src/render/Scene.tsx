@@ -1,0 +1,49 @@
+import { Sky } from '@react-three/drei'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { useState, type ReactNode } from 'react'
+import type { GameRunner } from '../game/runner'
+import { CameraRig } from './CameraRig'
+import { Field } from './Field'
+import { Players } from './Players'
+import { Stadium } from './Stadium'
+
+function Loop({ runner }: { runner: GameRunner }) {
+  // Advance the sim before anything renders this frame (priority −1 runs first).
+  useFrame((_, dt) => runner.update(dt), -1)
+  return null
+}
+
+function FieldWithAniso() {
+  const gl = useThree((s) => s.gl)
+  const [aniso] = useState(() => Math.min(8, gl.capabilities.getMaxAnisotropy()))
+  return <Field maxAniso={aniso} />
+}
+
+export function Scene({ runner, thirdPerson, children, onCanvas }: {
+  runner: GameRunner
+  thirdPerson: boolean
+  children?: ReactNode
+  onCanvas?: (el: HTMLCanvasElement) => void
+}) {
+  return (
+    <Canvas
+      dpr={[1, 1.5]}
+      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      camera={{ fov: 82, near: 0.08, far: 650, position: [26, 1.9, 30] }}
+      onCreated={({ gl }) => onCanvas?.(gl.domElement)}
+      style={{ position: 'fixed', inset: 0, touchAction: 'none' }}
+    >
+      <Loop runner={runner} />
+      <color attach="background" args={['#9cc4e8']} />
+      <fog attach="fog" args={['#b8d2ea', 160, 520]} />
+      <Sky distance={4000} sunPosition={[60, 40, -100]} turbidity={6} rayleigh={1.2} mieCoefficient={0.006} />
+      <hemisphereLight args={['#ffffff', '#3d6b3a', 1.35]} />
+      <directionalLight position={[60, 90, -40]} intensity={1.6} />
+      <FieldWithAniso />
+      <Stadium />
+      <Players runner={runner} hideId={thirdPerson ? -1 : runner.state.humanId} />
+      <CameraRig runner={runner} thirdPerson={thirdPerson} />
+      {children}
+    </Canvas>
+  )
+}

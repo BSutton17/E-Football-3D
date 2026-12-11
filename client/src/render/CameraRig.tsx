@@ -1,0 +1,86 @@
+// First-person camera: eye height by position, a small head bob, a wider field of view at a sprint,
+// dropped low when the player is on the ground. Third person (behind + above) is a setting/toggle.
+import { EYE_HEIGHT } from '@efb/sim'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useRef } from 'react'
+import * as THREE from 'three'
+import type { GameRunner } from '../game/runner'
+import { input } from '../input/InputManager'
+import { getSettings } from '../settings'
+
+const tmp = { x: 0, y: 0, z: 0 }
+const TOP_VIEW = new URLSearchParams(location.search).get('cam') === 'top'
+const look = new THREE.Vector3()
+
+export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPerson: boolean }) {
+  const camera = useThree((st) => st.camera) as THREE.PerspectiveCamera
+  const bob = useRef(0)
+  const fov = useRef(getSettings().fov)
+  const shake = useRef(0)
+
+  useFrame((_, dt) => {
+    const s = runner.state
+    const idx = s.players.findIndex((p) => p.id === s.humanId)
+    const yaw = input.yaw
+    const pitch = input.pitch
+    camera.rotation.order = 'YXZ'
+    if (TOP_VIEW) {
+      // Dev: look straight down at the whole field (?cam=top) to check the markings.
+      camera.position.set(26.67, 128, 60)
+      camera.rotation.set(-Math.PI / 2, 0, 0)
+      return
+    }
+    if (idx < 0) return
+    const p = s.players[idx]
+    const pos = runner.playerPos(idx, tmp)
+    const speed = Math.hypot(p.vx, p.vz)
+    const settings = getSettings()
+
+    // Head bob grows with speed; none in the air or on the ground.
+    const grounded = p.y <= 0.001 && p.downT <= 0
+    bob.current += dt * (4 + speed * 1.15)
+    const amp = grounded ? Math.min(1, speed / 9) * 0.035 : 0
+    const bobY = Math.abs(Math.sin(bob.current)) * amp * 2 - amp
+    const bobX = Math.sin(bob.current) * amp * 0.6
+
+    let eye = EYE_HEIGHT[p.pos]
+    if (p.downT > 0) eye = 0.45
+    else if (p.move === 'dive') eye = 0.9
+    else if (p.engaged >= 0) eye -= 0.25
+
+    // Wider view at a sprint for a sense of speed (VISION.md "Camera and feel").
+    const target = settings.fov + (p.sprinting ? Math.min(7, speed * 0.75) : 0)
+    fov.current += (target - fov.current) * Math.min(1, dt * 4)
+    if (Math.abs(camera.fov - fov.current) > 0.05) {
+      camera.fov = fov.current
+      camera.updateProjectionMatrix()
+    }
+
+    // Camera shake on a big hit (set by the scene through runner events).
+    shake.current = Math.max(0, shake.current - dt * 2.5)
+    const sh = shake.current * shake.current * 0.12
+    const shx = (Math.random() - 0.5) * sh
+    const shy = (Math.random() - 0.5) * sh
+
+    const fx = Math.sin(yaw)
+    const fz = Math.cos(yaw)
+    if (thirdPerson) {
+      const back = 4.2
+      look.set(pos.x, pos.y + 1.6, pos.z)
+      camera.position.set(pos.x - fx * back, pos.y + 2.7, pos.z - fz * back)
+      camera.rotation.set(pitch - 0.22, yaw + Math.PI, 0)
+    } else {
+      // Sit slightly forward of the head so the player's own helmet never clips the view.
+      camera.position.set(pos.x + fx * 0.12 + -fz * bobX + shx, pos.y + eye + bobY + shy, pos.z + fz * 0.12 + fx * bobX)
+      camera.rotation.set(pitch, yaw + Math.PI, 0)
+    }
+  })
+
+  // Expose shake to others via a window-free singleton.
+  cameraShake.trigger = (amount: number) => {
+    shake.current = Math.max(shake.current, amount)
+  }
+  return null
+}
+
+export const cameraShake = { trigger: (_amount: number) => {} }

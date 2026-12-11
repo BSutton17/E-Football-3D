@@ -1,0 +1,241 @@
+// The regulation field: grass + end zones + numbers in one canvas texture, every painted line in one
+// merged mesh (crisp at eye level, one draw call), goalposts and pylons. Measurements: NUMBERS.md.
+import { FIELD } from '@efb/sim'
+import { useMemo } from 'react'
+import * as THREE from 'three'
+import { TEAM_COLORS } from './teamColors'
+
+const PPY = 19.2 // canvas pixels per yard (1024 px across 53.33 yd)
+
+function makeFieldTexture(maxAniso: number): THREE.CanvasTexture {
+  const W = Math.round(FIELD.WIDTH * PPY)
+  const H = Math.round(FIELD.LENGTH * PPY)
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const g = c.getContext('2d')!
+  // Grass with mowed stripes every 5 yards between the goal lines.
+  g.fillStyle = '#2e7d32'
+  g.fillRect(0, 0, W, H)
+  for (let yd = 10; yd < 110; yd += 5) {
+    g.fillStyle = ((yd / 5) | 0) % 2 === 0 ? '#2f8034' : '#2a742e'
+    g.fillRect(0, yd * PPY, W, 5 * PPY)
+  }
+  // Subtle grass noise so the ground reads as texture at eye level.
+  const rng = mulberry(7)
+  for (let i = 0; i < 26000; i++) {
+    const x = rng() * W
+    const y = rng() * H
+    g.fillStyle = rng() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.035)'
+    g.fillRect(x, y, 2, 3)
+  }
+  // End zones in team colors with the team name. z=0 end zone belongs to HOME, z=120 to AWAY.
+  endZone(g, 0, TEAM_COLORS[0].endZone, TEAM_COLORS[0].name, 0, W)
+  endZone(g, 110, TEAM_COLORS[1].endZone, TEAM_COLORS[1].name, Math.PI, W)
+  // Yard numbers: 6 ft tall, tops ~9 yd from each sideline, bottoms toward the sideline.
+  g.fillStyle = 'rgba(255,255,255,0.92)'
+  g.font = `bold ${Math.round(2.0 * PPY * 1.25)}px Arial, Helvetica, sans-serif`
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  for (let n = 1; n <= 9; n++) {
+    const z = 10 + n * 10
+    const label = String(n <= 5 ? n * 10 : (10 - n) * 10)
+    numberAt(g, 8 * PPY, z * PPY, label, Math.PI / 2, n)
+    numberAt(g, (FIELD.WIDTH - 8) * PPY, z * PPY, label, -Math.PI / 2, n)
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = maxAniso
+  tex.generateMipmaps = true
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  return tex
+}
+
+function numberAt(g: CanvasRenderingContext2D, x: number, y: number, label: string, rot: number, n: number) {
+  g.save()
+  g.translate(x, y)
+  g.rotate(rot)
+  // The line runs between the two digits; draw them apart.
+  const gap = 0.55 * PPY
+  if (label.length === 2) {
+    g.textAlign = 'right'
+    g.fillText(label[0], -gap, 0)
+    g.textAlign = 'left'
+    g.fillText(label[1], gap, 0)
+  }
+  // Direction arrow toward the nearer goal (none at the 50).
+  if (n !== 5) {
+    const toward = n < 5 ? -1 : 1 // canvas y direction of the nearer goal before rotation
+    // After rotation by ±90°, canvas "x" of the text frame runs along the field.
+    const ax = (n < 5 ? -1 : 1) * (rot > 0 ? 1 : -1) * 2.35 * PPY
+    void toward
+    g.beginPath()
+    const s = 0.45 * PPY
+    g.moveTo(ax + Math.sign(ax) * s, -0.55 * PPY)
+    g.lineTo(ax, -0.55 * PPY - s * 0.8)
+    g.lineTo(ax, -0.55 * PPY + s * 0.8)
+    g.closePath()
+    g.fill()
+  }
+  g.restore()
+  g.textAlign = 'center'
+}
+
+function endZone(g: CanvasRenderingContext2D, z0: number, color: string, name: string, rot: number, W: number) {
+  g.fillStyle = color
+  g.fillRect(0, z0 * PPY, W, 10 * PPY)
+  g.save()
+  g.translate(W / 2, (z0 + 5) * PPY)
+  g.rotate(rot)
+  g.fillStyle = 'rgba(255,255,255,0.9)'
+  g.font = `900 ${Math.round(6 * PPY)}px Arial Black, Arial, sans-serif`
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(name, 0, 0)
+  g.restore()
+}
+
+function mulberry(seed: number) {
+  let s = seed >>> 0
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0
+    let t = s
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** All white paint as flat quads in one geometry. */
+function makeLines(): THREE.BufferGeometry {
+  const rects: [number, number, number, number][] = [] // x0, z0, x1, z1
+  const W = FIELD.WIDTH
+  // 6-ft white border outside the sidelines and end lines.
+  rects.push([-2, -2, 0, FIELD.LENGTH + 2], [W, -2, W + 2, FIELD.LENGTH + 2])
+  rects.push([0, -2, W, 0], [0, FIELD.LENGTH, W, FIELD.LENGTH + 2])
+  // Goal lines (8 in) and yard lines every 5 yd (4 in).
+  for (const z of [10, 110]) rects.push([0, z - 0.11, W, z + 0.11])
+  for (let z = 15; z <= 105; z += 5) rects.push([0, z - 0.055, W, z + 0.055])
+  // 1-yard ticks: hashes (2 ft) and sideline ticks, skipping the 5s.
+  for (let z = 11; z < 110; z++) {
+    if ((z - 10) % 5 === 0) continue
+    rects.push([FIELD.HASH_LEFT - 0.67, z - 0.055, FIELD.HASH_LEFT, z + 0.055])
+    rects.push([FIELD.HASH_RIGHT, z - 0.055, FIELD.HASH_RIGHT + 0.67, z + 0.055])
+    rects.push([0.22, z - 0.055, 0.89, z + 0.055])
+    rects.push([W - 0.89, z - 0.055, W - 0.22, z + 0.055])
+  }
+  // Try marks at the 2-yard lines.
+  for (const z of [12, 108]) rects.push([W / 2 - 0.5, z - 0.055, W / 2 + 0.5, z + 0.055])
+
+  const pos = new Float32Array(rects.length * 12)
+  const idx = new Uint32Array(rects.length * 6)
+  const y = 0.012
+  rects.forEach(([x0, z0, x1, z1], i) => {
+    pos.set([x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1], i * 12)
+    const b = i * 4
+    idx.set([b, b + 2, b + 1, b, b + 3, b + 2], i * 6)
+  })
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  geo.setIndex(new THREE.BufferAttribute(idx, 1))
+  geo.computeVertexNormals()
+  return geo
+}
+
+/** One goalpost (gooseneck base behind the end line, crossbar 10 ft, uprights 18'6" apart). */
+function makeGoalpost(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = []
+  const add = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, rz = 0) => {
+    g.rotateX(rx)
+    g.rotateZ(rz)
+    g.translate(x, y, z)
+    parts.push(g)
+  }
+  const cb = FIELD.CROSSBAR_HEIGHT
+  const half = FIELD.GOAL_POST_WIDTH / 2
+  add(new THREE.CylinderGeometry(0.12, 0.14, cb - 0.6, 10), 0, (cb - 0.6) / 2, -1.6) // base post
+  add(new THREE.CylinderGeometry(0.1, 0.1, 1.7, 8), 0, cb - 0.3, -0.8, Math.PI / 2) // gooseneck arm
+  add(new THREE.CylinderGeometry(0.08, 0.08, FIELD.GOAL_POST_WIDTH, 8), 0, cb, 0, 0, Math.PI / 2) // crossbar
+  add(new THREE.CylinderGeometry(0.06, 0.06, FIELD.UPRIGHT_HEIGHT, 8), -half, cb + FIELD.UPRIGHT_HEIGHT / 2, 0)
+  add(new THREE.CylinderGeometry(0.06, 0.06, FIELD.UPRIGHT_HEIGHT, 8), half, cb + FIELD.UPRIGHT_HEIGHT / 2, 0)
+  return mergeGeos(parts)
+}
+
+export function mergeGeos(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  // Minimal merge for non-indexed + indexed geometries with position/normal only.
+  let vCount = 0
+  let iCount = 0
+  const prepared = geos.map((g) => {
+    const gi = g.index ? g : g.toNonIndexed()
+    vCount += gi.attributes.position.count
+    iCount += gi.index ? gi.index.count : gi.attributes.position.count
+    return gi
+  })
+  const pos = new Float32Array(vCount * 3)
+  const nor = new Float32Array(vCount * 3)
+  const idx = new Uint32Array(iCount)
+  let vo = 0
+  let io = 0
+  for (const g of prepared) {
+    pos.set(g.attributes.position.array as Float32Array, vo * 3)
+    if (g.attributes.normal) nor.set(g.attributes.normal.array as Float32Array, vo * 3)
+    if (g.index) {
+      const a = g.index.array
+      for (let i = 0; i < a.length; i++) idx[io + i] = a[i] + vo
+      io += a.length
+    } else {
+      for (let i = 0; i < g.attributes.position.count; i++) idx[io + i] = vo + i
+      io += g.attributes.position.count
+    }
+    vo += g.attributes.position.count
+  }
+  const out = new THREE.BufferGeometry()
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
+  out.setIndex(new THREE.BufferAttribute(idx, 1))
+  return out
+}
+
+function makePylons(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = []
+  for (const z of [0, 10, 110, 120]) {
+    for (const x of [0, FIELD.WIDTH]) {
+      const g = new THREE.BoxGeometry(0.11, 0.5, 0.11)
+      g.translate(x, 0.25, z)
+      parts.push(g)
+    }
+  }
+  return mergeGeos(parts)
+}
+
+export function Field({ maxAniso }: { maxAniso: number }) {
+  const tex = useMemo(() => makeFieldTexture(maxAniso), [maxAniso])
+  const lines = useMemo(makeLines, [])
+  const post = useMemo(makeGoalpost, [])
+  const pylons = useMemo(makePylons, [])
+  return (
+    <group>
+      {/* Apron around the field, out to the stands. */}
+      <mesh rotation-x={-Math.PI / 2} position={[FIELD.WIDTH / 2, -0.02, FIELD.LENGTH / 2]}>
+        <planeGeometry args={[FIELD.WIDTH + 40, FIELD.LENGTH + 40]} />
+        <meshLambertMaterial color="#255f29" />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[FIELD.WIDTH / 2, 0, FIELD.LENGTH / 2]}>
+        <planeGeometry args={[FIELD.WIDTH, FIELD.LENGTH]} />
+        <meshLambertMaterial map={tex} />
+      </mesh>
+      <mesh geometry={lines}>
+        <meshBasicMaterial color="#f4f4f0" />
+      </mesh>
+      <mesh geometry={post} position={[FIELD.WIDTH / 2, 0, 0]}>
+        <meshLambertMaterial color="#f2c81d" />
+      </mesh>
+      <mesh geometry={post} position={[FIELD.WIDTH / 2, 0, FIELD.LENGTH]} rotation-y={Math.PI}>
+        <meshLambertMaterial color="#f2c81d" />
+      </mesh>
+      <mesh geometry={pylons}>
+        <meshBasicMaterial color="#ff6a13" />
+      </mesh>
+    </group>
+  )
+}

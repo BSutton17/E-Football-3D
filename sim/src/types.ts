@@ -1,0 +1,259 @@
+import type { Pos, Ratings } from './ratings'
+import type { RngState } from './rng'
+
+export type TeamId = 0 | 1
+export type Unit = 'O' | 'D'
+
+/**
+ * What one human player intends this tick. Device-independent: the client turns keys, mouse and touch
+ * into this. Edge-triggered fields (`jump`, `dive`, `juke`, `spin`, `stiffArm`, `hike`, `passTarget`)
+ * are true/non-zero only on the tick the button was pressed.
+ */
+export interface PlayerInput {
+  /** Desired movement direction in WORLD space (x across, z along); length 0..1. */
+  moveX: number
+  moveZ: number
+  /** Where the player is looking (camera). Yaw 0 = +z, π/2 = +x. Pitch > 0 = up. */
+  lookYaw: number
+  lookPitch: number
+  sprint: boolean
+  /** Primary action held: charge a throw (QB), hands up (receiver/defender), tackle. */
+  action: boolean
+  /** Secondary action held: swat the ball (defender), lob modifier (QB icon passing). */
+  action2: boolean
+  jump: boolean
+  dive: boolean
+  /** −1 left, +1 right, 0 none. A juke, or a spin when the same side is double-tapped. */
+  juke: -1 | 0 | 1
+  spin: -1 | 0 | 1
+  stiffArm: boolean
+  hike: boolean
+  /** Icon pass: 1..5 = throw to that receiver slot this tick, 0 = none. */
+  passTarget: number
+  /** For icon passes: true = lob (touch), false = bullet. */
+  passLob: boolean
+}
+
+export function neutralInput(lookYaw = 0): PlayerInput {
+  return {
+    moveX: 0, moveZ: 0, lookYaw, lookPitch: 0, sprint: false, action: false, action2: false,
+    jump: false, dive: false, juke: 0, spin: 0, stiffArm: false, hike: false, passTarget: 0, passLob: false,
+  }
+}
+
+export type MoveKind = 'none' | 'juke' | 'spin' | 'stiff' | 'jump' | 'dive' | 'tackle' | 'stumble'
+
+/** Per-play scratch memory for the computer brain controlling a player (also used for assignments). */
+export interface AiState {
+  /** Short assignment label shown on the HUD for a human ("Route: Slant", "Zone: Deep third"). */
+  label: string
+  role: Role
+  /** Route waypoints (absolute x,z) and the index of the next one. */
+  route: { x: number; z: number }[]
+  wp: number
+  routeName: string
+  /** Where a zone defender anchors (absolute). */
+  zoneX: number
+  zoneZ: number
+  zoneKind: string
+  /** Man-coverage or blocking target player id, −1 none. */
+  target: number
+  /** Gap/landmark for runs and rushes (absolute x offset or lane). */
+  laneX: number
+  /** Timers. */
+  t: number
+  react: number
+  /** Generic flag storage for a brain. */
+  flag: number
+}
+
+export type Role =
+  | 'idle'
+  | 'qb' // the passer
+  | 'runner' // ball carrier on a designed run (before the handoff)
+  | 'route' // pass route
+  | 'passPro' // pass protection
+  | 'runBlock'
+  | 'screenBlock' // linemen releasing for a screen
+  | 'screenTarget' // the screen catcher
+  | 'rush' // pass rusher
+  | 'blitz'
+  | 'man'
+  | 'zone'
+  | 'spy'
+  | 'kneel'
+
+export interface Player {
+  id: number
+  team: TeamId
+  unit: Unit
+  pos: Pos
+  num: number
+  r: Ratings
+  /** Mass in pounds (momentum in collisions). */
+  mass: number
+  onField: boolean
+  x: number
+  z: number
+  /** Height of the feet above the ground (jumps and dives). */
+  y: number
+  vx: number
+  vz: number
+  vy: number
+  /** Body facing. */
+  yaw: number
+  lookYaw: number
+  lookPitch: number
+  /** 0..100. */
+  stamina: number
+  sprinting: boolean
+  move: MoveKind
+  moveT: number
+  moveDir: number
+  moveCd: number
+  /** Seconds left lying on the ground (tackled, dove, stumbled). 0 = on his feet. */
+  downT: number
+  /** Reaching for the ball with his hands. */
+  handsUp: boolean
+  /** Id of the opponent this player is locked in a block with, −1 none. */
+  engaged: number
+  engageT: number
+  /** Seconds this player ignores blocks after shedding one. */
+  shedT: number
+  human: boolean
+  /** Throw charge for a human QB (0..1), while the action button is held. */
+  charge: number
+  ai: AiState
+}
+
+export type BallState = 'held' | 'air' | 'loose' | 'dead'
+
+export interface Ball {
+  state: BallState
+  /** Player holding the ball when state = 'held'. */
+  carrier: number
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
+  /** Who threw it, −1 none. */
+  thrower: number
+  /** A forward pass that hasn't been caught yet (incomplete if it hits the ground). */
+  forwardPass: boolean
+  /** Seconds in the air. */
+  airT: number
+  /** Last player whose hands touched it in the air (tips). */
+  touchedBy: number
+  /** Visual spiral angle. */
+  spin: number
+  /** How wobbly the throw is, 0..1 (visual + a little drag). */
+  wobble: number
+  /** The receiver it was aimed at, −1 none. */
+  intended: number
+}
+
+export type Phase = 'free' | 'presnap' | 'live' | 'dead' | 'over'
+
+export interface GameEvent {
+  seq: number
+  tick: number
+  kind:
+    | 'snap' | 'throw' | 'catch' | 'int' | 'drop' | 'deflect' | 'incomplete' | 'tackle' | 'brokenTackle'
+    | 'sack' | 'td' | 'safety' | 'firstDown' | 'turnover' | 'outOfBounds' | 'handoff' | 'juke' | 'spin'
+    | 'whistle' | 'sub' | 'message' | 'hit'
+  /** Main player involved, −1 none. */
+  a: number
+  /** Second player involved, −1 none. */
+  b: number
+  text: string
+}
+
+export interface PlayCall {
+  offense: string
+  defense: string
+}
+
+/** Facts about the current/last play, used by rules, the HUD and stats. */
+export interface PlayState {
+  call: PlayCall
+  /** Absolute z of the line of scrimmage, and the offense's attack direction. */
+  losZ: number
+  dir: 1 | -1
+  snapT: number
+  /** Most forward point (absolute z) the ball carrier reached, for forward progress. */
+  progressZ: number
+  passThrown: boolean
+  /** Set when the play ends. */
+  result: '' | 'tackle' | 'incomplete' | 'td' | 'safety' | 'outOfBounds' | 'int' | 'sack' | 'turnover'
+  /** Yards gained (offense-relative), filled when the play ends. TDs count to the goal line. */
+  yards: number
+  isRun: boolean
+  isScreen: boolean
+  /** Ids of the eligible receivers in icon order (1..5). */
+  receivers: number[]
+  /** Who's carrying, rushing, etc. for stats. */
+  carrier: number
+  handedOff: boolean
+  sackT: number
+}
+
+export interface Situation {
+  possession: TeamId
+  quarter: number
+  clock: number
+  playClock: number
+  down: number
+  distance: number
+  /** Offense-relative yard line of the ball (0 = own goal line). */
+  yardLine: number
+  /** Lateral spot of the ball (the formation centre). */
+  ballX: number
+  score: [number, number]
+}
+
+export interface HumanSetup {
+  /** Team the human plays for. */
+  team: TeamId
+  offPos: Pos
+  defPos: Pos
+  /** Which slot of that position (e.g. WR #1 vs #2), 0-based. */
+  offSlot: number
+  defSlot: number
+}
+
+export interface GameStats {
+  plays: number
+  passAtt: [number, number]
+  passComp: [number, number]
+  passYds: [number, number]
+  rushAtt: [number, number]
+  rushYds: [number, number]
+  sacks: [number, number]
+  ints: [number, number]
+  tds: [number, number]
+}
+
+export interface GameState {
+  tick: number
+  time: number
+  rng: RngState
+  mode: 'free' | 'game'
+  phase: Phase
+  phaseT: number
+  players: Player[]
+  ball: Ball
+  sit: Situation
+  /** The id of the player the human controls this play, −1 if watching (subbed out). */
+  humanId: number
+  human: HumanSetup | null
+  play: PlayState | null
+  /** Pending calls for the next snap, chosen by the coach or the human caller. */
+  nextCall: PlayCall | null
+  events: GameEvent[]
+  eventSeq: number
+  stats: GameStats
+  /** Dev/test switch: computer players' exceptions throw (always on in tests). */
+  strict: boolean
+}

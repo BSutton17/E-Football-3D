@@ -145,3 +145,36 @@ told them apart. A `?touch=1` / `?touch=0` URL flag overrides it for testing.
 - **Fatigue is in.** The coach can **sub you out** when you're too tired, or when the called formation
   doesn't use your position (for example a 4-WR set when you're the TE). While you're on the sideline,
   you watch, and you recover stamina.
+
+## D14: Speed and acceleration numbers
+
+**Status:** proposed (agent).
+
+- **Top speed** maps rating 0–99 to 4.0–9.5 yd/s (E-Football-Two's numbers). Real players top out near
+  10–11 yd/s, but in first person 9.5 already feels fast. Sprint widens the field of view by up to 7° to
+  sell the speed.
+- **Jogging** (no sprint button) is 74% of top speed. Sprinting drains stamina; jogging recovers it.
+- **Acceleration** follows v(t) = vTop·(1 − e^(−k t)), with k from 1.1 (rating 0) to 2.0 (rating 99).
+  Measured by test: a 95/95 player runs 10 yd in 1.4–1.9 s and 40 yd in 4.2–5.2 s; linemen are slower.
+- **Turning** is limited by a sideways-acceleration budget from the new `agility` rating, so a 90° cut at
+  full speed loses more than 15% of the speed, and a 10° curve loses almost nothing.
+- **Rejected:** E-Football-Two's linear 5–28 yd/s² acceleration: in live control it felt like an
+  instant start, and it gave no cost for cutting.
+
+## D15: step() mutates the state in place
+
+**Status:** proposed (agent).
+
+ARCHITECTURE.md calls `step` "pure apart from the seeded RNG". It's deterministic (same seed + inputs =
+same game, tested), but it updates the state object **in place** rather than returning a copy, to avoid
+allocating 60 states a second on phones. Code that needs a snapshot (replays, online reconciliation)
+copies it with `structuredClone`.
+
+## D16: New ratings: agility, throwPower, tackling
+
+**Status:** proposed (agent).
+
+E-Football-Two's rating set has no arm strength, tackling or change-of-direction rating, and first-person
+play needs all three. `agility` drives cuts, jukes and spins; `throwPower` sets the QB's max launch speed
+(18–28 yd/s, NUMBERS.md); `tackling` drives tackle quality. Defaults per position are in
+`sim/src/ratings.ts`.

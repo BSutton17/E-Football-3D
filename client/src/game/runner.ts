@@ -1,0 +1,111 @@
+// Runs the sim in the browser (offline mode): fixed 60 Hz steps with an accumulator, and keeps the
+// previous positions so the renderer can interpolate between the last two sim states.
+import { DT, step, type GameState, type PlayerInput } from '@efb/sim'
+
+const MAX_STEPS_PER_FRAME = 8
+
+export interface Interp {
+  x: number
+  y: number
+  z: number
+}
+
+export class GameRunner {
+  state: GameState
+  private acc = 0
+  /** Positions before the latest step, per player id; and the ball. */
+  private prev: Float64Array
+  private prevBall = { x: 0, y: 0, z: 0 }
+  alpha = 0
+  paused = false
+  /** Debug: steps per second actually run. */
+  stepsThisSecond = 0
+  stepRate = 0
+  private rateClock = 0
+  getInput: () => PlayerInput | undefined = () => undefined
+
+  constructor(state: GameState) {
+    this.state = state
+    this.prev = new Float64Array(state.players.length * 3)
+    this.snapshot()
+  }
+
+  replace(state: GameState) {
+    this.state = state
+    this.prev = new Float64Array(state.players.length * 3)
+    this.acc = 0
+    this.snapshot()
+  }
+
+  private snapshot() {
+    const ps = this.state.players
+    if (this.prev.length !== ps.length * 3) this.prev = new Float64Array(ps.length * 3)
+    for (let i = 0; i < ps.length; i++) {
+      this.prev[i * 3] = ps[i].x
+      this.prev[i * 3 + 1] = ps[i].y
+      this.prev[i * 3 + 2] = ps[i].z
+    }
+    const b = this.state.ball
+    this.prevBall.x = b.x
+    this.prevBall.y = b.y
+    this.prevBall.z = b.z
+  }
+
+  /** Advance by a frame's real time. */
+  update(frameDt: number) {
+    this.rateClock += frameDt
+    if (this.rateClock >= 1) {
+      this.stepRate = this.stepsThisSecond
+      this.stepsThisSecond = 0
+      this.rateClock = 0
+    }
+    if (this.paused) return
+    this.acc += Math.min(frameDt, 0.25)
+    let n = 0
+    while (this.acc >= DT && n < MAX_STEPS_PER_FRAME) {
+      this.snapshot()
+      const s = this.state
+      const inp = this.getInput()
+      step(s, s.humanId >= 0 && inp ? { [s.humanId]: inp } : {}, DT)
+      this.acc -= DT
+      n++
+      this.stepsThisSecond++
+    }
+    if (n === MAX_STEPS_PER_FRAME) this.acc = 0
+    this.alpha = this.acc / DT
+  }
+
+  /** Interpolated position of player i (index in state.players). */
+  playerPos(i: number, out: Interp): Interp {
+    const p = this.state.players[i]
+    const a = this.alpha
+    // A big jump (re-spot between plays) shouldn't be smeared.
+    const px = this.prev[i * 3], py = this.prev[i * 3 + 1], pz = this.prev[i * 3 + 2]
+    if (Math.abs(p.x - px) + Math.abs(p.z - pz) > 3) {
+      out.x = p.x
+      out.y = p.y
+      out.z = p.z
+      return out
+    }
+    out.x = px + (p.x - px) * a
+    out.y = py + (p.y - py) * a
+    out.z = pz + (p.z - pz) * a
+    return out
+  }
+
+  ballPos(out: Interp): Interp {
+    const b = this.state.ball
+    const a = this.alpha
+    const pb = this.prevBall
+    if (Math.abs(b.x - pb.x) + Math.abs(b.z - pb.z) > 3) {
+      out.x = b.x
+      out.y = b.y
+      out.z = b.z
+      return out
+    }
+    out.x = pb.x + (b.x - pb.x) * a
+    out.y = pb.y + (b.y - pb.y) * a
+    out.z = pb.z + (b.z - pb.z) * a
+    return out
+  }
+}

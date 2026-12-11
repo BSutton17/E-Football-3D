@@ -1,0 +1,154 @@
+import { useEffect, useState } from 'react'
+import {
+  ACTIONS, codeLabel, resetKeybinds, setBinding, updateSettings, useSettings, type ActionId, type ActionInfo,
+} from '../settings'
+
+type Tab = 'controls' | 'gameplay' | 'display'
+
+export function SettingsScreen({ onBack }: { onBack: () => void }) {
+  const [tab, setTab] = useState<Tab>('controls')
+  return (
+    <div className="screen settings">
+      <div className="settings-head">
+        <button className="btn small" onClick={onBack}>← Back</button>
+        <h2>Settings</h2>
+        <div className="tabs">
+          {(['controls', 'gameplay', 'display'] as Tab[]).map((t) => (
+            <button key={t} className={'tab' + (tab === t ? ' on' : '')} onClick={() => setTab(t)}>
+              {t[0].toUpperCase() + t.slice(1)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="settings-body">
+        {tab === 'controls' && <Controls />}
+        {tab === 'gameplay' && <Gameplay />}
+        {tab === 'display' && <Display />}
+      </div>
+    </div>
+  )
+}
+
+function Controls() {
+  const s = useSettings()
+  const [capture, setCapture] = useState<{ id: ActionId; slot: 0 | 1 } | null>(null)
+
+  useEffect(() => {
+    if (!capture) return
+    const done = (code: string) => {
+      setBinding(capture.id, capture.slot, code)
+      setCapture(null)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.code === 'Escape' && capture.id !== 'pause') return setCapture(null)
+      if (e.code === 'Backspace' || e.code === 'Delete') return done('')
+      done(e.code)
+    }
+    const onMouse = (e: MouseEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      done('Mouse' + e.button)
+    }
+    const noMenu = (e: Event) => e.preventDefault()
+    window.addEventListener('keydown', onKey, true)
+    // Wait a tick so the click that opened capture doesn't bind itself.
+    const t = setTimeout(() => window.addEventListener('mousedown', onMouse, true), 50)
+    window.addEventListener('contextmenu', noMenu, true)
+    return () => {
+      clearTimeout(t)
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('mousedown', onMouse, true)
+      window.removeEventListener('contextmenu', noMenu, true)
+    }
+  }, [capture])
+
+  const groups = ACTIONS.reduce<Record<string, ActionInfo[]>>((acc, a) => {
+    ;(acc[a.group] ??= []).push(a)
+    return acc
+  }, {})
+
+  return (
+    <div className="controls">
+      <p className="hint">
+        Click a binding, then press a key or mouse button. Backspace clears it. Tap juke twice quickly to
+        spin. Phones use the on-screen joystick and buttons.
+      </p>
+      {Object.entries(groups).map(([g, acts]) => (
+        <div key={g} className="bind-group">
+          <h3>{g}</h3>
+          {acts.map((a) => (
+            <div key={a.id} className="bind-row">
+              <span className="bind-label">{a.label}</span>
+              {([0, 1] as const).map((slot) => {
+                const on = capture?.id === a.id && capture.slot === slot
+                return (
+                  <button key={slot} className={'bind' + (on ? ' capturing' : '')} data-action={a.id} data-slot={slot}
+                    onClick={() => setCapture({ id: a.id, slot })}>
+                    {on ? 'Press a key…' : codeLabel(s.keybinds[a.id][slot])}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+      ))}
+      <button className="btn small" onClick={resetKeybinds}>Reset to defaults</button>
+    </div>
+  )
+}
+
+function Toggle({ label, value, onChange, help }: { label: string; value: boolean; onChange: (v: boolean) => void; help?: string }) {
+  return (
+    <label className="row toggle">
+      <span>{label}{help && <small>{help}</small>}</span>
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  )
+}
+
+function Slider({ label, value, min, max, step, onChange, fmt }: {
+  label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; fmt?: (v: number) => string
+}) {
+  return (
+    <label className="row slider">
+      <span>{label}</span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <b>{fmt ? fmt(value) : value}</b>
+    </label>
+  )
+}
+
+function Gameplay() {
+  const s = useSettings()
+  return (
+    <div className="opts">
+      <Slider label="Quarter length" value={s.quarterMinutes} min={3} max={6} step={1} fmt={(v) => `${v} min`}
+        onChange={(v) => updateSettings({ quarterMinutes: v })} />
+      <Toggle label="Auto hands" help="Raise your hands automatically when a catchable ball is near. Off = hold Action to catch."
+        value={s.autoHands} onChange={(v) => updateSettings({ autoHands: v })} />
+      <Toggle label="Ball landing ring + shadow" value={s.ballAids} onChange={(v) => updateSettings({ ballAids: v })} />
+      <Toggle label="Show my route on the ground" value={s.routeAid} onChange={(v) => updateSettings({ routeAid: v })} />
+      <Toggle label="Radar (minimap)" value={s.minimap} onChange={(v) => updateSettings({ minimap: v })} />
+      <Slider label="Double-tap window (spin)" value={s.doubleTapMs} min={150} max={450} step={10} fmt={(v) => `${v} ms`}
+        onChange={(v) => updateSettings({ doubleTapMs: v })} />
+    </div>
+  )
+}
+
+function Display() {
+  const s = useSettings()
+  return (
+    <div className="opts">
+      <Slider label="Field of view" value={s.fov} min={65} max={100} step={1} fmt={(v) => `${v}°`} onChange={(v) => updateSettings({ fov: v })} />
+      <Slider label="Mouse sensitivity" value={s.sensitivity} min={0.2} max={3} step={0.05} fmt={(v) => v.toFixed(2)}
+        onChange={(v) => updateSettings({ sensitivity: v })} />
+      <Slider label="Touch look sensitivity" value={s.touchSensitivity} min={0.2} max={3} step={0.05} fmt={(v) => v.toFixed(2)}
+        onChange={(v) => updateSettings({ touchSensitivity: v })} />
+      <Toggle label="Invert look up/down" value={s.invertY} onChange={(v) => updateSettings({ invertY: v })} />
+      <Toggle label="Start in third person" value={s.thirdPerson} onChange={(v) => updateSettings({ thirdPerson: v })} />
+      <Toggle label="Show FPS" value={s.showFps} onChange={(v) => updateSettings({ showFps: v })} />
+    </div>
+  )
+}
