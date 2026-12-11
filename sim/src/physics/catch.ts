@@ -211,8 +211,10 @@ export function resolveContact(b: Ball, c: Contact, players: Player[], rng: RngS
     // Reaching around a receiver who has the better position (closer to the ball) rarely works cleanly.
     const rec = b.intended >= 0 ? players[b.intended] : null
     const behindHim = !!rec && rec.team !== p.team && hypot2(rec.x - c.x, rec.z - c.z) + 0.3 < hypot2(p.x - c.x, p.z - c.z)
+    const inLane = !rec || rec.team === p.team || hypot2(p.x - c.x, p.z - c.z) + 0.3 < hypot2(rec.x - c.x, rec.z - c.z)
     const q = (p.tracking ? 1 : 0.45) * (c.stretch < 0.8 ? 1 : 0.7) * skill * (behindHim ? 0.6 : 1)
-    if (q > 0.57 + gauss(rng) * 0.16) {
+    // In the lane (in front of him) a swat is routine; side by side or trailing it's a coin flip.
+    if (q > (inLane ? 0.45 : 0.57) + gauss(rng) * 0.16) {
       deflect(b, c, true, rng)
       return 'swatted'
     }

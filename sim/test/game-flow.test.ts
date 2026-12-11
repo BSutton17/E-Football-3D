@@ -53,7 +53,8 @@ describe('game flow', () => {
     const s = newGame({ seed: 7, human: { team: 0, offPos: 'WR', defPos: 'CB' }, quarterSeconds: 300 })
     let plays = 0
     let lastSeq = 0
-    for (let i = 0; i < 60 * 120 && plays < 6; i++) {
+    // Snaps wait a few seconds for a human (D23) and a 4th down waits for his decision.
+    for (let i = 0; i < 60 * 300 && plays < 6; i++) {
       const before = s.phase
       step(s, {}, DT)
       if (before === 'live' && s.phase !== 'live' && s.play?.special === '') plays++
