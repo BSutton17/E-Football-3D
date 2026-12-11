@@ -232,12 +232,12 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
   const lane = scrambleLane(s, qb)
   if ((pressure < 2.4 || arrive < feel) && t > 0.8) {
     if (bestPlan && bestPlan.margin > -0.6) return { kind: 'throw', plan: bestPlan }
-    if (lane && qb.r.speed >= 78) return { kind: 'scramble' }
+    if (lane && qb.r.speed >= 86) return { kind: 'scramble' }
     if (qb.r.awareness >= 60) return { kind: 'throwAway' }
   }
   if (t > 3.4) {
     if (bestPlan && bestPlan.margin > -0.6) return { kind: 'throw', plan: bestPlan }
-    if (lane && qb.r.speed >= 78) return { kind: 'scramble' }
+    if (lane && qb.r.speed >= 86) return { kind: 'scramble' }
     return { kind: 'throwAway' }
   }
   return { kind: 'none' }

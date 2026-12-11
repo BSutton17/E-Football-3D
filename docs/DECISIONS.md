@@ -576,3 +576,14 @@ Measured with headless labs (6 seeds × 200 plays, CPU vs CPU). The scratch lab 
   - red-zone touchdown rate is 53% (NFL 55–60%), so the red zone isn't the scoring problem;
   - scoring is about 10–13 points a team in 5-minute-quarter games. The limiters are the run game and
     sacks with real rosters (below).
+
+## D35: Scrambles and sacks with real rosters (2026-12-11, run 2)
+
+- With real NFL rosters the sack rate was 10.3%, against 6.3% for generic teams.
+  - The cause: most real QBs have speed ≥ 78, the old scramble threshold, so under pressure they
+    scrambled instead of throwing it away and got caught behind the line. NFL rules count that as a sack.
+- **Now** only QBs with speed ≥ 86 (Allen, Jackson, Maye, Willis…) scramble from pressure. The rest throw
+  it away.
+- **Result:** 6.1% sacks with real rosters (NFL about 6.5%).
+- Vitest's per-test timeout is now 30 s. The parallel soak tests made three short sims pass 5 s on a busy
+  machine. They passed when run alone.
