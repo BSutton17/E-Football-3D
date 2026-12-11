@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import type { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
 import { getSettings } from '../settings'
+import { Ribbon } from './Ribbon'
 
 const ARC_N = 48
 const ROUTE_N = 8
@@ -51,12 +52,10 @@ export function PlayAids({ runner }: { runner: GameRunner }) {
     arcGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ARC_N * 3), 3))
     const arc = new THREE.Line(arcGeo, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75 }))
     arc.frustumCulled = false
-    const routeGeo = new THREE.BufferGeometry()
-    routeGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ROUTE_N * 3), 3))
-    const route = new THREE.Line(routeGeo, new THREE.LineBasicMaterial({ color: '#f2c81d', transparent: true, opacity: 0.9 }))
-    route.frustumCulled = false
+    // Your route: a wide yellow band with an arrowhead (thin lines were hard to see, D23).
+    const route = new Ribbon(ROUTE_N, '#f2c81d', 0.85)
     const group = new THREE.Group()
-    group.add(los, first, arc, route, ...icons)
+    group.add(los, first, arc, route.mesh, ...icons)
     return { group, los, first, icons, arc, route }
   }, [])
 
@@ -68,7 +67,7 @@ export function PlayAids({ runner }: { runner: GameRunner }) {
     los.visible = first.visible = false
     for (const ic of icons) ic.visible = false
     arc.visible = false
-    route.visible = false
+    route.hide()
     if (!showLines || !play) return
     los.visible = true
     los.position.z = play.losZ
@@ -93,15 +92,9 @@ export function PlayAids({ runner }: { runner: GameRunner }) {
     const runningRoute = (me.ai.role === 'route' || me.ai.role === 'screenTarget') && me.ai.route.length > 0 && getSettings().routeAid
     const carrier = ball.state === 'held' ? s.players[ball.carrier] : null
     const teammateHasIt = !!carrier && carrier.team === me.team && carrier.ai.tag !== 'QB'
-    if (runningRoute && !teammateHasIt && ball.state !== 'air') {
-      const pos = route.geometry.getAttribute('position') as THREE.BufferAttribute
-      const pts = [{ x: me.x, z: me.z }, ...me.ai.route.slice(me.ai.wp)]
-      for (let i = 0; i < ROUTE_N; i++) {
-        const p = pts[Math.min(i, pts.length - 1)]
-        pos.setXYZ(i, p.x, 0.04, p.z)
-      }
-      pos.needsUpdate = true
-      route.visible = true
+    if (runningRoute && !teammateHasIt && ball.state !== 'air' && me.team === s.sit.possession) {
+      const pts = [{ x: me.x, z: me.z }, ...me.ai.route.slice(me.ai.wp)].filter((p, i, a) => i === 0 || Math.hypot(p.x - a[i - 1].x, p.z - a[i - 1].z) > 0.3)
+      if (pts.length >= 2) route.set(pts, 0.45, true)
     }
     // Free-aim throw arc while charging.
     if (me.ai.tag === 'QB' && ball.state === 'held' && ball.carrier === me.id && me.charge > 0.02) {

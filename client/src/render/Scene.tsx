@@ -6,6 +6,8 @@ import { CameraRig } from './CameraRig'
 import { Field } from './Field'
 import { Ball } from './Ball'
 import { PlayAids } from './PlayAids'
+import { CoverageAids } from './CoverageAids'
+import { Markers } from './Markers'
 import { Players } from './Players'
 import { Stadium } from './Stadium'
 
@@ -46,6 +48,8 @@ export function Scene({ runner, thirdPerson, children, onCanvas }: {
       <Players runner={runner} hideId={thirdPerson ? -1 : runner.state.humanId} />
       {runner.state.mode === 'game' && <Ball runner={runner} />}
       {runner.state.mode === 'game' && <PlayAids runner={runner} />}
+      {runner.state.mode === 'game' && <CoverageAids runner={runner} />}
+      {runner.state.mode === 'game' && <Markers runner={runner} />}
       <CameraRig runner={runner} thirdPerson={thirdPerson} />
       {children}
     </Canvas>

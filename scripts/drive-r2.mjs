@@ -24,6 +24,19 @@ export async function run(page, { name, shot, wait }) {
     await shot('qb-after')
     return
   }
+  if (role === 'wr') {
+    // Needs &dev=1 (window.__runner). Wait for the first scrimmage play.
+    await page.waitForFunction(() => { const s = window.__runner?.state; return s && s.phase === 'presnap' && s.play?.special === '' }, null, { timeout: 90000 })
+    await wait(500)
+    await shot('wr-presnap')
+    await page.waitForFunction(() => window.__runner.state.phase === 'live', null, { timeout: 30000 })
+    await wait(1200)
+    await shot('wr-live')
+    await page.waitForFunction(() => window.__runner.state.phase === 'dead', null, { timeout: 30000 })
+    await wait(400)
+    await shot('wr-result')
+    return
+  }
   if (role === 'def') {
     await page.waitForSelector('.ready-btn', { timeout: 60000 })
     await wait(400)

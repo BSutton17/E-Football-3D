@@ -141,7 +141,7 @@ function Gameplay() {
         onChange={(v) => updateSettings({ quarterMinutes: v })} />
       <Toggle label="Auto hands" help="Raise your hands automatically when a catchable ball is near. Off = hold Action to catch."
         value={s.autoHands} onChange={(v) => updateSettings({ autoHands: v })} />
-      <Toggle label="Free look on routes" help="Receivers: W keeps running the way you faced at the snap, so you can look back for the ball."
+      <Toggle label="Free look (receivers and DBs)" help="W keeps going the way you faced at the snap, so you can look back for the ball or at the QB."
         value={s.routeFreeLook} onChange={(v) => updateSettings({ routeFreeLook: v })} />
       <Toggle label="Show coverage on the field" help="On defense: every zone and every man assignment drawn on the grass."
         value={s.coverageAids} onChange={(v) => updateSettings({ coverageAids: v })} />

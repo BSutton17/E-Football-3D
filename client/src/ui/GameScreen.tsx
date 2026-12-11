@@ -65,6 +65,34 @@ function eventText(s: GameState, e: GameEvent): { text: string; big: boolean } |
   }
 }
 
+/** The big, easy-to-read result of the play that just ended (the user's request). `offTeam` is the team
+ *  that had the ball at the snap (possession may have changed by the time this is shown). */
+function resultBanner(s: GameState, offTeam: number): { main: string; sub: string; tone: 'good' | 'bad' | 'neutral' } | null {
+  const play = s.play
+  if (!play || !play.result || (play.special && play.special !== 'two')) return null
+  const firstDown = s.events.some((e) => e.kind === 'firstDown' && e.tick >= s.tick - 3)
+  const y = play.yards
+  let main: string
+  let goodForOffense: boolean
+  if (play.turnover) {
+    main = 'TURNOVER'
+    goodForOffense = false
+  } else {
+    switch (play.result) {
+      case 'td': main = 'TOUCHDOWN'; goodForOffense = true; break
+      case 'safety': main = 'SAFETY'; goodForOffense = false; break
+      case 'incomplete': main = 'INCOMPLETE'; goodForOffense = false; break
+      case 'sack': main = `SACK, LOSS OF ${Math.abs(y)}`; goodForOffense = false; break
+      default:
+        main = y > 0 ? `GAIN OF ${y}` : y < 0 ? `LOSS OF ${-y}` : 'NO GAIN'
+        goodForOffense = y > 0
+    }
+  }
+  const tone = !s.human ? 'neutral' : goodForOffense === (s.human.team === offTeam) ? 'good' : 'bad'
+  const sub = firstDown && play.result !== 'td' && !play.turnover ? 'FIRST DOWN' : ''
+  return { main, sub, tone }
+}
+
 const SPECIAL_LABEL: Record<string, string> = { punt: 'Punt', fg: 'Field goal', xp: 'Extra point', kickoff: 'Kickoff', onside: 'Onside kick', two: '2-pt try' }
 
 /** The final box score: the numbers a broadcast shows at the end. */
@@ -248,6 +276,11 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
     }
   }
 
+  // The result banner: the offense at the snap, then the banner for the dead-ball time after the play.
+  const offAtSnap = useRef(0)
+  if (s.phase === 'live') offAtSnap.current = s.sit.possession
+  const banner = s.phase === 'dead' && s.phaseT < 2.4 ? resultBanner(s, offAtSnap.current) : null
+
   const calling = !!s.awaitingCall
   const deciding = !!s.decision && !!s.human && s.decision.team === s.human.team
   useEffect(() => {
@@ -266,8 +299,12 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
   // Receivers' free look: WASD follows the heading at the snap while running a route.
   const snapYaw = useRef({ snapT: -1, yaw: 0 })
   if (s.phase === 'live' && s.play && snapYaw.current.snapT !== s.play.snapT) snapYaw.current = { snapT: s.play.snapT, yaw: input.yaw }
-  const routing = settings.routeFreeLook && s.phase === 'live' && !!me && me.ai.role === 'route' && me.team === s.sit.possession &&
-    !(s.ball.state === 'held' && s.ball.carrier === me.id)
+  // Receivers on a route and DBs in coverage (D23): until someone has the ball after the throw.
+  const covering = !!me && me.team !== s.sit.possession && (me.pos === 'CB' || me.pos === 'S') && (me.ai.role === 'man' || me.ai.role === 'zone')
+  const runningRoute = !!me && me.ai.role === 'route' && me.team === s.sit.possession
+  const carrierNow = s.ball.state === 'held' ? s.players[s.ball.carrier] : null
+  const routing = settings.routeFreeLook && s.phase === 'live' && !!me && (runningRoute || covering) &&
+    !(carrierNow && (carrierNow.id === me.id || (covering && carrierNow.ai.tag !== 'QB')))
   input.moveYaw = routing ? snapYaw.current.yaw : null
   const kb = settings.keybinds
   const resume = () => {
@@ -311,6 +348,13 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
           {myUnitBenched && mine ? `On the sideline catching your breath · stamina ${Math.round(mine.stamina)}%` : 'Watching this play'}
         </div>
       )}
+      {banner && (
+        <div className={'result-banner ' + banner.tone}>
+          <b>{banner.main}</b>
+          {banner.sub && <span>{banner.sub}</span>}
+        </div>
+      )}
+      <div id="ball-ind" className="ball-ind">➤</div>
       <div className="toasts">
         {toasts.map((t) => <div key={t.id} className={'toast' + (t.big ? ' big' : '')}>{t.text}</div>)}
       </div>

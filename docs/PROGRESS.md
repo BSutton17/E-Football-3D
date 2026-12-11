@@ -45,6 +45,21 @@ Work through these in order. Tick them off in the run-2 entry when done.
    creator (take over the starter, or build your own with points).
 6. **Leftover time.** AI, online compatibility, UI, animations, bug hunting, tuning.
 
+**Added by the user at about 01:55:**
+- Computer receivers run their routes badly (sometimes the wrong route).
+- The QB sometimes gets stuck after an under-center snap.
+- DBs get the free-look option too.
+- A clear, readable result after every play ("Gain of 3", "Loss of 2", "First down").
+- Real 3- and 4-point stances, and better stances for everyone. Defenders move before the snap
+  (walking, gesturing, creeping up and backing off), so it feels hectic.
+- A hard count (double-tap hike): some blitzers show it.
+- Away crowd noise: the visiting offense's screen shakes slightly before the snap on 3rd or 4th down in
+  a close game.
+- **Fixed:** the mouse was trapped in a box. The game re-locked the pointer at each snap even when its
+  window wasn't focused.
+- **Play call:** E-Football-Two-style, three cards with play art, and a bigger playbook. WR, TE and RB see
+  the play art with their own job highlighted; the same on defense.
+
 ## 2026-12-10 ~23:55: Tuning pass and M4 (a full game) mostly done. End of this autonomous run.
 
 ### What was built since the M3 entry
