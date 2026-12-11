@@ -216,16 +216,32 @@ function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
   const b = s.ball
   const carrying = b.state === 'held' && b.carrier === p.id
   if (p.engaged >= 0) {
-    // Blocking / taking on a block: low, wide, hands inside, feet churning.
-    const ch = Math.sin(t * 9 + p.id) * 0.12
-    tgt[F.aL] = 0.5 + ch
-    tgt[F.aR] = -0.15 - ch
-    tgt[F.kL] = 1.1
-    tgt[F.kR] = 0.6
+    // Blocking / taking on a block: low, wide, hands inside, feet chopping. A run blocker drives (more
+    // lean, faster feet); a pass protector sits and absorbs; a rusher works his hands.
+    const driving = p.ai.role === 'runBlock'
+    const rushing = p.team !== s.sit.possession
+    const f = driving ? 13 : 9
+    const ch = Math.sin(t * f + p.id)
+    tgt[F.aL] = 0.45 + ch * 0.16
+    tgt[F.aR] = -0.1 - ch * 0.16
+    tgt[F.kL] = 0.95 + Math.max(0, ch) * 0.35
+    tgt[F.kR] = 0.55 + Math.max(0, -ch) * 0.35
     tgt[F.H] = 0
-    tgt[F.lean] = 0.62
-    const punch = Math.max(0, Math.sin(t * 5 + p.id * 1.7)) * 0.4
-    arms(1.4, 0.6 - punch, 1.4, 0.6 - punch, -0.08, -0.08)
+    tgt[F.lean] = driving ? 0.78 : rushing ? 0.66 : 0.48
+    const punch = Math.max(0, Math.sin(t * (rushing ? 7 : 5) + p.id * 1.7)) * 0.4
+    if (rushing && Math.sin(t * 1.7 + p.id) > 0.55) {
+      // Swim / rip: one arm over the top.
+      arms(1.35, 0.5, 2.6, 0.35, -0.05, 0.2)
+    } else arms(1.4, 0.6 - punch, 1.4, 0.6 - punch, -0.08, -0.08)
+  } else if (p.ai.role === 'passPro' && speed < 3.5 && s.phase === 'live') {
+    // Pass set: sit in the chair, hands loaded at the chest, short kick-slide steps.
+    const ch = speed > 0.4 ? Math.sin(t * 8 + p.id) * 0.12 : 0
+    tgt[F.aL] = 0.3 + ch
+    tgt[F.aR] = 0.05 - ch
+    tgt[F.kL] = 0.95
+    tgt[F.kR] = 0.85
+    tgt[F.lean] = 0.34
+    arms(1.05, 1.25, 1.05, 1.25, -0.1, -0.1)
   }
   if (carrying) {
     if (p.ai.tag === 'QB' && !s.play?.scramble && p.ai.role === 'qb') {
@@ -372,9 +388,12 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
       // Build: root (position, facing, whole-body pitch) → hips → torso → limbs.
       const hIn = p.heightIn || HEIGHT_IN[p.pos] + (((p.id * 37) % 5) - 2) * 0.5
       const sy = hIn / 74
-      const sw = Math.max(0.88, Math.min(1.22, Math.sqrt(MASS[p.pos] / 235)))
+      const sw = Math.max(0.88, Math.min(1.25, Math.sqrt((p.mass || MASS[p.pos]) / 235)))
       root.makeTranslation(pos.x, pos.y + cur[o + F.lift], pos.z)
-      root.multiply(r.makeRotationY(p.yaw + spinAngle(p)))
+      // Engaged in a block: square up to the man you're fighting.
+      const foe = p.engaged >= 0 ? s.players[p.engaged] : undefined
+      const yawDraw = foe ? Math.atan2(foe.x - p.x, foe.z - p.z) : p.yaw
+      root.multiply(r.makeRotationY(yawDraw + spinAngle(p)))
       root.multiply(r.makeRotationX(cur[o + F.bp]))
       root.multiply(sc.makeScale(sy, sy, sy))
       hip.copy(root).multiply(t.makeTranslation(0, H, 0))
