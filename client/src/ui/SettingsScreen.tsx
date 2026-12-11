@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { TouchLayoutEditor } from './TouchLayoutEditor'
 import {
   ACTIONS, codeLabel, resetKeybinds, setBinding, updateSettings, useSettings, type ActionId, type ActionInfo,
 } from '../settings'
@@ -141,7 +142,7 @@ function Gameplay() {
         onChange={(v) => updateSettings({ quarterMinutes: v })} />
       <Toggle label="Auto hands" help="Raise your hands automatically when a catchable ball is near. Off = hold Action to catch."
         value={s.autoHands} onChange={(v) => updateSettings({ autoHands: v })} />
-      <Toggle label="Free look on at the snap" help="Free look (E, or LOOK on a phone) keeps you running the way you were going while the mouse just turns your head. Off: press E during the route to turn it on."
+      <Toggle label="Free look on at the snap" help={`Free look (${codeLabel(s.keybinds.freeLook[0])}, or LOOK on a phone): your hips turn to where you run while the view stays where you look. Off: press ${codeLabel(s.keybinds.freeLook[0])} during the play to turn it on.`}
         value={s.freeLookAtSnap} onChange={(v) => updateSettings({ freeLookAtSnap: v })} />
       <Toggle label="Show coverage on the field" help="On defense: every zone and every man assignment drawn on the grass."
         value={s.coverageAids} onChange={(v) => updateSettings({ coverageAids: v })} />
@@ -162,8 +163,14 @@ function Gameplay() {
 
 function Display() {
   const s = useSettings()
+  const [arranging, setArranging] = useState(false)
   return (
     <div className="opts">
+      {arranging && <TouchLayoutEditor onClose={() => setArranging(false)} />}
+      <div className="row choice">
+        <span>Phone buttons<small>Drag each button where you want it, and set their size.{Object.keys(s.touchLayout).length ? ` ${Object.keys(s.touchLayout).length} moved.` : ''}</small></span>
+        <button className="btn small" data-arrange onClick={() => setArranging(true)}>Arrange…</button>
+      </div>
       <Slider label="Field of view" value={s.fov} min={65} max={100} step={1} fmt={(v) => `${v}°`} onChange={(v) => updateSettings({ fov: v })} />
       <Slider label="Mouse sensitivity" value={s.sensitivity} min={0.2} max={3} step={0.05} fmt={(v) => v.toFixed(2)}
         onChange={(v) => updateSettings({ sensitivity: v })} />

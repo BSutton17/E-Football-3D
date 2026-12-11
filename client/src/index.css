@@ -96,6 +96,17 @@ button { font: inherit; color: inherit; }
 .b-hike { right: 0; bottom: 140px; width: 58px; height: 46px; border-radius: 12px; background: rgba(76,175,80,0.45); }
 .b-swat { right: 160px; bottom: 130px; width: 52px; height: 52px; }
 
+/* Settings → Arrange phone buttons */
+.layout-editor { position: fixed; inset: 0; z-index: 60; background: radial-gradient(ellipse at center, #2e7d32 0%, #1b4d20 70%, #0e2417 100%);
+  touch-action: none; user-select: none; }
+.layout-editor .tbtn { cursor: grab; color: #fff; }
+.layout-editor .tbtn.dragging { cursor: grabbing; border-color: #f2c81d; box-shadow: 0 0 0 3px rgba(242,200,29,0.5); z-index: 2; }
+.layout-bar { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 10px;
+  align-items: center; background: rgba(0,0,0,0.55); padding: 8px 12px; border-radius: 12px; white-space: nowrap; font-size: 13px; }
+.layout-size { display: flex; align-items: center; gap: 6px; }
+.layout-size input { width: 90px; }
+.layout-note { position: absolute; left: max(28px, env(safe-area-inset-left)); bottom: 132px; font-size: 11px; opacity: 0.7; max-width: 160px; }
+
 /* ── Rotate your phone ───────────────────────────────────────────────────── */
 .rotate { display: none; }
 @media (orientation: portrait) and (pointer: coarse) {

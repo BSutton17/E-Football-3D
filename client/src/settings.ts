@@ -107,6 +107,11 @@ export interface Settings {
   /** Double-tap window for spins, ms. */
   doubleTapMs: number
   showFps: boolean
+  /** Where the player dragged each phone button (by its class, e.g. b-action): its centre as a fraction
+   *  of the screen. A button not listed keeps its default spot. */
+  touchLayout: Record<string, { x: number; y: number }>
+  /** Size of the phone buttons (1 = default). */
+  touchButtonScale: number
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -129,6 +134,8 @@ export const DEFAULT_SETTINGS: Settings = {
   graphics: 'auto',
   doubleTapMs: 280,
   showFps: import.meta.env.DEV,
+  touchLayout: {},
+  touchButtonScale: 1,
 }
 
 const KEY = 'efb3d.settings.v1'

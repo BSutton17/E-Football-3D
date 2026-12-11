@@ -1012,3 +1012,20 @@ gives the other team first down, with no kickoff.
   ±1.5 yd, and the new kickoffs changed which situations those seeds hit. Over 16 seeds the screen
   averages about 1.9 yd now and about 2.1 before, so nothing changed. The test now uses 6 seeds (240
   plays) and checks its stated goal, "gains yards on average, not loses them" (> 0.5 yd).
+
+## D52: Arrange the phone buttons (user request)
+
+**Settings → Display → Phone buttons → Arrange…** opens a full-screen editor showing every phone button
+at once.
+- Drag each one where you want it. A Size slider scales them all.
+- Reset puts everything back.
+- Each button's spot is saved by the class that places it (`b-action`, `b-sprint`, …) as its centre, in
+  fractions of the screen (`touchLayout` in settings), so a layout fits any phone. Buttons never moved
+  keep their CSS default.
+- The action button is one spot whatever it says (THROW / HANDS / CATCH / TACKLE / BLOCK).
+- The joystick isn't placed: it appears wherever the left thumb lands.
+- HIKE, LOOK and STIFF share a corner by default because they never show at the same time. In the
+  editor you can split them up.
+
+**Checked:** `scripts/drive-layout.mjs` drags ACTION and SPRINT in the editor, checks the saved layout,
+then starts a game. The phone screenshot shows CATCH and SPRINT in their new spots.

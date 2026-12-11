@@ -2,7 +2,7 @@
 // (slide a finger that's holding a button to look as well: sprint and turn your head with one thumb).
 import { useEffect, useRef, useState, type PointerEvent as RPE } from 'react'
 import { input } from '../input/InputManager'
-import { getSettings, type ActionId } from '../settings'
+import { getSettings, useSettings, type ActionId, type Settings } from '../settings'
 
 const STICK_R = 56
 
@@ -12,7 +12,19 @@ export interface TouchButton {
   cls: string
 }
 
+/** A phone button's style from the player's layout (Settings → Arrange phone buttons): his spot if he
+ *  moved it, else the default from the CSS; and the size setting. */
+export function buttonStyle(cls: string, s: Settings): React.CSSProperties | undefined {
+  const pos = s.touchLayout[cls]
+  const sc = s.touchButtonScale ?? 1
+  if (pos) {
+    return { position: 'fixed', left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, right: 'auto', bottom: 'auto', transform: `translate(-50%, -50%) scale(${sc})` }
+  }
+  return sc !== 1 ? { transform: `scale(${sc})` } : undefined
+}
+
 export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; onPause: () => void }) {
+  const settings = useSettings()
   const [stick, setStick] = useState<{ ox: number; oy: number; x: number; y: number } | null>(null)
   const stickId = useRef<number | null>(null)
   const lookId = useRef<number | null>(null)
@@ -96,6 +108,7 @@ export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; on
             key={b.id}
             className={'tbtn ' + b.cls + ((b.id === 'sprint' && input.touchSprint) || (b.id === 'freeLook' && input.freeLookOn) ? ' on' : '')}
             data-touch={b.id}
+            style={buttonStyle(b.cls, settings)}
             onPointerDown={(e) => {
               e.stopPropagation()
               try {
