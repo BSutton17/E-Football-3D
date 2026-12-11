@@ -22,6 +22,7 @@ import { setupKick, snapKick, stepKickLive } from './kicks'
 import { choosableFoul, enforceAfterPlay, foulName, preSnapFoul } from './penalties'
 import { hardCount, presnapLife } from './presnap'
 import { askDecision, humanDecides } from './decisions'
+import { afterWhistle } from './afterplay'
 
 const DEAD_TIME = 2.6
 const HUDDLE_AUTO = 30
@@ -125,6 +126,9 @@ function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
   const life = s.phase === 'presnap' && !!s.play && s.play.special === '' && !s.decision
   if (life) presnapLife(s, dt)
   const lifeTeam = life ? 1 - s.sit.possession : -1
+  // Between plays (D68): coast down, walk to the huddle, stand in it.
+  const afterPlay = s.phase === 'dead' || s.phase === 'huddle' || (!!s.decision && s.phase !== 'presnap')
+  const since = s.phase === 'dead' ? s.phaseT : s.phaseT + DEAD_TIME
   for (const p of s.players) {
     if (!p.onField) {
       p.stamina = Math.min(100, p.stamina + 8 * dt)
@@ -156,6 +160,7 @@ function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
     // Computer defenders before the snap walk, shift and talk (presnapLife already moved them). Anyone
     // still down from the play slides to a stop and stays put until he gets up (D57).
     if (p.downT > 0) groundSlide(p, dt)
+    else if (afterPlay && !(p.human && p.id === s.humanId)) afterWhistle(s, p, since, dt)
     else if (!(p.team === lifeTeam && !p.human)) locomote(p, mx, mz, sprint, dt)
     integrate(p, dt, true)
     if (p.human && p.id === s.humanId && s.phase === 'presnap' && s.play && p.team !== s.sit.possession && s.play.special === '') {

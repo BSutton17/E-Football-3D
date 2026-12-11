@@ -170,6 +170,8 @@ function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
     // Defenders can move before the snap, sprinting too (D67).
     return !offense && s.play && !s.play.special ? [sprint] : []
   }
+  // Between plays there's nothing to press (D68).
+  if (s.phase !== 'live') return []
   if (hasBall && p.ai.tag === 'QB' && !s.play?.passThrown && !s.play?.handedOff && (p.z - (s.play?.losZ ?? 0)) * (s.play?.dir ?? 1) <= 0) {
     const n = s.play?.receivers.length ?? 0
     const pass = [1, 2, 3, 4, 5].slice(0, n).map((i) => ({ id: ('pass' + i) as TouchButton['id'], label: String(i), cls: 'b-p' + i }))

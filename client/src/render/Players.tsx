@@ -918,6 +918,16 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
         const sp = Math.hypot(p.vx, p.vz)
         gait[i] += dt * Math.PI * 2 * (0.9 + sp * 0.17)
         if (sp > 0.25) gaitPose(p, gait[i], sp, false)
+        else if ((s.phase === 'dead' || s.phase === 'huddle') && p.downT <= 0) {
+          // Standing between plays (D68): hands on the hips, hands on the knees for a breather, or loose.
+          const h = trait(p, 15)
+          if (h < 0.35) arms(0.1, 1.9, 0.1, 1.9, 0.6, 0.6)
+          else if (h < 0.5) {
+            stance(0.84, 0.62, 0.2, 0.08)
+            tgt[F.knees] = 1
+          } else arms(0.2, 0.35, 0.2, 0.35)
+          tgt[F.lean] += Math.sin(now * 1.7 + p.id) * 0.015
+        }
         // The holder kneels at his spot before the snap.
         if (s.phase === 'presnap' && p.ai.tag === 'HOLD' && (s.play?.special === 'fg' || s.play?.special === 'xp')) holdPose()
         if (s.phase === 'presnap' && p.ai.gest && p.team !== s.sit.possession) {

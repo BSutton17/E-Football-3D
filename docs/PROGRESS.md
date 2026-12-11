@@ -20,7 +20,7 @@ Ticked when it's built and verified, with its decision number.
 - [x] Remove the helmet stripe ("mohawk"): D65
 - [x] Offense always in a ready stance: each man gets down on his own 1–3 s after lining up: D66
 - [x] Defense can sprint before the snap: D67
-- [ ] After the whistle players coast, slow down and walk, instead of freezing
+- [x] After the whistle players coast, slow down and walk, instead of freezing: D68
 - [ ] Pass-target icons show the actual key bound to each slot (computer)
 - [ ] Numbered throws lead the receiver (accuracy-limited); accuracy matters much less for aimed throws
 - [ ] Intentional grounding: generous "receiver in the area"

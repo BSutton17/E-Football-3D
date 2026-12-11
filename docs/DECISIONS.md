@@ -1520,3 +1520,37 @@ fine.
 - Phones get a SPRINT button before the snap when you're on defense (scrimmage downs only).
 
 **Test:** run2-controls: a walk stays under 3.4 yd/s; a sprint goes over 5.5 yd/s and costs stamina.
+
+## D68: After the whistle, players coast, walk and huddle (user request)
+
+**The request:** "Players just stand awkwardly when a play is over they should still be moving and
+decelerating or walking."
+
+**What I did:**
+1. **Coast:** at the whistle, a computer player eases off the way a human who lets go of the stick does
+   (4–6 yd/s², by acceleration). A runner at full speed rolls on 5–8 yards instead of planting.
+2. **Walk:** once he's down to walking pace, and after his own short delay (0.5–1.6 s), he walks
+   (1.3–1.9 yd/s, his own pace) to his huddle:
+   - the offense, about 7 yd behind the new spot;
+   - the defense, about 6 yd off the ball on its side.
+   He slows as he arrives.
+3. **Huddle:** each unit stands in a ring, facing in. Some put their hands on their hips, some on their
+   knees, some stand loose, with a little breathing sway.
+
+Players still down from a tackle stay down until they get up (D57/D60), then walk. The human isn't
+moved. Phones no longer show DIVE, BLOCK or JUMP between plays.
+
+**What you see:** the 2.6 s dead ball, plus however long the human takes to call a play. The huddle
+itself is mostly behind the play-call menu. When the computer calls the play, the line-up follows the
+dead ball at once, as before.
+
+**Test:** afterplay.test.ts:
+- 0.3 s after the whistle, fast players have shed no more than a coast would;
+- 2 s on, at least 6 players are still moving;
+- while the human calls a play, more than 70% stand within 1.5 yd of their huddle spots.
+
+The tackle-down test now measures the tackler's gap only while both are down, because now he walks off
+once he's up.
+
+**Rejected:** helping teammates up, or handing the ball to an official. Both are nice, but they need
+new animations for a 2.6 s window. They're left for the tackle-animation work.

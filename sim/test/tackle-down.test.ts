@@ -31,8 +31,9 @@ describe('D57: down after the whistle', () => {
           watch.t += DT
           const c = s.players[watch.carrier]
           watch.slide = hypot2(c.x - watch.x, c.z - watch.z)
-          // Once the slide is done, the tackler lies on him (not yards behind).
-          if (watch.t > 0.8) watch.gap = Math.max(watch.gap, hypot2(s.players[watch.tackler].x - c.x, s.players[watch.tackler].z - c.z))
+          // Once the slide is done, the tackler lies on him (not yards behind), until they get up and
+          // walk off (D68).
+          if (watch.t > 0.8 && c.downT > 0 && s.players[watch.tackler].downT > 0) watch.gap = Math.max(watch.gap, hypot2(s.players[watch.tackler].x - c.x, s.players[watch.tackler].z - c.z))
           if (s.ball.state === 'held' && s.ball.carrier === c.id) {
             carried++
             // The ball is with him: it comes down with him, onto the turf by his chest.
