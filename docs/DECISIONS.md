@@ -559,3 +559,20 @@ Measured with headless labs (6 seeds × 200 plays, CPU vs CPU). The scratch lab 
   - Together with the boundary test (no `Math.random`, no DOM in `sim/`), the sim is ready for
     lockstep or server-authoritative replay. Inputs are the only thing that needs sending.
 - **Not done yet:** the actual server and netcode (roadmap). Nothing was deployed.
+
+## D34: Interceptions (2026-12-11, run 2)
+
+- Full CPU games had 0.1 interceptions a game; the NFL has about 1.6. Defenders only went for the catch
+  when they were 1.2 yd ahead of the receiver, had catching ≥ 50 and arrived 0.2 s early. Otherwise they
+  swatted.
+- **Now:**
+  - a defender goes for the pick when he's 0.4 yd ahead, has catching ≥ 40 and arrives 0.05 s early;
+  - a ball hawk (catching ≥ 65) level with the receiver gambles on about 16% of throws, decided per play
+    from the noise seed (deterministic).
+- **Result:**
+  - lab: 1.6–2.9% of attempts (NFL about 2.3%);
+  - 10 full games: 1.5 interceptions a game.
+- **Also measured:**
+  - red-zone touchdown rate is 53% (NFL 55–60%), so the red zone isn't the scoring problem;
+  - scoring is about 10–13 points a team in 5-minute-quarter games. The limiters are the run game and
+    sacks with real rosters (below).

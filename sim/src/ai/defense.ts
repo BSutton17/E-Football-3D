@@ -3,6 +3,7 @@
 //
 // Everything here reacts to what a defender can SEE (the offense's alignment, movement, the ball), never
 // to the play call (E-Football-Two lesson 1). Reaction delay comes from awareness.
+import { hashGauss } from '../rng'
 import { FIELD } from '../constants'
 import { clamp, hypot2 } from '../math'
 import { predictArrival } from '../physics/ball'
@@ -254,10 +255,14 @@ function playBallInAir(s: GameState, d: Player): void {
   if (tGet < arr.t + 0.12) {
     // I can get there: play the ball. Ball hawks (good hands, in front) try to catch it; otherwise swat.
     const intended = ball.intended >= 0 ? s.players[ball.intended] : null
-    const ahead = !intended || hypot2(arr.x - d.x, arr.z - d.z) < hypot2(arr.x - intended.x, arr.z - intended.z) - 1.2
+    const dMe = hypot2(arr.x - d.x, arr.z - d.z)
+    const dHim = intended ? hypot2(arr.x - intended.x, arr.z - intended.z) : 99
+    const ahead = dMe < dHim - 0.4
+    // Level with him: a ball hawk (good hands) sometimes goes for the pick instead of the swat (D30).
+    const hawk = dMe < dHim + 0.4 && d.r.catching >= 65 && hashGauss(s.play!.noise, d.id, 31) > 1.0
     // A tipped ball is anybody's: everyone tries to catch it.
     const tipped = ball.touchedBy >= 0 && s.players[ball.touchedBy].team !== d.team
-    d.catchIntent = tipped || (ahead && d.r.catching >= 50 && tGet < arr.t - 0.2) ? 'catch' : 'swat'
+    d.catchIntent = tipped || (ahead && d.r.catching >= 40 && tGet < arr.t - 0.05) || hawk ? 'catch' : 'swat'
     d.handsUp = arr.t < 0.5 || dist < 1.5
     return steerTo(d, arr.x, arr.z, true, 10)
   }
