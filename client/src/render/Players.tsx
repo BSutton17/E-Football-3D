@@ -8,7 +8,7 @@
 //
 // Units are yards. Angles: a limb's angle is measured from straight down, + = forward.
 // This is the ONE component to replace if real models are swapped in later (VISION.md).
-import { FIELD, JAM, PLAY_BY_ID, spinAngle, type GameState, type Player, type Pos } from '@efb/sim'
+import { FIELD, JAM, PLAY_BY_ID, spinAngle, type DownLook, type GameState, type Player, type Pos } from '@efb/sim'
 
 const FIELD_W = FIELD.WIDTH
 import { useFrame } from '@react-three/fiber'
@@ -672,16 +672,52 @@ function kickPose(u: number) {
 // ── Going down and getting up (D57) ─────────────────────────────────────────────────────────────────
 /** Clock time each player went down (−1: on his feet). */
 const downAt = new Float32Array(MAX).fill(-1)
-/** Seconds from upright to flat on the turf (a topple, speeding up like a fall). */
-const FALL_T = 0.5
+/** Seconds from upright to flat on the turf (a topple, speeding up like a fall), by how he was
+ *  tackled (D80): legs taken out pitch him over fastest, a big hit next; a spin takes longest. */
+const FALL_T: Record<DownLook, number> = { fall: 0.5, big: 0.36, side: 0.45, spin: 0.62, trip: 0.32, held: 0.55 }
 /** The last seconds of the down time, spent getting up (a push up through a kneel). */
 const RISE_T = 0.6
+/** Extra yaw while down: a spin tackle turns him as he falls (D80). */
+const downTurn = new Float32Array(MAX)
 
-/** The pose of a player on the ground, `age` seconds after he went down. Sets bp/lift for drawing. */
-function downPose(p: Player, age: number) {
+/** Stood up in a gang tackle (D80), before the pile takes him down: the runner leans back with both
+ *  arms round the ball; tacklers drive in with their arms wrapped. `u` 0…1 through the hold. */
+function heldUpPose(carrier: boolean, u: number) {
+  const w = Math.sin(u * Math.PI * 3) * 0.08
+  if (carrier) {
+    arms(1.0, 1.6, 1.1, 1.5, -0.05, -0.05)
+    tgt[F.lean] = -0.1 - 0.15 * u + w
+    tgt[F.aL] = 0.35
+    tgt[F.kL] = 0.5
+    tgt[F.aR] = -0.25
+    tgt[F.kR] = 0.25
+  } else {
+    arms(1.45, 0.9, 1.45, 0.9, 0.35, 0.35)
+    tgt[F.lean] = 0.55 + w
+    tgt[F.aL] = -0.35
+    tgt[F.kL] = 0.6
+    tgt[F.aR] = 0.45
+    tgt[F.kR] = 0.7
+  }
+  tgt[F.bp] = 0
+  tgt[F.lift] = 0
+  tgt[F.roll] = 0
+}
+
+/** The pose of a player on the ground, `age` seconds after he went down. Sets bp/lift/roll for
+ *  drawing, and his extra turn in `downTurn[i]`. */
+function downPose(p: Player, age: number, i: number, carrier: boolean) {
+  const look: DownLook = p.downLook ?? 'fall'
+  const delay = p.downDelay || 0
+  downTurn[i] = 0
+  if (age < delay && p.downT >= RISE_T) {
+    heldUpPose(carrier, age / Math.max(0.01, delay))
+    return
+  }
+  age -= delay
   const fwd = p.fall >= 0
   const flat = fwd ? Math.PI / 2 - 0.12 : -(Math.PI / 2 - 0.22)
-  const fallU = Math.min(1, age / FALL_T)
+  const fallU = Math.min(1, age / FALL_T[look])
   const riseU = Math.min(1, p.downT / RISE_T)
   const ease = riseU * riseU * (3 - 2 * riseU)
   // How far over he is: 0 standing … 1 flat. Falling: gravity, slow then fast. Rising: eased.
@@ -689,6 +725,25 @@ function downPose(p: Player, age: number) {
   tgt[F.bp] = flat * over
   tgt[F.lift] = (fwd ? 0.18 : 0.2) * over
   tgt[F.roll] = 0
+  const side = p.downSide || 1
+  if (look === 'side') {
+    // Hit from the side at speed: he goes over sideways, away from the man who hit him, and ends up
+    // half on his side.
+    tgt[F.roll] = side * 1.15 * over
+    tgt[F.bp] = flat * over * 0.45
+    tgt[F.lift] = 0.22 * over
+  } else if (look === 'spin') {
+    // Twisted round by the hit as he goes down, then flat.
+    const turn = 1 - (1 - fallU) * (1 - fallU)
+    downTurn[i] = -side * 1.9 * turn * ease
+    tgt[F.roll] = side * 0.5 * over * (1 - fallU * 0.6)
+  } else if (look === 'big') {
+    // Knocked back: the feet come off the ground first.
+    tgt[F.lift] = (0.2 + 0.25 * Math.sin(Math.PI * fallU)) * over
+  } else if (look === 'trip') {
+    // Legs taken out: he pitches forward over the tackler.
+    tgt[F.lift] = (0.18 + 0.2 * Math.sin(Math.PI * fallU)) * over
+  }
   if (p.downT < RISE_T) {
     // Getting up: knees under him, hands pushing off the turf, chest up last.
     tgt[F.kL] = tgt[F.kR] = 1.7 * ease
@@ -697,11 +752,14 @@ function downPose(p: Player, age: number) {
     tgt[F.lean] = 0.5 * ease
   } else if (fallU < 1) {
     // On the way down: arms out to break the fall (forward), or flung back and wide (backward).
-    if (fwd) arms(2.2, 0.3, 2.2, 0.3, 0.25, 0.25)
+    if (look === 'big') arms(0.6, 0.6, 0.6, 0.6, 1.3, 1.3)
+    else if (look === 'trip') arms(2.6, 0.1, 2.6, 0.1, 0.2, 0.2)
+    else if (look === 'side' || look === 'spin') arms(side > 0 ? 0.9 : 2.0, 0.4, side > 0 ? 2.0 : 0.9, 0.4, side > 0 ? 0.3 : 1.2, side > 0 ? 1.2 : 0.3)
+    else if (fwd) arms(2.2, 0.3, 2.2, 0.3, 0.25, 0.25)
     else arms(1.1, 0.5, 1.1, 0.5, 0.9, 0.9)
-    tgt[F.kL] = 0.5
-    tgt[F.kR] = 0.3
-    tgt[F.lean] = fwd ? 0.25 : -0.15
+    tgt[F.kL] = look === 'trip' ? 0.1 : look === 'big' ? 0.9 : 0.5
+    tgt[F.kR] = look === 'trip' ? 0.2 : look === 'big' ? 0.7 : 0.3
+    tgt[F.lean] = look === 'big' ? -0.3 : fwd ? 0.25 : -0.15
   } else if (fwd) {
     // Face down: one arm under him, legs trailing.
     arms(2.6, 0.4, 1.0, 0.6, 0.4, 0.3)
@@ -943,8 +1001,11 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
       // Down on the turf (tackled, dove, stumbled), in any phase: the whistle mustn't stand him up.
       if (p.downT > 0) {
         if (downAt[i] < 0) downAt[i] = now
-        downPose(p, now - downAt[i])
-      } else downAt[i] = -1
+        downPose(p, now - downAt[i], i, s.ball.carrier === p.id)
+      } else {
+        downAt[i] = -1
+        downTurn[i] = 0
+      }
       // Leaning into a cut: from how fast the facing turns at speed.
       const spd = Math.hypot(p.vx, p.vz)
       let dyaw = p.yaw - lastYaw[i]
@@ -966,6 +1027,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
       if (p.downT > 0) {
         cur[o + F.bp] = tgt[F.bp]
         cur[o + F.lift] = tgt[F.lift]
+        cur[o + F.roll] = tgt[F.roll]
       }
       if (!show) {
         hideAll(i)
@@ -1003,7 +1065,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
       // Engaged in a block: square up to the man you're fighting.
       const foe = p.engaged >= 0 ? s.players[p.engaged] : undefined
       const yawDraw = foe ? Math.atan2(foe.x - p.x, foe.z - p.z) : p.yaw
-      root.multiply(r.makeRotationY(yawDraw + spinAngle(p)))
+      root.multiply(r.makeRotationY(yawDraw + spinAngle(p) + downTurn[i]))
       root.multiply(r.makeRotationZ(cur[o + F.roll]))
       root.multiply(r.makeRotationX(cur[o + F.bp]))
       root.multiply(sc.makeScale(sy, sy, sy))

@@ -29,20 +29,54 @@ Ticked when it's built and verified, with its decision number.
 - [x] QB: double-tap a back's or tight end's number to keep him in to block: D74
 - [x] Receiver: click to call for the ball (50/75/95% by how open he is, 0.75 s between calls), told
       apart from a jam by context: D75
-- [~] DB: click to fight through a block: D76 (built and sim-tested; browser check not finished, see below)
-- [~] Zone coverage: no crossing zones, no defender lined up across the field from his zone; better
-      alignment (no man alone on an island against three receivers): D77 (built and sim-tested;
-      browser screenshots not taken yet)
-- [ ] End-of-quarter and halftime screens (as in E-Football-Two)
-- [ ] Ready speeds the clock to when the snap would have come; computer clock management (hurry-up,
-      chewing clock), timeouts, end-of-half field goals (researched)
-- [ ] Varied tackle animations by angle and speed; gang tackles
-- [ ] Player builder: a much better UI; height and weight cap the stats; per-position height and weight
-      ranges (researched); 95 overall maximum
+- [~] DB: click to fight through a block: D76 (sim-tested; desktop browser checked; phone not shot)
+- [x] Zone coverage: no crossing zones, no defender lined up across the field from his zone; better
+      alignment (no man alone on an island against three receivers): D77 (desktop and phone shots)
+- [~] End-of-quarter and halftime screens: D78 (sim-tested; desktop checked; the phone run timed out)
+- [~] Ready speeds the clock to when the snap would have come; computer clock management (hurry-up,
+      chewing clock), timeouts, end-of-half field goals: D79 (sim-tested; not checked in a browser)
+- [~] Varied tackle animations by angle and speed; gang tackles: D80 (sim-tested; not checked in a browser)
+- [x] Player builder: a much better UI; height and weight cap the stats; per-position height and weight
+      ranges (researched); 95 overall maximum: D81 (sim-tested; desktop and phone shots)
 - [ ] Uniforms from the user's reference images; pick the jerseys before the game
 - [ ] All 32 stadiums from the photos (screenshots from the same spots compared with the photos);
       shared stadiums take the home team's stand colors; the Bengals in all white get white stands
 - [ ] Delete the photo folder once stadiums and jerseys are done
+
+## 2026-12-11 (evening): D78–D81 committed at the user's request (stopping point)
+
+The user asked for a stopping point, a commit and a push. Every item below passes the type checks, all
+178 tests (34 files) and `npm run build`. The browser checks are uneven, as listed.
+
+- **D78, end-of-quarter and halftime screens.**
+  - Desktop shots checked: END OF Q1 with the score; HALFTIME with leaders, and the click skips it.
+  - The phone run never reached the end of Q1 within the script's polling budget. It needs a retry
+    with a script that shortens the clock.
+- **D79, clock management.**
+  - Sim tests: clockplan.test.ts and clock-flow.test.ts.
+  - Not yet seen in a browser: the scoreboard running between plays, and Ready speeding it up.
+- **D80, tackle looks.**
+  - Six looks chosen by the sim (fall, side, spin, trip, big hit, held-up gang tackle) and drawn in
+    Players.tsx.
+  - Measured mix over 532 tackles: fall 27%, side 27%, held 19%, big 13%, trip 11%, spin 3%.
+  - Purely visual: the lab matches the baseline exactly (3.59 ypc, 7.87 pass yards per play).
+  - **Not checked in a browser yet.** `scripts/drive-d80.mjs` is written but hasn't run. The
+    direction of the sideways fall (away from the tackler) follows the rig's axes but hasn't been seen.
+- **D81, player builder (rebuilt).**
+  - Overall is the budget (95 maximum).
+  - Each rating has a ceiling per position, moved by height and weight (the slopes from NUMBERS.md).
+  - Height and weight are limited to the 2026 roster min–max, with the typical p5–p95 band shown.
+  - Three archetypes per position.
+  - New screen: a team-colored player card (a figure that grows with the body, plus an overall ring)
+    and rating bars that show the start, the current value, the ceiling and the part out of reach.
+  - Desktop and phone shots checked (C:/tmp/d81): everything fits at 844×390.
+  - Old saves are made legal when loaded.
+- **D76 phone shot:** stopped unfinished to free the build.
+
+**Next:**
+1. Browser checks for D79 and D80, and the D78 and D76 phone shots.
+2. Uniforms and jersey selection.
+3. The 32 stadiums.
 
 ## 2026-12-11 (night, ~2 h in): D74–D77, and Vercel setup
 

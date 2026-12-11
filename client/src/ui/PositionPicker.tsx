@@ -97,6 +97,7 @@ export function PositionPicker({ onStart, onBack }: { onStart: (s: GameSetup) =>
       <CharacterCreator
         pos={editing.pos}
         label={editing.label}
+        team={team ? { abbr: team.abbr, primary: team.primary, secondary: team.secondary } : undefined}
         onDone={(saved) => {
           if (saved) set(editing.side === 'off' ? { createOff: true } : { createDef: true })
           setEditing(null)

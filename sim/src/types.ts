@@ -60,6 +60,9 @@ export function neutralInput(lookYaw = 0): PlayerInput {
   }
 }
 
+/** How a player went to the ground (D80). */
+export type DownLook = 'fall' | 'big' | 'side' | 'spin' | 'trip' | 'held'
+
 export type MoveKind = 'none' | 'juke' | 'spin' | 'stiff' | 'jump' | 'dive' | 'tackle' | 'stumble' | 'throw'
 
 /** Per-play scratch memory for the computer brain controlling a player (also used for assignments). */
@@ -168,6 +171,12 @@ export interface Player {
   downT: number
   /** Which way he went down: 1 forward (face down), −1 back (on his back). */
   fall: number
+  /** How he went down (D80), for the animation: a plain fall, a big hit, rolled to the side, spun down,
+   *  tripped up, or held up by a gang tackle first. `downSide` ±1 is the side he rolls/spins toward;
+   *  `downDelay` s he's held upright before the pile goes down. */
+  downLook: DownLook
+  downSide: number
+  downDelay: number
   /** Yards still to slide on the ground after a tackle (the pile moving as one, D60), eased out. */
   slideX: number
   slideZ: number

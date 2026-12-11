@@ -1954,3 +1954,79 @@ computer-only game (and a player who walked away) should go on by itself, so it 
 - clock-flow.test.ts covers the scoreboard running about 1 s per s between plays, Ready catching it
   up before the snap, a kneel-down late with the defense out of timeouts, and the field goal unit with
   6 s left.
+
+## D80: Tackles look different by angle, speed and help; gang tackles stand the runner up
+
+**The user asked for:** varied tackle animations, chosen by the angle and speed of the hit, and gang
+tackles.
+
+**What the sim decides** (`tackleLook` in live.ts; the renderer only draws it):
+
+| Look | When | How it's drawn |
+|------|------|----------------|
+| held (gang tackle) | A second defender is closing within 3.2 yd, the runner is under 7.5 yd/s, the hit isn't from behind and isn't a dive | Runner stood up for 0.55 s, leaning back with both arms round the ball; tacklers drive in with arms wrapped; then the pile (up to 3 more) goes down together |
+| trip | A diving tackler from the side or behind | Pitches forward over the tackler fast (0.32 s), arms out ahead |
+| big | Square hit with impact over 10 (mass × closing speed) | Knocked onto his back fast (0.36 s), feet off the turf first, arms flung wide |
+| side | Hit from the side at 5.5 yd/s or more | Goes over sideways, away from the tackler, ending half on his side |
+| spin | Hit from the side under 5.5 yd/s | Twisted round as he falls (about 110°) |
+| fall | Everything else | The D57 fall: forward, or back if stopped square |
+
+- The player records which side he was hit from (`downSide`), so side and spin falls go away from the
+  tackler.
+- **The look never changes the spot.** An earlier version cut the slide in gang tackles to 40% (less
+  ground after contact). That dropped yards per carry from 3.59 to 3.04 and pass yards per play from
+  7.87 to 5.59 in a 600-play lab, which is too big a balance change to hide inside an animation. With
+  the spot untouched, the lab matches the baseline exactly (3.59 / 7.87).
+
+**Measured** (4 computer games, 532 tackles):
+- fall 27%, side 27%, held 19%, big 13%, trip 11%, spin 3%.
+- A gang tackle puts 2.4 defenders on the ground on average.
+
+**Rejected:**
+- Choosing the look at random. It would ignore the hit.
+- A physics ragdoll. It costs too much on a phone, and the timed poses already read well.
+- Making gang tackles shorten the run. Possible later, as its own balance change.
+
+**Tests:** tackle-look.test.ts covers:
+- the rule table;
+- in real games, every look but spin appears in at least 4% of tackles;
+- fall is under half of tackles;
+- gang tackles put 2 or more defenders down.
+
+## D81: The player builder is rebuilt; overall is the budget (95 maximum); the body sets each rating's ceiling
+
+**The user asked for:**
+- "Drastically improve the UI of the character creator."
+- Height and weight "increase or decrease cap your speed, strength and other stats".
+- A min and max height and weight per position, based on research.
+- "The max for a player builder is a 95 ovr so set the max stats accordingly and per position".
+
+**What was built:**
+- **The budget is the overall.** The 170-point budget is gone, and the overall (95 at most) is the
+  budget instead. The ratings that matter most at the position weigh most in overall, so they cost the
+  most to raise.
+- **Ceilings per position.** Each rating's ceiling at median size is in `POS_CAP`. Maxing every rating
+  at median size comes to 96–97 overall, so every build gives up something.
+- **The body moves the ceilings** (`SIZE_EFFECT`, per inch and per pound from the median):
+  - weight costs speed (−1.5 per 10 lb, from the combine fit), acceleration, agility and stamina;
+  - weight buys strength, run power, blocking, tackling, press and pass rush;
+  - height buys stride (speed), blocking, press and pass-rush reach, and costs agility.
+  - Changing the body pulls any rating above its new ceiling down to it.
+- **Body limits.** Height and weight are limited to the 2026 roster min–max for the position. The
+  typical p5–p95 band is shaded on the slider.
+- **Mass is the chosen weight.** It feeds every collision, and height still sets reach and eye height.
+- **Archetypes.** Three per position. Each sets a body and fills the ratings in its order up to 95.
+
+**Rejected:**
+- Keeping the points budget. With it, 95 was unreachable: the old budget topped out in the 80s.
+- Letting weight change the ratings directly after spending (the old +strength and −speed). Caps
+  are clearer, and they match "cap your stats".
+
+**Tests:** custom.test.ts covers:
+- the 95 limit binds at every position;
+- weight trades speed for strength;
+- height trades agility for reach;
+- getting heavier lowers speed to its new ceiling;
+- body limits;
+- every archetype builds a legal 95;
+- a tampered save is made legal in the game.

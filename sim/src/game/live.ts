@@ -15,7 +15,7 @@ import { startBlocks, updateBlocks, release, type HumanRush } from '../physics/e
 import { endMove, faceToward, faceVelocity, groundSlide, integrate, locomote, tickMoves, tickStamina } from '../physics/locomotion'
 import { inTackleRange, resolveTackle } from '../physics/tackle'
 import { chance, gauss, type RngState } from '../rng'
-import type { GameState, Player, PlayerInput } from '../types'
+import type { DownLook, GameState, Player, PlayerInput } from '../types'
 import { neutralInput } from '../types'
 import type { Inputs } from '../step'
 import { thinkCarrier } from '../ai/carrier'
@@ -491,6 +491,18 @@ function handoff(s: GameState): void {
  */
 export const TACKLE_DOWN = { carrier: 2.3, tackler: 2.1, pile: 1.9, backBelow: 1.2, pileReach: 1.6, pileMax: 2 }
 
+/**
+ * How a tackle looks (D80). The sim picks one and the renderer draws it:
+ * - held: a second defender is closing too and he isn't flying; they stand him up for a moment, then
+ *   the pile takes him down.
+ * - trip: a diving tackler takes his legs from the side or behind; he pitches forward fast.
+ * - big: a square hit at high impact; he's knocked straight back.
+ * - side: hit from the side at speed; he goes down sideways, away from the tackler.
+ * - spin: hit from the side while slow; the hit twists him round as he goes down.
+ * - fall: everything else (forward, or back if stopped square), as before.
+ */
+export const TACKLE_LOOK = { held: 0.55, heldMaxSpeed: 7.5, heldPileMax: 3, heldReach: 3.2, bigImpact: 10, spinBelow: 5.5 }
+
 export function tackles(s: GameState, inputs: Inputs, rng: RngState): void {
   const play = s.play!
   const c = carrierOf(s)
@@ -539,17 +551,35 @@ export function tackles(s: GameState, inputs: Inputs, rng: RngState): void {
       c.fall = res.angle === 'square' && net < TACKLE_DOWN.backBelow ? -1 : 1
       if (c.fall > 0) c.yaw = Math.atan2(ux, uz)
     } else c.fall = res.angle === 'behind' ? 1 : -1
+    // Who else is arriving: they finish the pile.
+    const free = s.players.filter(o => o !== d && o.onField && o.team !== c.team && o.downT <= 0 && o.engaged < 0 && hypot2(o.vx, o.vz) >= 1.5)
+    const gang = free.filter(o => hypot2(o.x - c.x, o.z - c.z) <= TACKLE_DOWN.pileReach)
+    // A second man closing within a couple of yards is enough to stand him up while he gets there.
+    const helpers = free.filter(o => hypot2(o.x - c.x, o.z - c.z) <= TACKLE_LOOK.heldReach && o.vx * (c.x - o.x) + o.vz * (c.z - o.z) > 0)
+    const look = tackleLook(res.angle, res.impact, cs, diving, helpers.length)
+    if (look === 'held') for (const o of helpers) if (!gang.includes(o)) gang.push(o)
+    // The look is only how it's drawn: the spot (the slide above) doesn't change with it.
+    const delay = look === 'held' ? TACKLE_LOOK.held : 0
+    if (look === 'big') c.fall = -1
+    c.downLook = look
+    c.downDelay = delay
+    // +1: the tackler hit him from his left (the rig's local +x), so he falls to his right.
+    c.downSide = (d.x - c.x) * Math.cos(c.yaw) - (d.z - c.z) * Math.sin(c.yaw) >= 0 ? 1 : -1
+    d.downLook = look === 'held' ? 'held' : 'fall'
+    d.downDelay = delay
     // Where the runner ends up; the tackler lands on him (his body across the runner's legs), however
     // far his dive or reach started from.
     const ex = c.x + c.slideX
     const ez = c.z + c.slideZ
     landOn(d, ex, ez, 0.8)
     let piled = 0
-    for (const o of s.players) {
-      if (piled >= TACKLE_DOWN.pileMax || o === d || !o.onField || o.team === c.team || o.downT > 0 || o.engaged >= 0) continue
-      if (hypot2(o.x - c.x, o.z - c.z) > TACKLE_DOWN.pileReach || hypot2(o.vx, o.vz) < 1.5) continue
+    const pileMax = look === 'held' ? TACKLE_LOOK.heldPileMax : TACKLE_DOWN.pileMax
+    for (const o of gang) {
+      if (piled >= pileMax) break
       o.downT = TACKLE_DOWN.pile
       o.fall = 1
+      o.downLook = look === 'held' ? 'held' : 'fall'
+      o.downDelay = delay
       landOn(o, ex, ez, 1.0)
       piled++
     }
@@ -564,6 +594,16 @@ export function tackles(s: GameState, inputs: Inputs, rng: RngState): void {
     c.z = cz
     return
   }
+}
+
+/** Which tackle look (D80) a made tackle gets. `speed` is the runner's speed at contact; `gang` the
+ *  number of other defenders arriving to finish it. */
+export function tackleLook(angle: 'square' | 'side' | 'behind', impact: number, speed: number, diving: boolean, gang: number): DownLook {
+  if (gang >= 1 && !diving && angle !== 'behind' && speed < TACKLE_LOOK.heldMaxSpeed) return 'held'
+  if (diving && angle !== 'square') return 'trip'
+  if (angle === 'square' && impact > TACKLE_LOOK.bigImpact) return 'big'
+  if (angle === 'side') return speed < TACKLE_LOOK.spinBelow ? 'spin' : 'side'
+  return 'fall'
 }
 
 /** A tackler (or a pile-on) falls onto the runner: he slides to `gap` yd short of where the runner

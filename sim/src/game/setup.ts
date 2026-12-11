@@ -154,6 +154,8 @@ export function resetForPlay(p: Player): void {
   p.move = 'none'
   p.moveT = p.moveCd = p.downT = 0
   p.fall = 1
+  p.downLook = 'fall'
+  p.downDelay = 0
   p.slideX = p.slideZ = 0
   p.jamT = p.jamCd = 0
   p.jamFoe = -1
