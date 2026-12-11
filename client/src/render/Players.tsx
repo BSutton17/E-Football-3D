@@ -547,14 +547,56 @@ function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
     tgt[F.kL] = tgt[F.kR] = 0.2
   }
   if (p.move === 'stumble') tgt[F.lean] += 0.4
-  if (p.downT > 0) {
-    tgt[F.bp] = Math.PI / 2 - 0.12
-    tgt[F.lift] = 0.18
+}
+
+// ── Going down and getting up (D57) ─────────────────────────────────────────────────────────────────
+/** Clock time each player went down (−1: on his feet). */
+const downAt = new Float32Array(MAX).fill(-1)
+/** Seconds from upright to flat on the turf (a topple, speeding up like a fall). */
+const FALL_T = 0.5
+/** The last seconds of the down time, spent getting up (a push up through a kneel). */
+const RISE_T = 0.6
+
+/** The pose of a player on the ground, `age` seconds after he went down. Sets bp/lift for drawing. */
+function downPose(p: Player, age: number) {
+  const fwd = p.fall >= 0
+  const flat = fwd ? Math.PI / 2 - 0.12 : -(Math.PI / 2 - 0.22)
+  const fallU = Math.min(1, age / FALL_T)
+  const riseU = Math.min(1, p.downT / RISE_T)
+  const ease = riseU * riseU * (3 - 2 * riseU)
+  // How far over he is: 0 standing … 1 flat. Falling: gravity, slow then fast. Rising: eased.
+  const over = Math.min(fallU * fallU, ease)
+  tgt[F.bp] = flat * over
+  tgt[F.lift] = (fwd ? 0.18 : 0.2) * over
+  tgt[F.roll] = 0
+  if (p.downT < RISE_T) {
+    // Getting up: knees under him, hands pushing off the turf, chest up last.
+    tgt[F.kL] = tgt[F.kR] = 1.7 * ease
+    tgt[F.aL] = tgt[F.aR] = 1.3 * ease
+    arms(0.4 + 0.9 * ease, 0.3, 0.4 + 0.9 * ease, 0.3, 0.2, 0.2)
+    tgt[F.lean] = 0.5 * ease
+  } else if (fallU < 1) {
+    // On the way down: arms out to break the fall (forward), or flung back and wide (backward).
+    if (fwd) arms(2.2, 0.3, 2.2, 0.3, 0.25, 0.25)
+    else arms(1.1, 0.5, 1.1, 0.5, 0.9, 0.9)
+    tgt[F.kL] = 0.5
+    tgt[F.kR] = 0.3
+    tgt[F.lean] = fwd ? 0.25 : -0.15
+  } else if (fwd) {
+    // Face down: one arm under him, legs trailing.
     arms(2.6, 0.4, 1.0, 0.6, 0.4, 0.3)
     tgt[F.aL] = 0.1
     tgt[F.aR] = 0.4
     tgt[F.kL] = 0.2
     tgt[F.kR] = 0.9
+    tgt[F.lean] = 0
+  } else {
+    // On his back: knees up, arms out.
+    arms(1.4, 0.3, 0.9, 0.6, 0.9, 0.7)
+    tgt[F.aL] = 0.7
+    tgt[F.aR] = 0.35
+    tgt[F.kL] = 1.3
+    tgt[F.kR] = 0.6
     tgt[F.lean] = 0
   }
 }
@@ -626,6 +668,11 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
           } else if (p.ai.gest === 2) arms(2.6, 0.4, 2.6, 0.4, 0.3, 0.3)
         }
       }
+      // Down on the turf (tackled, dove, stumbled), in any phase: the whistle mustn't stand him up.
+      if (p.downT > 0) {
+        if (downAt[i] < 0) downAt[i] = now
+        downPose(p, now - downAt[i])
+      } else downAt[i] = -1
       // Leaning into a cut: from how fast the facing turns at speed.
       const spd = Math.hypot(p.vx, p.vz)
       let dyaw = p.yaw - lastYaw[i]
@@ -643,6 +690,11 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
         for (let f = 0; f < N; f++) cur[o + f] = tgt[f]
         seen[i] = 1
       } else for (let f = 0; f < N; f++) cur[o + f] += (tgt[f] - cur[o + f]) * k
+      // The fall itself is timed (downPose), not smoothed: smoothing would turn a topple into a slump.
+      if (p.downT > 0) {
+        cur[o + F.bp] = tgt[F.bp]
+        cur[o + F.lift] = tgt[F.lift]
+      }
       if (!show) {
         hideAll(i)
         continue

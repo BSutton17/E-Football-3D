@@ -11,6 +11,26 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-11 (night, last): Tackles put players on the ground; the ball stays with the runner (D57)
+
+**Built:**
+- Tackled runners now fall: forward, or onto their back when stopped square.
+  - The tackler lands on him, and up to two pursuers pile on.
+  - They lie there through the whistle and get up through a kneel just before the huddle.
+- The ball comes down with the runner and stays with him until the line-up.
+- Downed players no longer glide.
+- Your camera follows your head down when you're tackled.
+
+**Checked:**
+- `tsc` for sim and client: clean.
+- 132/132 tests pass, including the new `tackle-down.test.ts`.
+- Build: OK.
+- Tackle screenshots (`?cam=follow`, `scripts/drive-d57.mjs`) at 1280×720 and 844×390, looked at.
+
+**Not checked:**
+- How it feels at full speed on a real device. Headless frames come irregularly, so I saw stills of
+  the fall, not smooth motion.
+
 ## 2026-12-11 (night, latest): The Bengals' stadium rebuilt, the play sheet inside the radar (D55, D56)
 
 **Built:**

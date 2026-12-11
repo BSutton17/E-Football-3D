@@ -153,6 +153,7 @@ export function resetForPlay(p: Player): void {
   p.vx = p.vz = p.vy = p.y = 0
   p.move = 'none'
   p.moveT = p.moveCd = p.downT = 0
+  p.fall = 1
   p.engaged = -1
   p.engageT = 0
   p.shedT = 0

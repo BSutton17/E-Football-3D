@@ -12,7 +12,7 @@ import { applyThrowError, freeAimVelocity, launchBall, predictArrival, releasePo
 import { catchFactors, findContact, looksAt, resolveContact } from '../physics/catch'
 import { flag } from './penalties'
 import { startBlocks, updateBlocks, release, type HumanRush } from '../physics/engage'
-import { endMove, faceToward, faceVelocity, integrate, locomote, tickMoves, tickStamina } from '../physics/locomotion'
+import { endMove, faceToward, faceVelocity, groundSlide, integrate, locomote, tickMoves, tickStamina } from '../physics/locomotion'
 import { inTackleRange, resolveTackle } from '../physics/tackle'
 import { chance, type RngState } from '../rng'
 import type { GameState, Player, PlayerInput } from '../types'
@@ -434,6 +434,14 @@ function handoff(s: GameState): void {
   }
 }
 
+/**
+ * How long a tackle keeps bodies down (D57), in seconds; the dead time between plays is 2.6 s, so they
+ * get up just before the huddle. A runner whose net momentum into the hit is under `backBelow` yd/s,
+ * hit square, goes down on his back; up to `pileMax` defenders within `pileReach` yd, still moving,
+ * land on the pile.
+ */
+export const TACKLE_DOWN = { carrier: 2.3, tackler: 2.1, pile: 1.9, backBelow: 1.2, pileReach: 1.6, pileMax: 2 }
+
 export function tackles(s: GameState, inputs: Inputs, rng: RngState): void {
   const play = s.play!
   const c = carrierOf(s)
@@ -455,8 +463,12 @@ export function tackles(s: GameState, inputs: Inputs, rng: RngState): void {
       emit(s, 'brokenTackle', c.id, d.id)
       continue
     }
-    c.downT = 1.4
-    d.downT = Math.max(d.downT, 0.8)
+    // Down they go, and they stay down through the whistle (D57): the runner, the tackler on top of
+    // him, and anyone arriving to finish the pile. They get up near the end of the dead time.
+    c.downT = Math.max(c.downT, TACKLE_DOWN.carrier)
+    d.downT = Math.max(d.downT, TACKLE_DOWN.tackler)
+    d.yaw = Math.atan2(c.x - d.x, c.z - d.z)
+    d.fall = 1
     // Yards after contact (D30): the two bodies meet like an inelastic collision along the runner's
     // path. The pile keeps the net momentum for a moment, the runner leans and drives (run power), and a
     // hit from the side or behind can't stop him square. A back at full speed drives a linebacker's
@@ -471,6 +483,19 @@ export function tackles(s: GameState, inputs: Inputs, rng: RngState): void {
       const fall = clamp(net * 0.35 + drive + (res.angle === 'side' ? 0.35 : res.angle === 'behind' ? 0.7 : 0), -0.8, 3)
       c.x += ux * fall
       c.z += uz * fall
+      // Stopped square, or driven back: he goes down on his back. Otherwise he falls forward, the way
+      // he was going.
+      c.fall = res.angle === 'square' && net < TACKLE_DOWN.backBelow ? -1 : 1
+      if (c.fall > 0) c.yaw = Math.atan2(ux, uz)
+    } else c.fall = res.angle === 'behind' ? 1 : -1
+    let piled = 0
+    for (const o of s.players) {
+      if (piled >= TACKLE_DOWN.pileMax || o === d || !o.onField || o.team === c.team || o.downT > 0 || o.engaged >= 0) continue
+      if (hypot2(o.x - c.x, o.z - c.z) > TACKLE_DOWN.pileReach || hypot2(o.vx, o.vz) < 1.5) continue
+      o.downT = TACKLE_DOWN.pile
+      o.yaw = Math.atan2(c.x - o.x, c.z - o.z)
+      o.fall = 1
+      piled++
     }
     emit(s, 'hit', d.id, c.id, res.impact.toFixed(2))
     const sack = c.ai.tag === 'QB' && !play.passThrown && !play.handedOff && (c.z - play.losZ) * play.dir < 0 && !play.isRun
@@ -533,6 +558,8 @@ export function stepLive(s: GameState, inputs: Inputs, dt: number): void {
     else brain(s, p, dt, rng)
     if (play.result) return
   }
+  // Anyone on the ground (a dive, a broken tackle) slides to a stop instead of gliding on.
+  for (const p of s.players) if (p.onField && p.downT > 0) groundSlide(p, dt)
   // Movement for the computer players who aren't locked in a block.
   for (const p of s.players) {
     if (!p.onField || (p.human && p.id === s.humanId)) continue

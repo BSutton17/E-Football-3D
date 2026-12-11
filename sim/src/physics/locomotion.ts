@@ -245,6 +245,13 @@ function begin(p: Player, kind: MoveKind, dir: number): void {
   p.moveDir = dir
 }
 
+/** A body on the ground slides to a stop on the turf (about a yard from a full run, D57). */
+export function groundSlide(p: Player, dt: number): void {
+  const k = Math.exp(-dt * 6)
+  p.vx *= k
+  p.vz *= k
+}
+
 /** Tick move timers and cooldowns. */
 export function tickMoves(p: Player, dt: number): void {
   if (p.moveCd > 0) p.moveCd = Math.max(0, p.moveCd - dt)

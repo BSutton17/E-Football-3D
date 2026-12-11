@@ -5,10 +5,10 @@
 // a runoff between in-bounds plays standing in for the huddle (D17), a two-minute warning and timeouts
 // scaled to the quarter length, and regular-season overtime (§11).
 import { pstat } from './pstats'
-import { FIELD, RULES, relYard } from '../constants'
+import { BALL, FIELD, RULES, relYard } from '../constants'
 import { emit } from '../events'
 import { clamp } from '../math'
-import { faceToward, integrate, locomote, tickMoves } from '../physics/locomotion'
+import { faceToward, groundSlide, integrate, locomote, tickMoves } from '../physics/locomotion'
 import { brakeAccel } from '../ratings'
 import { random } from '../rng'
 import type { GameState, PlayCall, PlayerInput, TeamId } from '../types'
@@ -17,7 +17,7 @@ import { coachCall, chooseDefense, chooseOffense, fourthDown, offerDefense, offe
 import { DEF_BY_ID } from '../plays/defense'
 import { PLAY_BY_ID } from '../plays/playbook'
 import { attackDir, humanPlayer, setupPlay } from './setup'
-import { snap, stepLive } from './live'
+import { carryBall, snap, stepLive } from './live'
 import { setupKick, snapKick, stepKickLive } from './kicks'
 import { choosableFoul, enforceAfterPlay, foulName, preSnapFoul } from './penalties'
 import { hardCount, presnapLife } from './presnap'
@@ -56,7 +56,10 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     if (kickPlay) stepKickLive(s, inputs, dt)
     else stepLive(s, inputs, dt)
     s.sit.clock = Math.max(0, s.sit.clock - dt)
-    if (s.play?.result) finishPlay(s)
+    if (s.play?.result) {
+      finishPlay(s)
+      holdDeadBall(s, dt)
+    }
     return
   }
   lookAround(s, inputs)
@@ -145,8 +148,10 @@ function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
         if (depth < 0.8 && mz * s.play.dir < 0) mz = 0
       }
     }
-    // Computer defenders before the snap walk, shift and talk (presnapLife already moved them).
-    if (!(p.team === lifeTeam && !p.human)) locomote(p, mx, mz, false, dt)
+    // Computer defenders before the snap walk, shift and talk (presnapLife already moved them). Anyone
+    // still down from the play slides to a stop and stays put until he gets up (D57).
+    if (p.downT > 0) groundSlide(p, dt)
+    else if (!(p.team === lifeTeam && !p.human)) locomote(p, mx, mz, false, dt)
     integrate(p, dt, true)
     if (p.human && p.id === s.humanId && s.phase === 'presnap' && s.play && p.team !== s.sit.possession && s.play.special === '') {
       // Never into the neutral zone.
@@ -157,7 +162,41 @@ function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
     }
     p.stamina = Math.min(100, p.stamina + 3 * dt)
   }
+  holdDeadBall(s, dt)
 }
+
+/**
+ * After the whistle the ball stays with the man who had it (it used to hang in the air where the play
+ * ended while he coasted on, D57): tucked while he's on his feet; while he's down it comes down with
+ * him (falling under gravity, about as long as his topple takes) and ends on the turf under his chest.
+ * The next line-up spots it.
+ */
+function holdDeadBall(s: GameState, dt: number): void {
+  const b = s.ball
+  if (b.state !== 'held' || b.carrier < 0) return
+  const c = s.players[b.carrier]
+  if (!c) return
+  if (c.downT <= 0) return carryBall(s, c)
+  const REST = 0.22
+  b.vy -= BALL_DROP_G * dt
+  b.y = Math.max(REST, b.y + b.vy * dt)
+  if (b.y <= REST) b.vy = 0
+  // Getting up (the last 0.6 s, as Players.tsx draws it): the ball comes up with him.
+  if (c.downT < 0.6) {
+    const u = 1 - c.downT / 0.6
+    b.y = Math.max(b.y, REST + (BALL.CARRY_HEIGHT - REST) * u * u)
+    b.vy = 0
+  }
+  // From his hands (0.22 yd ahead) to his chest lying down (0.75 yd from his feet, the way he fell).
+  const over = Math.min(1, Math.max(0, (BALL.CARRY_HEIGHT - b.y) / (BALL.CARRY_HEIGHT - REST)))
+  const d = 0.22 + (0.75 * c.fall - 0.22) * over
+  b.x = c.x + Math.sin(c.yaw) * d
+  b.z = c.z + Math.cos(c.yaw) * d
+  b.vx = b.vz = 0
+}
+
+/** Gravity in yd/s² (9.8 m/s²). */
+const BALL_DROP_G = 10.7
 
 /** Apply a human's look direction during dead time (client keeps sending inputs). */
 export function lookAround(s: GameState, inputs: Inputs): void {

@@ -1172,3 +1172,49 @@ The play card (top left) and the radar (top right) are now one map in the top ri
 
 **Checked:** `scripts/drive-d56.mjs` takes screenshots of the map before and during a play, on offense
 and on defense, at both sizes. A tap test opens it big on the phone. I looked at all of them.
+
+## D57: Tackles put bodies on the ground, and the ball stays with the runner (user feedback)
+
+**"After the play the ball just kind of floats there."** The ball followed the carrier only while the play
+was live. From the whistle it hung in the air where the play ended, while the runner coasted on, out of
+bounds or after a tackle. Now (`holdDeadBall` in `flow.ts`), between plays the ball stays with whoever
+has it:
+- tucked while he's on his feet;
+- when he's down, it falls under gravity with him (about 0.4 s, close to the 0.5 s topple) and slides
+  from his hands to his chest on the turf;
+- when he gets up, it comes up with him.
+The line-up then spots it as before.
+
+**"If a tackle is made there should actually be an animation and players on the ground."** There were
+three problems.
+- **The pose was never drawn.** The "down" pose existed but was only drawn while the play was live. A
+  tackle ends the play on the same tick, so nobody was ever drawn down. It now applies in any phase.
+- **Players got up too soon.** The runner was down 1.4 s and the tackler 0.8 s, inside a 2.6 s dead
+  time. Now (`TACKLE_DOWN` in `live.ts`):
+  - the runner stays down 2.3 s and the tackler 2.1 s;
+  - up to two more defenders within 1.6 yd who are still moving pile on (1.9 s);
+  - everyone is up just before the huddle.
+- **The fall itself is animated** (`downPose` in `Players.tsx`). The body topples over 0.5 s, slow then
+  fast like a real fall, with the arms out to break it. It lies flat, then gets up over the last 0.6 s
+  through a kneel, hands pushing off the turf.
+  - **Which way he falls:** a runner stopped square, or driven back (net momentum under 1.2 yd/s), goes
+    down on his back. Otherwise he falls forward the way he was going.
+  - Tacklers fall forward onto him.
+  - Your own first-person camera follows your head down and back up.
+
+**Also fixed:** a player on the ground (a dive, or a broken tackle during the play) kept gliding at
+running speed. He now slides to a stop in about a yard (`groundSlide`).
+
+**Rejected:**
+- **Full ragdoll physics:** heavy for the phone target, and not deterministic.
+- **Keyframed tackle animations per angle:** a lot of authoring for little gain over the parametric fall
+  in this blocky art style.
+
+**Checked:**
+- `sim/test/tackle-down.test.ts`, over two whole computer games, checks four things:
+  - the runner and his tackler are down for at least 1.8 s;
+  - the ball stays within a yard of the runner, and is on the turf while he's down;
+  - nobody slides 2 yd or more after the whistle;
+  - everyone is up by the huddle.
+- `scripts/drive-d57.mjs` with the new dev camera `?cam=follow` takes screenshots of tackles at the
+  whistle, falling, down and getting up, at both sizes. I looked at them.

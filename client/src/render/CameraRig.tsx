@@ -13,7 +13,7 @@ const TOP_VIEW = new URLSearchParams(location.search).get('cam') === 'top'
 // Dev: ?cam=side watches the line of scrimmage from just off the field (to check stances and animation).
 const SIDE_VIEW = new URLSearchParams(location.search).get('cam') === 'side'
 // Dev: ?cam=wide (high over a corner, like an aerial photo) and ?cam=stands (a lower-bowl seat at the
-// 10) to check stadiums against photos (D53).
+// 10) to check stadiums against photos (D53); ?cam=follow tracks the ball from the side (D57).
 const WIDE_VIEW = new URLSearchParams(location.search).get('cam')
 const GAP_X = 18 // a few rows up the sideline stands
 const look = new THREE.Vector3()
@@ -24,6 +24,7 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
   const fov = useRef(getSettings().fov)
   const shake = useRef(0)
   const rumble = useRef(0)
+  const downSince = useRef(-1)
 
   useFrame((_, dt) => {
     const s = runner.state
@@ -45,6 +46,14 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
     if (WIDE_VIEW === 'stands') {
       camera.position.set(-GAP_X, 4.2, 22)
       camera.lookAt(40, 6, 60)
+      return
+    }
+    if (WIDE_VIEW === 'follow' && s.play) {
+      // Dev: follow the ball from the side, through the whistle (to check tackles and falls, D57).
+      const bp = runner.ballPos(tmp)
+      camera.position.set(bp.x - 6, 2.2, bp.z - s.play.dir * 2)
+      look.set(bp.x, 0.6, bp.z)
+      camera.lookAt(look)
       return
     }
     if (SIDE_VIEW && s.play) {
@@ -90,9 +99,25 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
     const bobX = Math.sin(bob.current) * amp * 0.6
 
     let eye = EYE_HEIGHT[p.pos] + (p.heightIn ? (p.heightIn - (CREATOR_SIZE[p.pos]?.h ?? 74)) / 36 * 0.9 : 0)
-    if (p.downT > 0) eye = 0.45
-    else if (p.move === 'dive') eye = 0.9
-    else if (p.engaged >= 0) eye -= 0.25
+    // Going down (D57): the eyes follow the head as the body topples (the same timing as the body in
+    // Players.tsx: a 0.5 s fall, the last 0.6 s getting up), forward or onto the back.
+    let headX = 0
+    let headZ = 0
+    if (p.downT > 0) {
+      if (downSince.current < 0) downSince.current = performance.now() / 1000
+      const age = performance.now() / 1000 - downSince.current
+      const r = Math.min(1, p.downT / 0.6)
+      const over = Math.min(Math.min(1, age / 0.5) ** 2, r * r * (3 - 2 * r))
+      const th = over * (Math.PI / 2 - 0.15)
+      const reach = eye * Math.sin(th) * (p.fall >= 0 ? 1 : -1)
+      headX = Math.sin(p.yaw) * reach
+      headZ = Math.cos(p.yaw) * reach
+      eye = Math.max(0.4, eye * Math.cos(th))
+    } else {
+      downSince.current = -1
+      if (p.move === 'dive') eye = 0.9
+      else if (p.engaged >= 0) eye -= 0.25
+    }
 
     // Wider view at a sprint for a sense of speed (VISION.md "Camera and feel").
     const target = settings.fov + (p.sprinting ? Math.min(7, speed * 0.75) : 0)
@@ -131,7 +156,7 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
       camera.rotation.set(pitch - 0.22 + rp, yaw + Math.PI, 0)
     } else {
       // Sit slightly forward of the head so the player's own helmet never clips the view.
-      camera.position.set(pos.x + fx * 0.12 + -fz * bobX + shx, pos.y + eye + bobY + shy, pos.z + fz * 0.12 + fx * bobX)
+      camera.position.set(pos.x + headX + fx * 0.12 + -fz * bobX + shx, pos.y + eye + bobY + shy, pos.z + headZ + fz * 0.12 + fx * bobX)
       camera.rotation.set(pitch + rp, yaw + Math.PI, 0)
     }
   })

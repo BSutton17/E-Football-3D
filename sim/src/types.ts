@@ -161,6 +161,8 @@ export interface Player {
   moveCd: number
   /** Seconds left lying on the ground (tackled, dove, stumbled). 0 = on his feet. */
   downT: number
+  /** Which way he went down: 1 forward (face down), −1 back (on his back). */
+  fall: number
   /** Reaching for the ball with his hands. */
   handsUp: boolean
   /** What he'll do if the ball reaches his hands: try to catch it, knock it down, or nothing. */
