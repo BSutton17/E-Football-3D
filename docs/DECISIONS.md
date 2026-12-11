@@ -1744,3 +1744,45 @@ number key (it clashes with holding a pass key to aim).
 **Test:** keep-in.test.ts. A kept-in tight end becomes a pass protector and stays behind the line
 after the snap. Toggling again restores his route. A wide receiver can't be kept in. Browser
 screenshots (desktop and phone) show the BLK badge over the tight end and the message.
+
+## D75: A receiver calls for the ball (user request)
+
+**The request:** a receiver clicks to call for the ball. The QB answers 50%, 75% or 95% of the time
+depending on how open he is, with at least 0.75 s between calls. The click must be told apart from a
+jam by context.
+
+**What I did:**
+- **What the click means, in order:**
+  1. The ball is in the air: hands (catch).
+  2. A man in front of you at the line (or you're held up): jam, shove or rip (D61).
+  3. You're running a route on a pass or play-action call, before the throw, with a computer QB
+     behind the line holding the ball: **call for the ball**.
+  4. Otherwise: block.
+  The phone's action button says which it will be (CALL, JAM, RIP, BLOCK, HANDS), and so does the
+  desktop hint ("Click: call for the ball, then catch").
+- **How open:** the QB's own throw-window measure (D59): how much later the nearest defender reaches
+  the catch point than the ball does. 0.25 s or more is wide open (95%), −0.25 s or more is open
+  (75%), and anything tighter is covered (50%). A receiver out of the QB's range, or one the throw
+  would lead out of bounds, isn't answered.
+- **The answer** is rolled once, at the call, and a message says what happened: "#9 Burrow: coming
+  your way" or "#9 Burrow looks elsewhere".
+  - An answered call stands for 0.75 s from the moment the QB is free to throw (0.6 s after the
+    snap, or 1.0 s after a play-action fake). In that time, the QB throws to you, bullet or lob,
+    whichever has the better window.
+  - The throw goes through the normal accuracy and lead (D70), so a covered call can still be
+    picked off. That's the risk of calling for it in traffic.
+- **0.75 s between calls.** A click inside that window does nothing (it doesn't turn into a block).
+
+**Rejected:**
+- Rolling again on every tick while the call stands (it would make the odds meaningless).
+- Answering with the QB's normal read value (the user asked for fixed odds by openness).
+
+**Measured** (sim, Four Verts, human WR sprinting straight down the field, 30 plays):
+- Without a call, he was thrown to 0 times out of 30.
+- With a call at 1.1 s, all 30 calls were valid. 18 were answered (60%, so mostly the "covered"
+  and "open" tiers), and all 18 answered calls were thrown to him.
+
+**Test:** call-ball.test.ts covers the call vs no call, the 0.75 s spacing, and the tier odds.
+- Browser check (CIN, human WR, Ja'Marr Chase): on desktop and on a phone, the call was answered and
+  the ball thrown to him.
+- The phone screenshots show CALL on the action button before the throw and HANDS after it.

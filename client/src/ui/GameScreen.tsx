@@ -1,6 +1,6 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
-import { attackDir, crowdPressure, jamTarget, newGame, PLAY_BY_ID, submitDecision, tagOf, callTimeout, leaders, statLine, type GameEvent, type GameState, type Player } from '@efb/sim'
+import { attackDir, canCallForBall, crowdPressure, jamTarget, newGame, PLAY_BY_ID, submitDecision, tagOf, callTimeout, leaders, statLine, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
@@ -211,7 +211,7 @@ function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
   // Hand fighting at the line (D61): jam / shove the man in front, or rip free when held up.
   const fight = p.jamT > 0 ? 'RIP' : jamTarget(s, p) ? (offense ? 'SHOVE' : 'JAM') : ''
   if (offense) {
-    return [{ id: 'action', label: fight || (blockingNow(s, p) ? 'BLOCK' : 'HANDS'), cls: 'b-action' }, sprint, { id: 'jump', label: 'JUMP', cls: 'b-jump' }, { id: 'dive', label: 'DIVE', cls: 'b-dive' }, ...(p.ai.role === 'route' ? [look] : [])]
+    return [{ id: 'action', label: fight || (blockingNow(s, p) ? 'BLOCK' : canCallForBall(s, p) ? 'CALL' : 'HANDS'), cls: 'b-action' }, sprint, { id: 'jump', label: 'JUMP', cls: 'b-jump' }, { id: 'dive', label: 'DIVE', cls: 'b-dive' }, ...(p.ai.role === 'route' ? [look] : [])]
   }
   return [
     ...(p.ai.role === 'man' || p.ai.role === 'zone' ? [look] : []),
@@ -511,7 +511,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
               : me.team === off
                 ? blockingNow(s, me)
                   ? `Click: block the man in front of you · ${codeLabel(kb.sprint[0])} sprint · ${codeLabel(kb.dive[0])} dive · ${codeLabel(kb.back[0])} brake`
-                  : `Click: catch · ${codeLabel(kb.dive[0])} dive · ${codeLabel(kb.sprint[0])} sprint · ${codeLabel(kb.back[0])} brake (+${codeLabel(kb.sprint[0])}: hard) · ${codeLabel(kb.freeLook[0])}: free look (hips turn, eyes stay) · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])} juke · ${codeLabel(kb.stiffArm[0])} stiff arm`
+                  : `${canCallForBall(s, me) ? 'Click: call for the ball, then catch' : 'Click: catch'} · ${codeLabel(kb.dive[0])} dive · ${codeLabel(kb.sprint[0])} sprint · ${codeLabel(kb.back[0])} brake (+${codeLabel(kb.sprint[0])}: hard) · ${codeLabel(kb.freeLook[0])}: free look (hips turn, eyes stay) · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])} juke · ${codeLabel(kb.stiffArm[0])} stiff arm`
                 : `Run into the carrier or click near him to tackle · click: intercept · double-click: swat · ${codeLabel(kb.dive[0])} dive · ${codeLabel(kb.back[0])} backpedal · ${codeLabel(kb.freeLook[0])}: free look (open your hips)`}
         </div>
       )}

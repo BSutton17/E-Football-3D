@@ -27,8 +27,8 @@ Ticked when it's built and verified, with its decision number.
 - [x] Computer defenders react to a QB scramble: D72
 - [x] Play action and runs: the carrier arrow moves to the back, then back to the QB on play action: D73
 - [x] QB: double-tap a back's or tight end's number to keep him in to block: D74
-- [ ] Receiver: click to call for the ball (50/75/95% by how open he is, 0.75 s between calls), told
-      apart from a jam by context
+- [x] Receiver: click to call for the ball (50/75/95% by how open he is, 0.75 s between calls), told
+      apart from a jam by context: D75
 - [ ] DB: click to fight through a block
 - [ ] Zone coverage: no crossing zones, no defender lined up across the field from his zone; better
       alignment (no man alone on an island against three receivers)

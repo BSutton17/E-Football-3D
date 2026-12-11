@@ -317,6 +317,10 @@ export interface PlayState {
   /** Backs and tight ends the human QB kept in to block (D74): their route, to restore on a second
    *  double-tap. */
   keptIn?: Record<number, { routeName: string; route: { x: number; z: number }[]; ready: number; label: string }>
+  /** A human receiver calling for the ball (D75): when he last called (s after the snap), and a call
+   *  the computer QB answered: throw to him until `until`. */
+  lastCall?: number
+  called?: { id: number; until: number } | null
   /** The human's answer to "accept or decline the penalty" (unset: not asked yet / the coach decides). */
   penaltyChoice?: 'accept' | 'decline'
 }

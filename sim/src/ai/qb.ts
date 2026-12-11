@@ -13,6 +13,7 @@ import type { GameState, Player } from '../types'
 import { reactionTime, sinceSnap, steerTo } from './common'
 import { PLAY_BY_ID } from '../plays/playbook'
 import { FORMATIONS } from '../plays/formations'
+import { throwTo } from '../game/callball'
 
 export interface ThrowPlan {
   target: Player
@@ -214,6 +215,16 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
     return { kind: 'none' }
   }
   if (fake || t < 0.55) return { kind: 'none' }
+
+  // A human receiver called for it and the QB heard him (D75): throw to him if it's on.
+  const called = play.called && t <= play.called.until ? s.players[play.called.id] : undefined
+  if (called && called.onField && called.downT <= 0) {
+    const plan = throwTo(s, qb, called)
+    if (plan) {
+      lookAtRead(qb, called, dir)
+      return { kind: 'throw', plan }
+    }
+  }
 
   // Progression: each read gets ~0.45–0.7 s (awareness) before the eyes move on.
   const readTime = 0.75 - (qb.r.awareness / 99) * 0.3
