@@ -7,13 +7,33 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import type { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
-import { getSettings } from '../settings'
+import { codeLabel, getSettings, isTouchDevice } from '../settings'
 import { Ribbon } from './Ribbon'
 
 const ARC_N = 48
 const ROUTE_N = 8
 
-function numberTexture(n: number): THREE.Texture {
+/** A short name for a key, to fit in a receiver's icon ("Left click" → "LMB", "Digit1" → "1"). */
+function shortKey(code: string): string {
+  const short: Record<string, string> = { Mouse0: 'LMB', Mouse1: 'MMB', Mouse2: 'RMB', Space: 'Spc', CapsLock: 'Caps', Escape: 'Esc' }
+  if (short[code]) return short[code]
+  if (code.startsWith('Mouse')) return 'M' + (Number(code.slice(5)) + 1)
+  if (code.startsWith('Numpad')) return 'N' + code.slice(6).replace('Decimal', '.').slice(0, 3)
+  if (code.startsWith('F') && /^F\d+$/.test(code)) return code
+  return codeLabel(code).replace(/^(Left|Right) /, '').replace(' arrow', '').slice(0, 5)
+}
+
+/** What each receiver's icon says (D69): the key bound to that slot on a computer, else the slot number. */
+function iconLabels(): string[] {
+  if (isTouchDevice()) return ['1', '2', '3', '4', '5']
+  const kb = getSettings().keybinds
+  return (['pass1', 'pass2', 'pass3', 'pass4', 'pass5'] as const).map((a, i) => {
+    const code = kb[a].find((c) => c) ?? ''
+    return code ? shortKey(code) : String(i + 1)
+  })
+}
+
+function numberTexture(n: number | string): THREE.Texture {
   const c = document.createElement('canvas')
   c.width = c.height = 64
   const g = c.getContext('2d')!
@@ -25,10 +45,11 @@ function numberTexture(n: number): THREE.Texture {
   g.strokeStyle = '#111'
   g.stroke()
   g.fillStyle = '#111'
-  g.font = 'bold 40px system-ui, sans-serif'
+  const text = String(n)
+  g.font = `bold ${text.length <= 1 ? 40 : text.length === 2 ? 32 : text.length === 3 ? 24 : 18}px system-ui, sans-serif`
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  g.fillText(String(n), 32, 35)
+  g.fillText(text, 32, 35, 52)
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
   return t
@@ -56,7 +77,7 @@ export function PlayAids({ runner }: { runner: GameRunner }) {
     const route = new Ribbon(ROUTE_N, '#f2c81d', 0.85)
     const group = new THREE.Group()
     group.add(los, first, arc, route.mesh, ...icons)
-    return { group, los, first, icons, arc, route }
+    return { group, los, first, icons, arc, route, labels: '1|2|3|4|5' }
   }, [])
 
   useFrame(() => {
@@ -79,8 +100,18 @@ export function PlayAids({ runner }: { runner: GameRunner }) {
     const me = s.humanId >= 0 ? s.players[s.humanId] : null
     if (!me) return
     const ball = s.ball
-    // QB: numbered targets until the ball is out.
+    // QB: numbered targets until the ball is out, labelled with the keys that throw to them.
     if (me.ai.tag === 'QB' && me.team === s.sit.possession && !play.passThrown && !play.handedOff) {
+      const labels = iconLabels()
+      const key = labels.join('|')
+      if (key !== objs.labels) {
+        objs.labels = key
+        icons.forEach((ic, i) => {
+          ic.material.map?.dispose()
+          ic.material.map = numberTexture(labels[i])
+          ic.material.needsUpdate = true
+        })
+      }
       play.receivers.forEach((id, i) => {
         const r = s.players[id]
         if (!r || !r.onField || i >= icons.length) return

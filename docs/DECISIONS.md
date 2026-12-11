@@ -1554,3 +1554,24 @@ once he's up.
 
 **Rejected:** helping teammates up, or handing the ball to an official. Both are nice, but they need
 new animations for a 2.6 s window. They're left for the tackle-animation work.
+
+## D69: Receiver icons show the key that throws to them (user request)
+
+**The request:** "The indicators above the WR heads should be the keybind they are on not necessarily
+1-5… Obviously this only applies to computer."
+
+**What I did:**
+- On a computer, each target's yellow icon shows the first key bound to its pass slot (Settings →
+  Passing), shortened to fit:
+  - Q, 7;
+  - LMB, RMB, MMB for the mouse buttons; M4 for mouse button 4;
+  - N4 for numpad 4;
+  - Shift, Ctrl, Space, F1.
+- Text shrinks for 2–5 characters.
+- If a slot has no key (the computer default, where click-to-throw is the main way to pass), it shows the
+  slot number as before.
+- On a phone the icons keep 1–5, because those match the on-screen buttons.
+- The icon textures are rebuilt only when the bindings change.
+
+**Checked:** sideline screenshot with Q, Mouse4, Numpad4 and 7 bound shows "Q", "M4", "N4" and "7" over
+the four receivers.
