@@ -94,7 +94,8 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
     // Head bob grows with speed; none in the air or on the ground.
     const grounded = p.y <= 0.001 && p.downT <= 0
     bob.current += dt * (4 + speed * 1.15)
-    const amp = grounded ? Math.min(1, speed / 9) * 0.035 : 0
+    // Gentle (D62: easier on the eyes): enough to feel the stride, not enough to wobble the view.
+    const amp = grounded ? Math.min(1, speed / 9) * 0.022 : 0
     const bobY = Math.abs(Math.sin(bob.current)) * amp * 2 - amp
     const bobX = Math.sin(bob.current) * amp * 0.6
 
@@ -120,7 +121,7 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
     }
 
     // Wider view at a sprint for a sense of speed (VISION.md "Camera and feel").
-    const target = settings.fov + (p.sprinting ? Math.min(7, speed * 0.75) : 0)
+    const target = settings.fov + (p.sprinting ? Math.min(5, speed * 0.55) : 0)
     fov.current += (target - fov.current) * Math.min(1, dt * 4)
     if (Math.abs(camera.fov - fov.current) > 0.05) {
       camera.fov = fov.current

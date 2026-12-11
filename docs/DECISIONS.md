@@ -1406,3 +1406,23 @@ a step (0.3 yd on a jam, 0.45 yd on a shove), and his momentum is cut.
 - a human corner's jam holds a receiver under the speed cap, and there's no jam past 5 yards;
 - press 95 wins more jams than press 30 over 14 seeds;
 - a human receiver's shove holds up a corner, and the corner answers with a jam.
+
+## D62: Cleaner, smoother, easier on the eyes (user request)
+
+**The request:** "improve the graphics to make it look cleaner, smoother and easier on the eyes." I picked
+the changes that help most for little cost on a phone:
+- **Soft shadows under every player.** A disc that fades out to the rim through per-vertex alpha. It
+  stretches along the body when he's down and fades as he leaves the ground. 1 draw call for all 22, and
+  the players now stand on the grass instead of floating over it. (A canvas-gradient texture came out
+  fully transparent here; I didn't find out why, and vertex alpha avoids textures entirely.)
+- **A double-resolution field on computers:** 38.4 px/yd, used when the GPU allows 8192-px textures (or
+  with Sharp graphics on a phone). Yard numbers and end-zone words were blocky up close. Phones keep
+  19.2 px/yd to save memory. The grass speckle is a little fainter.
+- **A calmer crowd.** A 20% wash of the seat color over the crowd tiles takes the edge off the confetti
+  of shirt colors at a distance. Anisotropic filtering goes from 4 to 8.
+- **Gentler camera.** Head bob is 0.035 → 0.022 yd. The sprint widening of the view is 7° → 5° at most.
+
+**Rejected:**
+- **Real-time shadow maps:** a shadow pass doubles the draw calls, which is too heavy for the phone
+  target.
+- **Post-processing (bloom, SSAO):** the same cost problem, and it can look muddy on small screens.

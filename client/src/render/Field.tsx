@@ -6,9 +6,12 @@ import * as THREE from 'three'
 import { TEAM_COLORS } from './teamColors'
 import { stadiumFor } from './stadiums'
 
-const PPY = 19.2 // canvas pixels per yard (1024 px across 53.33 yd)
+// Canvas pixels per yard: 19.2 (1024 px across 53.33 yd) on phones; twice that on computers (or the
+// Sharp graphics setting), so the yard numbers and end-zone words stay crisp up close (D62).
+let PPY = 19.2
 
-function makeFieldTexture(maxAniso: number): THREE.CanvasTexture {
+function makeFieldTexture(maxAniso: number, hi: boolean): THREE.CanvasTexture {
+  PPY = hi ? 38.4 : 19.2
   const W = Math.round(FIELD.WIDTH * PPY)
   const H = Math.round(FIELD.LENGTH * PPY)
   const c = document.createElement('canvas')
@@ -24,11 +27,12 @@ function makeFieldTexture(maxAniso: number): THREE.CanvasTexture {
   }
   // Subtle grass noise so the ground reads as texture at eye level.
   const rng = mulberry(7)
-  for (let i = 0; i < 26000; i++) {
+  const k = PPY / 19.2
+  for (let i = 0; i < 26000 * k * k; i++) {
     const x = rng() * W
     const y = rng() * H
-    g.fillStyle = rng() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.035)'
-    g.fillRect(x, y, 2, 3)
+    g.fillStyle = rng() < 0.5 ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.028)'
+    g.fillRect(x, y, 2 * k, 3 * k)
   }
   // End zones in team colors with the team name. z=0 end zone belongs to HOME, z=120 to AWAY.
   // Both end zones are the home team's, as in the NFL: the city in one, the nickname in the other.
@@ -256,8 +260,8 @@ function makePylons(): THREE.BufferGeometry {
   return mergeGeos(parts)
 }
 
-export function Field({ maxAniso }: { maxAniso: number }) {
-  const tex = useMemo(() => makeFieldTexture(maxAniso), [maxAniso])
+export function Field({ maxAniso, hi = false }: { maxAniso: number; hi?: boolean }) {
+  const tex = useMemo(() => makeFieldTexture(maxAniso, hi), [maxAniso, hi])
   const lines = useMemo(makeLines, [])
   const post = useMemo(makeGoalpost, [])
   const pylons = useMemo(makePylons, [])

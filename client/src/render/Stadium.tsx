@@ -220,10 +220,16 @@ export function crowdTexture(seat: THREE.Color, aisle = false): THREE.CanvasText
       g.fill()
     }
   }
+  // Calm it down (D62): a wash of the seat color takes the edge off thousands of bright shirts, so the
+  // stands read as a crowd instead of noise at a distance.
+  g.globalAlpha = 0.2
+  g.fillStyle = '#' + seat.clone().multiplyScalar(0.8).getHexString()
+  g.fillRect(0, 0, cv.width, cv.height)
+  g.globalAlpha = 1
   const tex = new THREE.CanvasTexture(cv)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.anisotropy = 4
+  tex.anisotropy = 8
   return tex
 }
 

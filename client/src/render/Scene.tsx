@@ -20,8 +20,11 @@ function Loop({ runner }: { runner: GameRunner }) {
 
 function FieldWithAniso() {
   const gl = useThree((s) => s.gl)
+  const graphics = useSettings().graphics
   const [aniso] = useState(() => Math.min(8, gl.capabilities.getMaxAnisotropy()))
-  return <Field maxAniso={aniso} />
+  // A double-resolution field where the GPU takes it: computers, or Sharp on a phone (D62).
+  const hi = graphics !== 'fast' && gl.capabilities.maxTextureSize >= 8192 && (graphics === 'sharp' || !isTouchDevice())
+  return <Field maxAniso={aniso} hi={hi} />
 }
 
 export function Scene({ runner, thirdPerson, children, onCanvas }: {

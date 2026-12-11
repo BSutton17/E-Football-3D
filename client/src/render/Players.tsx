@@ -818,6 +818,41 @@ function torsoTilt(x: number): number {
   return Math.atan((TORSO_D * x) / Math.sqrt(Math.max(0.0001, TORSO_R * TORSO_R - x * x)))
 }
 
+/**
+ * A soft round shadow under each player (D62): grounds the bodies on the grass for one draw call. A flat
+ * disc (radius 0.5, facing up) whose darkness fades out to the rim through per-vertex alpha.
+ */
+function shadowGeo(): THREE.BufferGeometry {
+  const rings: [number, number][] = [[0, 0.42], [0.25, 0.36], [0.4, 0.22], [0.5, 0]]
+  const seg = 24
+  const pos: number[] = []
+  const col: number[] = []
+  const idx: number[] = []
+  pos.push(0, 0, 0)
+  col.push(0, 0, 0, rings[0][1])
+  for (let r = 1; r < rings.length; r++) {
+    for (let k = 0; k < seg; k++) {
+      const a = (k / seg) * Math.PI * 2
+      pos.push(Math.cos(a) * rings[r][0], 0, Math.sin(a) * rings[r][0])
+      col.push(0, 0, 0, rings[r][1])
+    }
+  }
+  for (let k = 0; k < seg; k++) idx.push(0, 1 + ((k + 1) % seg), 1 + k)
+  for (let r = 1; r < rings.length - 1; r++) {
+    const a0 = 1 + (r - 1) * seg
+    const b0 = 1 + r * seg
+    for (let k = 0; k < seg; k++) {
+      const k1 = (k + 1) % seg
+      idx.push(a0 + k, a0 + k1, b0 + k, a0 + k1, b0 + k1, b0 + k)
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4))
+  g.setIndex(idx)
+  return g
+}
+
 const tmpPos = { x: 0, y: 0, z: 0 }
 const root = new THREE.Matrix4()
 const hip = new THREE.Matrix4()
@@ -832,6 +867,14 @@ const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
 export function Players({ runner, hideId }: { runner: GameRunner; hideId: number }) {
   const refs = useRef<Record<string, THREE.InstancedMesh | null>>({})
   const numsRef = useRef<THREE.InstancedMesh | null>(null)
+  const shadowRef = useRef<THREE.InstancedMesh | null>(null)
+  const shadow = useMemo(
+    () => ({
+      geo: shadowGeo(),
+      mat: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+    }),
+    [],
+  )
   const num = useMemo(() => {
     const geo = new THREE.PlaneGeometry(1, 1)
     const digit = new THREE.InstancedBufferAttribute(new Float32Array(MAX * NUM_PER), 1)
@@ -862,6 +905,8 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
     for (const k of Object.keys(PARTS)) counters[k] = 0
     let numN = 0
     const nums = numsRef.current
+    let shN = 0
+    const shadows = shadowRef.current
     const presnap = (s.phase === 'presnap' || s.phase === 'huddle') && !!s.play && !s.play.special
     // How long this presnap has run, and how long until a computer snap (a human QB snaps when he likes).
     if (s.phase === 'presnap' && s.play && psKey.current !== s.play.noise) {
@@ -926,6 +971,16 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
       if (!show) {
         hideAll(i)
         continue
+      }
+      if (shadows) {
+        // Round under his feet; long and along his body when he's on the ground; fading as he leaves it.
+        const down = p.downT > 0 ? Math.min(1, Math.abs(cur[o + F.bp]) / 1.2) : 0
+        const air = Math.max(0.35, 1 - pos.y * 0.6)
+        const along = 1.05 + down * 1.3
+        m.makeRotationY(p.yaw)
+        m.setPosition(pos.x + Math.sin(p.yaw) * down * 0.6 * p.fall, 0.015, pos.z + Math.cos(p.yaw) * down * 0.6 * p.fall)
+        m.multiply(sc.makeScale(1.05 * air, 1, along * air))
+        shadows.setMatrixAt(shN++, m)
       }
       const aL = cur[o + F.aL]
       const aR = cur[o + F.aR]
@@ -1029,6 +1084,10 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
         }
       }
     }
+    if (shadows) {
+      for (let j = shN; j < shadows.count; j++) shadows.setMatrixAt(j, HIDDEN)
+      shadows.instanceMatrix.needsUpdate = true
+    }
     if (nums) {
       for (let j = numN; j < nums.count; j++) nums.setMatrixAt(j, HIDDEN)
       nums.instanceMatrix.needsUpdate = true
@@ -1080,6 +1139,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
           frustumCulled={false}
         />
       ))}
+      <instancedMesh ref={shadowRef} args={[shadow.geo, shadow.mat, MAX]} frustumCulled={false} renderOrder={1} />
       <instancedMesh
         ref={(el) => {
           numsRef.current = el
