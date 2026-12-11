@@ -50,7 +50,7 @@ export function neutralInput(lookYaw = 0): PlayerInput {
   return {
     moveX: 0, moveZ: 0, lookYaw, lookPitch: 0, sprint: false, action: false, action2: false,
     jump: false, dive: false, juke: 0, spin: 0, stiffArm: false, hike: false, hardCount: false, passTarget: 0, passLob: false,
-    autoHands: true, click: false, dblClick: false, power: 0.7,
+    autoHands: true, click: false, dblClick: false, power: 0.8,
   }
 }
 

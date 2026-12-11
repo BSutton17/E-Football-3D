@@ -49,6 +49,20 @@ export function armSpeed(throwPower: number): number {
   return 18 + (clamp(throwPower, 0, 99) / 99) * 10
 }
 
+/**
+ * A human QB's free-aim launch velocity (D36). Power sets distance; the look sets direction and arc.
+ * - Speed climbs steeply with power: 25% of the arm at the bottom of the bar, all of it at 100.
+ *   With a level look and an average arm (85), 80 power carries ~10 yd and 100 carries ~25 yd.
+ * - The launch angle has a built-in loft (9°) plus 0.6 × the look pitch, so looking *down* at a
+ *   receiver 20 yd away (−5°) still arcs the ball out to him at full power, and looking up throws deep.
+ */
+export function freeAimVelocity(throwPower: number, charge: number, yaw: number, lookPitch: number): { vx: number; vy: number; vz: number } {
+  const c = clamp(charge, 0, 1)
+  const sp = armSpeed(throwPower) * (0.25 + 0.75 * c * c * c * c)
+  const pitch = clamp(0.16 + 0.6 * lookPitch, -0.15, 0.9)
+  return { vx: Math.sin(yaw) * Math.cos(pitch) * sp, vy: Math.sin(pitch) * sp, vz: Math.cos(yaw) * Math.cos(pitch) * sp }
+}
+
 /** Height a pass is aimed at when thrown to a receiver (chest/shoulders of a running receiver). */
 export const CATCH_HEIGHT = 1.35
 

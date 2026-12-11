@@ -7,7 +7,7 @@
 // count's job is to make jumpy rushers flinch; a loud road crowd takes it away from the visiting QB.
 import { FIELD } from '../constants'
 import { faceToward, locomote } from '../physics/locomotion'
-import { random, type RngState } from '../rng'
+import { hashGauss, random, type RngState } from '../rng'
 import type { GameState, Player } from '../types'
 import { emit } from '../events'
 
@@ -57,6 +57,13 @@ export function presnapLife(s: GameState, dt: number): void {
   const until = snapIn(s)
   const getSet = until < 1.4
   const oneHigh = s.players.filter((p) => p.onField && p.team === def && (p.ai.tag === 'FS' || p.ai.tag === 'SS') && Math.abs(p.ai.homeX - FIELD.CENTER_X) < 4).length > 0
+  // Only a few defenders move or talk at a time (2, some plays 3): the rest stand set (D37).
+  const cap = hashGauss(play.noise, 4401) > 0.6 ? 3 : 2
+  let active = 0
+  for (const p of s.players) {
+    if (!p.onField || p.team !== def || p.human || p.ai.homeT !== play.noise) continue
+    if (p.ai.gestT > 0 || Math.hypot(p.x - p.ai.wanderX, p.z - p.ai.wanderZ) > 0.3) active++
+  }
   for (const p of s.players) {
     if (!p.onField || p.team !== def || p.human) continue
     const ai = p.ai
@@ -68,7 +75,7 @@ export function presnapLife(s: GameState, dt: number): void {
       ai.creep = false
       ai.wanderX = p.x
       ai.wanderZ = p.z
-      ai.wanderT = r(rng, 0.3, 1.6)
+      ai.wanderT = r(rng, 0.8, 6)
       ai.showT = 0
       ai.gest = 0
       ai.gestT = 0
@@ -95,12 +102,20 @@ export function presnapLife(s: GameState, dt: number): void {
       if (ai.creep) tz = zAt(Math.max(1.6, homeDepth - 2))
     } else {
       ai.wanderT -= dt
-      if (ai.wanderT <= 0) {
-        ai.wanderT = r(rng, 1.4, 3.4)
+      const settled = Math.hypot(p.x - ai.wanderX, p.z - ai.wanderZ) <= 0.3 && ai.gestT <= 0
+      if (ai.wanderT <= 0 && settled && active >= cap) ai.wanderT = r(rng, 0.6, 1.8) // wait for a turn
+      else if (ai.wanderT <= 0 && settled && random(rng) < 0.4) ai.wanderT = r(rng, 2.5, 5.5) // not this time
+      else if (ai.wanderT <= 0 && settled) {
+        // His turn: one move (and maybe a call), then he stays still for a good while.
+        active++
+        ai.wanderT = r(rng, 4.5, 9)
+        const away0 = Math.hypot(ai.wanderX - ai.homeX, ai.wanderZ - ai.homeZ)
         let wx = ai.homeX
         let wd = homeDepth
-        const roll = random(rng)
-        if (dl) {
+        const roll = away0 > 0.5 && random(rng) < 0.5 ? 2 : random(rng) // back to his spot
+        if (roll >= 1) {
+          // Back home (wx, wd are already his real alignment).
+        } else if (dl) {
           // Linemen mostly stay put; now and then a one-step shift and back.
           if (roll < 0.25) wx += (random(rng) < 0.5 ? -1 : 1) * 0.8
         } else if (isLb(tag)) {

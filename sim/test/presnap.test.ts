@@ -82,4 +82,29 @@ describe('pre-snap life', () => {
     s.sit.possession = 0
     expect(crowdPressure(s)).toBe(0)
   })
+
+  it('only two or three defenders move at once, taking turns (D37)', () => {
+    for (const seed of [1, 2, 3]) {
+      // A human QB: the presnap lasts as long as he wants.
+      const s = newGame({ seed, human: { team: 0, offPos: 'QB', defPos: 'LB' }, quarterSeconds: 300 })
+      s.firstPossession = 0
+      until(s, () => s.phase === 'presnap' && s.play?.special === '' && s.sit.possession === 0)
+      const movers = new Set<number>()
+      let over = 0
+      let ticks = 0
+      for (let i = 0; i < 60 * 15 && s.phase === 'presnap'; i++, ticks++) {
+        step(s, {}, DT)
+        let m = 0
+        for (const p of s.players) {
+          if (!p.onField || p.team !== 1 || Math.hypot(p.vx, p.vz) <= 0.4) continue
+          m++
+          movers.add(p.id)
+        }
+        if (m > 3) over++
+      }
+      expect(ticks).toBeGreaterThan(600)
+      expect(over / ticks).toBeLessThan(0.02)
+      expect(movers.size).toBeGreaterThanOrEqual(4)
+    }
+  })
 })

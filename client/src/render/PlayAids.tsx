@@ -1,7 +1,7 @@
 // On-field aids for the game: the line of scrimmage (blue) and the line to gain (yellow), receiver
 // numbers over the targets for a human QB, your route drawn on the grass, and the QB's throw arc while
 // charging a free-aim pass. All built once and updated in place (no per-frame allocation).
-import { FIELD, absZ, armSpeed, ballAt, releasePoint } from '@efb/sim'
+import { FIELD, absZ, ballAt, freeAimVelocity, releasePoint } from '@efb/sim'
 import { useFrame } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
@@ -98,12 +98,8 @@ export function PlayAids({ runner }: { runner: GameRunner }) {
     }
     // Free-aim throw arc while charging.
     if (me.ai.tag === 'QB' && ball.state === 'held' && ball.carrier === me.id && me.charge > 0.02) {
-      const sp = armSpeed(me.r.throwPower) * (0.38 + 0.62 * Math.min(1, me.charge))
-      const pitch = Math.max(-0.3, Math.min(1.0, input.pitch + 0.05))
       const yaw = input.yaw
-      const vx = Math.sin(yaw) * Math.cos(pitch) * sp
-      const vy = Math.sin(pitch) * sp
-      const vz = Math.cos(yaw) * Math.cos(pitch) * sp
+      const { vx, vy, vz } = freeAimVelocity(me.r.throwPower, me.charge, yaw, input.pitch)
       const from = releasePoint({ ...me, lookYaw: yaw })
       const pos = arc.geometry.getAttribute('position') as THREE.BufferAttribute
       let last = { x: from.x, y: from.y, z: from.z }

@@ -85,6 +85,7 @@ button { font: inherit; color: inherit; }
 .tbuttons { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: 12px; width: 250px; height: 190px; }
 .b-action { right: 70px; bottom: 6px; width: 78px; height: 78px; font-size: 13px; background: rgba(242,200,29,0.3); }
 .b-sprint { right: 0; bottom: 64px; width: 64px; height: 64px; }
+.b-sprint.on { background: rgba(242,200,29,0.55); border-color: #f2c81d; color: #111; }
 .b-jump { right: 4px; bottom: 0; width: 58px; height: 58px; }
 .b-dive { right: 152px; bottom: 0; width: 58px; height: 58px; }
 .b-jl { right: 160px; bottom: 66px; width: 56px; height: 56px; }
@@ -192,7 +193,15 @@ button { font: inherit; color: inherit; }
 .presnap-art .play-art { width: 100%; height: calc(100% - 20px); display: block; }
 .presnap-art .pa-title { height: 20px; font-size: 11px; font-weight: 700; padding: 3px 8px; background: rgba(0,0,0,0.6); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; }
-@media (max-height: 430px) { .presnap-art { width: 164px; height: 124px; top: 6px; left: calc(max(10px, env(safe-area-inset-left)) + 48px); } }
+@media (max-height: 430px) { .presnap-art { width: 200px; height: 150px; top: 6px; left: calc(max(10px, env(safe-area-inset-left)) + 48px); } }
+/* Touch: the card sits above the touch layer so a tap can open it full size. */
+.presnap-art.tappable { pointer-events: auto; z-index: 6; cursor: pointer; }
+.presnap-art.big { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92vw, 150vh, 760px); height: min(86vh, 520px); z-index: 7; }
+.presnap-art.big .pa-title { font-size: 13px; height: 24px; }
+.presnap-art.big .play-art { height: calc(100% - 24px); }
+.pa-tap { position: absolute; right: 4px; bottom: 4px; background: rgba(0,0,0,0.65); border-radius: 4px; padding: 2px 6px;
+  font-size: 11px; font-weight: 700; }
+.presnap-art.big .pa-tap { top: 2px; bottom: auto; right: 6px; font-size: 15px; background: none; }
 .pa-me-ring { animation: paPulse 1s ease-in-out infinite; }
 @keyframes paPulse { 50% { stroke-opacity: 0.25; } }
 

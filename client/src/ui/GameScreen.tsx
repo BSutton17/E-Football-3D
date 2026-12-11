@@ -352,7 +352,11 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
   }, [wantLock])
   // Receivers' free look: WASD follows the heading at the snap while running a route.
   const snapYaw = useRef({ snapT: -1, yaw: 0 })
-  if (s.phase === 'live' && s.play && snapYaw.current.snapT !== s.play.snapT) snapYaw.current = { snapT: s.play.snapT, yaw: input.yaw }
+  if (s.phase === 'live' && s.play && snapYaw.current.snapT !== s.play.snapT) {
+    snapYaw.current = { snapT: s.play.snapT, yaw: input.yaw }
+    // Phones: every play starts at full speed (SPRINT is a toggle there, D38).
+    if (touch) input.touchSprint = true
+  }
   // Receivers on a route and DBs in coverage (D23): until someone has the ball after the throw.
   const covering = !!me && me.team !== s.sit.possession && (me.pos === 'CB' || me.pos === 'S') && (me.ai.role === 'man' || me.ai.role === 'zone')
   const runningRoute = !!me && me.ai.role === 'route' && me.team === s.sit.possession
@@ -399,7 +403,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
         </div>
       )}
       {settings.minimap && s.play && <Radar runner={runner} />}
-      {settings.presnapArt && me && s.phase === 'presnap' && s.play && !special && <PresnapCard s={s} me={me} />}
+      {settings.presnapArt && me && s.phase === 'presnap' && s.play && !special && <PresnapCard s={s} me={me} touch={touch} />}
       {!me && s.play && (s.phase === 'presnap' || s.phase === 'live') && !calling && (
         <div className="assignment watching">
           {myUnitBenched && mine ? `On the sideline catching your breath · stamina ${Math.round(mine.stamina)}%` : 'Watching this play'}
@@ -558,16 +562,22 @@ function PowerBar({ touch, upKey, downKey }: { touch: boolean; upKey: string; do
 }
 
 /** The play art before the snap, from the real alignment, with the human's own job highlighted. */
-function PresnapCard({ s, me }: { s: GameState; me: Player }) {
+function PresnapCard({ s, me, touch }: { s: GameState; me: Player; touch: boolean }) {
+  // Phones: the corner card is small, so a tap opens it big (and another tap closes it).
+  const [big, setBig] = useState(false)
   const onOffense = me.team === s.sit.possession
   const art = useMemo(() => liveArt(s, onOffense ? 'off' : 'def'), [s.play?.call.offense, s.play?.call.defense, s.play?.losZ, me.id, onOffense, Math.round(s.timer * 4)])
   if (!art || !s.play) return null
   const dir = s.play.dir
   const name = onOffense ? PLAY_BY_ID[s.play.call.offense]?.name : DEF_BY_ID[s.play.call.defense]?.name
   return (
-    <div className="presnap-art">
+    <div
+      className={'presnap-art' + (touch ? ' tappable' : '') + (big ? ' big' : '')}
+      onPointerDown={touch ? (e) => { e.stopPropagation(); setBig(!big) } : undefined}
+    >
       <div className="pa-title">{name} · {me.ai.label}</div>
       <PlayArtSvg art={art} fx={onOffense ? -dir : dir} fy={onOffense ? 1 : -1} me={String(me.id)} />
+      {touch && <span className="pa-tap">{big ? '✕' : '⤢ tap'}</span>}
     </div>
   )
 }

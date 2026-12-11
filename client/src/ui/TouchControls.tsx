@@ -1,4 +1,5 @@
-// Phone controls: a floating joystick on the left half, drag on the right half to look, big buttons.
+// Phone controls: a floating joystick on the left half, drag on the right half to look, big buttons
+// (slide a finger that's holding a button to look as well: sprint and turn your head with one thumb).
 import { useEffect, useRef, useState, type PointerEvent as RPE } from 'react'
 import { input } from '../input/InputManager'
 import { getSettings, type ActionId } from '../settings'
@@ -18,6 +19,9 @@ export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; on
   const last = useRef({ x: 0, y: 0 })
   /** Where and when the look finger went down: a short touch that barely moved is a tap (click). */
   const tapStart = useRef({ x: 0, y: 0, t: 0 })
+  /** Fingers holding a button: sliding one turns the view too (sprint and look with one thumb). */
+  const btnDrag = useRef(new Map<number, { x: number; y: number; looking: boolean }>())
+  const [, redraw] = useState(0)
 
   useEffect(() => () => {
     input.stickX = 0
@@ -90,7 +94,7 @@ export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; on
         {buttons.map((b) => (
           <button
             key={b.id}
-            className={'tbtn ' + b.cls}
+            className={'tbtn ' + b.cls + (b.id === 'sprint' && input.touchSprint ? ' on' : '')}
             data-touch={b.id}
             onPointerDown={(e) => {
               e.stopPropagation()
@@ -99,13 +103,38 @@ export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; on
               } catch {
                 /* synthetic events have no pointer to capture */
               }
-              input.press(b.id)
+              btnDrag.current.set(e.pointerId, { x: e.clientX, y: e.clientY, looking: false })
+              if (b.id === 'sprint') {
+                // A toggle on phones: tap to walk, tap again to sprint.
+                input.touchSprint = !input.touchSprint
+                redraw((n) => n + 1)
+              } else input.press(b.id)
+            }}
+            onPointerMove={(e) => {
+              e.stopPropagation()
+              const d = btnDrag.current.get(e.pointerId)
+              if (!d) return
+              // Past a small dead zone (so a press isn't a nudge), the held button's finger also looks.
+              if (!d.looking && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) return
+              if (!d.looking) {
+                d.looking = true
+              } else {
+                const k = 0.0055 * getSettings().touchSensitivity
+                const inv = getSettings().invertY ? -1 : 1
+                input.look((e.clientX - d.x) * k, (e.clientY - d.y) * k * inv)
+              }
+              d.x = e.clientX
+              d.y = e.clientY
             }}
             onPointerUp={(e) => {
               e.stopPropagation()
-              input.release(b.id)
+              btnDrag.current.delete(e.pointerId)
+              if (b.id !== 'sprint') input.release(b.id)
             }}
-            onPointerCancel={() => input.release(b.id)}
+            onPointerCancel={(e) => {
+              btnDrag.current.delete(e.pointerId)
+              if (b.id !== 'sprint') input.release(b.id)
+            }}
           >
             {b.label}
           </button>

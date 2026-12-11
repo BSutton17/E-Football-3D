@@ -6,7 +6,7 @@
 //   --script — a module exporting `async function run(page, { name, shot })` that drives the page
 //              and calls shot(label) as many times as it wants. Without it, one shot per size.
 // The script serves client/dist itself (run `npm run build` first) and stops the server after.
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -41,6 +41,8 @@ const contexts = {
   desktop: { viewport: { width: 1280, height: 720 } },
   phone: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   portrait: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+  // A phone with the browser's bars showing (less height than the screen).
+  short: { viewport: { width: 760, height: 320 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
 }
 
 let browser
@@ -48,7 +50,8 @@ try {
   await waitForServer()
   // GPU=1 uses the real graphics card (much faster when the machine is busy); default is swiftshader.
   const gl = process.env.GPU === '1' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-  browser = await chromium.launch({ args: gl })
+  // BROWSER=webkit renders the way an iPhone's Safari does (layout quirks differ from Chromium).
+  browser = process.env.BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({ args: gl })
   const driver = flags.script ? await import(pathToFileURL(resolve(flags.script)).href) : null
   for (const name of sizes) {
     const ctx = await browser.newContext(contexts[name])

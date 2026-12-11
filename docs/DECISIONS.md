@@ -587,3 +587,59 @@ Measured with headless labs (6 seeds × 200 plays, CPU vs CPU). The scratch lab 
 - **Result:** 6.1% sacks with real rosters (NFL about 6.5%).
 - Vitest's per-test timeout is now 30 s. The parallel soak tests made three short sims pass 5 s on a busy
   machine. They passed when run alone.
+
+## D36: Free-aim throw power (2026-12-11, user feedback)
+
+The user reported: "at 100 power the ball doesn't reach intermediate routes; default to 80; at 80 power,
+looking straight ahead, the ball should travel 10 yards."
+
+- **Before:**
+  - The launch angle was the look pitch + 3°.
+  - Speed was `arm × (0.38 + 0.62·power)`.
+  - Looking *down* at a receiver 20 yd away (about −5°) drove the ball into the turf about 13 yd out,
+    even at 100.
+- **Now** (`freeAimVelocity` in `physics/ball.ts`, which the aim arc also uses):
+  - **Launch angle:** 9° of built-in loft + 0.6 × the look pitch. Looking down only flattens the arc a
+    little, and looking up still throws deep.
+  - **Speed:** `arm × (0.25 + 0.75·power⁴)`. Power now mostly sets distance.
+- **Carry with an average arm (85):**
+  - 80 power, level look: about 10 yd.
+  - 100 power, looking at a receiver 20 yd away: about 20 yd.
+  - 100 power, level look: about 25 yd.
+  - 100 power, looking 25° up: about 47 yd.
+- The default power is 0.8.
+- Locked by `sim/test/free-aim.test.ts`.
+- **Rejected:**
+  - Snapping the throw to the nearest receiver. Free aim is the point of the mode.
+  - A linear speed curve. It can't give both 10 yd at 80 and 20+ yd at 100 without making the bottom of
+    the bar useless.
+
+## D37: Defensive pre-snap movement takes turns (user feedback)
+
+- **Before:** every computer defender re-rolled a new spot every 1.4–3.4 s, so 4–7 of them were usually
+  moving at once.
+- **Now:**
+  - Only 2 defenders (3 on some plays, from the play's seed) may be moving or talking at the same time.
+  - A defender whose turn comes up skips it 40% of the time.
+  - After a move he holds still for 4.5–9 s.
+  - About half the moves are going back to his real spot.
+- **Measured over 15 s pre-snaps:** never more than 3 moving at once (0–2 most of the time), with 6–9
+  different defenders taking turns.
+- Getting set right before a computer snap is unchanged: everyone settles then, as in the NFL.
+- Locked by a test in `presnap.test.ts`.
+
+## D38: Phone controls (user feedback)
+
+- **SPRINT is a toggle on touch screens, and it turns on at every snap** (the user's call). The button
+  lights up yellow while it's on.
+- **A finger holding a touch button also looks** once it slides more than 12 px. This lets you hold
+  HANDS or JUMP and turn your head with the same thumb.
+  - **Why:** the route runner's right thumb sits on the buttons, so before this, looking around meant
+    letting go of them.
+  - Free look itself worked: the run follows the snap heading, checked in the emulator with two
+    fingers.
+- **The play card before the snap is tappable on touch.** It is 200×150 in the corner, and a tap opens
+  it at most of the screen.
+  - **Why:** on a phone the old 164×124 card was too small to read. The three play-call cards themselves
+    rendered fine in Chromium and WebKit at 844×390 and 760×320.
+- `scripts/shoot.mjs` gained `BROWSER=webkit` (iPhone Safari layout) and a `short` 760×320 phone size.

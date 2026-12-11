@@ -28,7 +28,7 @@ export class InputManager {
   yaw = 0
   pitch = 0
   /** The QB's throw power, 0..1 (the power bar). Kept between plays. */
-  power = 0.7
+  power = 0.8
   private down = new Set<ActionId>()
   private edges = new Set<ActionId>()
   private juke: -1 | 0 | 1 = 0
@@ -53,6 +53,8 @@ export class InputManager {
    * receiver can hold W up the field and look back over his shoulder.
    */
   moveYaw: number | null = null
+  /** Phones: SPRINT is a toggle (switched on at every snap), not a button to hold (D38). */
+  touchSprint = false
   onUi: (a: UiAction) => void = () => {}
   /** Set by GameScreen while the human QB is waiting to snap: a hike is held for HARD_COUNT_MS, and a
    *  second hike press inside that window becomes a hard count instead (D25). */
@@ -301,7 +303,7 @@ export class InputManager {
     const cy = Math.cos(my)
     inp.moveX = f * sy - r * cy
     inp.moveZ = f * cy + r * sy
-    inp.sprint = this.down.has('sprint')
+    inp.sprint = this.down.has('sprint') || this.touchSprint
     inp.action = this.down.has('action')
     inp.action2 = this.down.has('action2')
     inp.jump = this.edges.has('jump')

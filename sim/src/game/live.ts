@@ -8,7 +8,7 @@ import { BALL, BODY, FIELD, GRAVITY, relYard } from '../constants'
 import { emit } from '../events'
 import { applyHumanMovement } from '../human'
 import { clamp, hypot2 } from '../math'
-import { applyThrowError, armSpeed, launchBall, predictArrival, releasePoint, throwErrorSd, flyBall } from '../physics/ball'
+import { applyThrowError, freeAimVelocity, launchBall, predictArrival, releasePoint, throwErrorSd, flyBall } from '../physics/ball'
 import { catchFactors, findContact, looksAt, resolveContact } from '../physics/catch'
 import { flag } from './penalties'
 import { startBlocks, updateBlocks, release, type HumanRush } from '../physics/engage'
@@ -63,9 +63,7 @@ export function executeThrow(s: GameState, qb: Player, plan: { vx: number; vy: n
 
 /** A human QB's free-aim throw: in the look direction, harder the longer the button was held. */
 function freeAimThrow(s: GameState, qb: Player, rng: RngState): void {
-  const sp = armSpeed(qb.r.throwPower) * (0.38 + 0.62 * clamp(qb.charge, 0, 1))
-  const pitch = clamp(qb.lookPitch + 0.05, -0.3, 1.0)
-  const v = { vx: Math.sin(qb.lookYaw) * Math.cos(pitch) * sp, vy: Math.sin(pitch) * sp, vz: Math.cos(qb.lookYaw) * Math.cos(pitch) * sp }
+  const v = freeAimVelocity(qb.r.throwPower, qb.charge, qb.lookYaw, qb.lookPitch)
   // Intended receiver (for the computer receivers to play the ball): closest to where it's coming down.
   const from = releasePoint(qb)
   const probe = { ...s.ball, x: from.x, y: from.y, z: from.z, vx: v.vx, vy: v.vy, vz: v.vz }
