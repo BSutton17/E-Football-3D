@@ -6,7 +6,7 @@ import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
 import { cameraShake } from '../render/CameraRig'
 import { Scene } from '../render/Scene'
-import { TEAM_COLORS } from '../render/teamColors'
+import { paintTeams, TEAM_COLORS } from '../render/teamColors'
 import { codeLabel, getSettings, isTouchDevice, updateSettings, useSettings } from '../settings'
 import { DevOverlay, StaminaBar, useTicker } from './Hud'
 import { PlayArtSvg } from './PlayArt'
@@ -173,14 +173,19 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
   const runner = useMemo(() => {
     const q = new URLSearchParams(location.search)
     const seed = Number(q.get('seed')) || (Date.now() >>> 0)
-    // Dev: ?team=1 puts you on the team that defends first.
-    const team = q.get('team') === '1' ? 1 : 0
-    return new GameRunner(newGame({
+    // Your team is the home team (index 0) or the away team (1). Dev: ?team=1 forces the away side.
+    const team = q.get('team') === '1' ? 1 : q.get('team') === '0' ? 0 : setup.home ? 0 : 1
+    const teams: [string, string] = team === 0 ? [setup.mine, setup.opp] : [setup.opp, setup.mine]
+    const g = newGame({
       seed,
+      teams,
       human: { team, offPos: setup.offPos, defPos: setup.defPos },
       // Dev: ?qs=20 makes quarters 20 s long (to reach the final whistle quickly in tests).
       quarterSeconds: Number(q.get('qs')) || Math.round(getSettings().quarterMinutes * 60),
-    }))
+    })
+    // Repaint before the scene mounts: uniforms, end zones and the crowd read TEAM_COLORS.
+    paintTeams(g.teams)
+    return new GameRunner(g)
   }, [setup])
   const s = runner.state
   const [paused, setPaused] = useState(false)
@@ -342,7 +347,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
       </div>
       {me && s.phase !== 'over' && (
         <div className="assignment">
-          <span className="as-pos">{me.pos} #{me.num}</span> {me.ai.label || ''}
+          <span className="as-pos">{me.pos} #{me.num}{me.name ? ` ${me.name}` : ''}</span> {me.ai.label || ''}
         </div>
       )}
       {settings.minimap && s.play && <Radar runner={runner} />}

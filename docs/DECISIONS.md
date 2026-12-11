@@ -386,3 +386,30 @@ in a 5-minute quarter (`lateSecs` in flow.ts, never below 20 s).
   - Builds come from position heights and weights (NUMBERS.md): linemen are wider, receivers and DBs
     leaner.
   - It's 12 instanced draw calls for all players.
+
+## D26: Real NFL teams, team select, uniforms and stadium colors (2026-12-11, run 2)
+
+**Status:** proposed (made while the user was away). The user asked for real NFL teams (D23, D5).
+
+- **Data:** `scripts/port-teams.mjs` copies E-Football-Two's `nflTeams.ts`, `teamColors.ts` and
+  `specialists.ts` (read only) into `sim/src/teams/nfl.ts`.
+  - That's 32 teams and 960 players, with real names, overalls and ratings.
+  - Each team also gets its colors, kicker and punter.
+- **Roster mapping** (`sim/src/teams/apply.ts`), by position:
+  - offense: QB; WR1–4; TE1–2; RB1–2; the third TE plays fullback (an H-back); OL in order LT, LG, C,
+    RG, RT; and the kicker and punter;
+  - defense: the outside two DL are the ends and the inside two the tackles; CB1–4; S1–3; LB1–4.
+  - A named player keeps his real ratings. Ratings E-Football-Two doesn't have (tackling, arm strength,
+    agility, …) are the position default shifted by (overall − 78) × 0.45.
+  - The third DE and third DT have no real player, so they're generic backups at the team's level.
+- **You take over the starter** at each position you pick. The picker shows his name and overall, and
+  the HUD shows the name during the game. Building your own player (the character creator) comes next.
+- **Uniforms:** home wears its primary color; away wears white with a primary-colored helmet. This
+  follows the NFL and keeps the two teams easy to tell apart on any matchup.
+  - Pants are the secondary color, unless it's too dark to see on grass.
+- **Stadium:** it's always the home team's.
+  - Both end zones are in its color, with the city in one and the nickname in the other.
+  - Half the crowd wears home colors, a few fans wear the road team's colors, and the rest is mixed.
+- **Logos:** a color badge with the abbreviation, as in E-Football-Two. No licensed marks are drawn.
+- The flow is now Play → teams → positions → kickoff. The last choices are saved.
+- Dev: `?home=BUF&away=KC`.

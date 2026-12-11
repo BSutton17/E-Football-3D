@@ -30,8 +30,9 @@ function makeFieldTexture(maxAniso: number): THREE.CanvasTexture {
     g.fillRect(x, y, 2, 3)
   }
   // End zones in team colors with the team name. z=0 end zone belongs to HOME, z=120 to AWAY.
-  endZone(g, 0, TEAM_COLORS[0].endZone, TEAM_COLORS[0].name, 0, W)
-  endZone(g, 110, TEAM_COLORS[1].endZone, TEAM_COLORS[1].name, Math.PI, W)
+  // Both end zones are the home team's, as in the NFL: the city in one, the nickname in the other.
+  endZone(g, 0, TEAM_COLORS[0].endZone, TEAM_COLORS[0].city, 0, W)
+  endZone(g, 110, TEAM_COLORS[0].endZone, TEAM_COLORS[0].nick, Math.PI, W)
   // Yard numbers: 6 ft tall, tops ~9 yd from each sideline, bottoms toward the sideline.
   g.fillStyle = 'rgba(255,255,255,0.92)'
   g.font = `bold ${Math.round(2.0 * PPY * 1.25)}px Arial, Helvetica, sans-serif`
@@ -88,7 +89,13 @@ function endZone(g: CanvasRenderingContext2D, z0: number, color: string, name: s
   g.translate(W / 2, (z0 + 5) * PPY)
   g.rotate(rot)
   g.fillStyle = 'rgba(255,255,255,0.9)'
-  g.font = `900 ${Math.round(6 * PPY)}px Arial Black, Arial, sans-serif`
+  // Shrink long names (SAN FRANCISCO) to fit between the pylons.
+  let px = Math.round(6 * PPY)
+  g.font = `900 ${px}px Arial Black, Arial, sans-serif`
+  while (g.measureText(name).width > W * 0.86 && px > 10) {
+    px -= 4
+    g.font = `900 ${px}px Arial Black, Arial, sans-serif`
+  }
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   g.fillText(name, 0, 0)

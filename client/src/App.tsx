@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { GameScreen } from './ui/GameScreen'
 import { MainMenu } from './ui/MainMenu'
 import { PlayScreen } from './ui/PlayScreen'
-import { PositionPicker, type GameSetup } from './ui/PositionPicker'
+import { PositionPicker, savedSetup, type GameSetup } from './ui/PositionPicker'
 import { RotateScreen } from './ui/RotateScreen'
 import { SettingsScreen } from './ui/SettingsScreen'
 
@@ -13,10 +13,17 @@ export function App() {
   const params = new URLSearchParams(location.search)
   const start = params.get('start')
   const [screen, setScreen] = useState<Screen>(() => (start === 'free' ? 'free' : start === 'game' ? 'game' : start === 'pick' ? 'pick' : 'menu'))
-  const [setup, setSetup] = useState<GameSetup>(() => ({
-    offPos: (params.get('off') as Pos) || 'WR',
-    defPos: (params.get('def') as Pos) || 'CB',
-  }))
+  const [setup, setSetup] = useState<GameSetup>(() => {
+    const saved = savedSetup()
+    return {
+      ...saved,
+      offPos: (params.get('off') as Pos) || saved.offPos,
+      defPos: (params.get('def') as Pos) || saved.defPos,
+      // Dev/tests: ?home=BUF&away=KC.
+      ...(params.get('home') ? { mine: params.get('home')!, home: true } : {}),
+      ...(params.get('away') ? { opp: params.get('away')! } : {}),
+    }
+  })
   return (
     <>
       {screen === 'menu' && (

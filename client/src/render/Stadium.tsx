@@ -2,6 +2,7 @@
 import { FIELD } from '@efb/sim'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { TEAM_COLORS } from './teamColors'
 import { mergeGeos } from './Field'
 
 const GAP_SIDE = 14 // yards from sideline to the first row
@@ -57,7 +58,7 @@ function makeStands(): THREE.BufferGeometry {
   return mergeGeos(parts)
 }
 
-const CROWD_COLORS = ['#1f4fbf', '#1f4fbf', '#16357f', '#b3262d', '#e8e8e8', '#2b2b2b', '#c98b5a', '#7a4a2a', '#f2c81d', '#4d6b8a']
+const CROWD_COLORS = ['#e8e8e8', '#2b2b2b', '#c98b5a', '#7a4a2a', '#4d6b8a', '#6d6d6d', '#a33', '#e0c070']
 
 export function Stadium() {
   const stands = useMemo(makeStands, [])
@@ -98,7 +99,13 @@ export function Stadium() {
       m.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(1, 1, 1))
       mesh.setMatrixAt(i, m)
       const h = Math.sin(i * 91.7) * 1000
-      c.set(CROWD_COLORS[Math.floor((h - Math.floor(h)) * CROWD_COLORS.length)])
+      // Mostly home fans in home colors, a few road fans, plenty of everything else.
+      const u = h - Math.floor(h)
+      const home = TEAM_COLORS[0].fans
+      const away = TEAM_COLORS[1].fans
+      if (u < 0.5) c.set(home[Math.floor((u / 0.5) * home.length)])
+      else if (u < 0.58) c.set(away[Math.floor(((u - 0.5) / 0.08) * away.length) % away.length])
+      else c.set(CROWD_COLORS[Math.floor(((u - 0.58) / 0.42) * CROWD_COLORS.length) % CROWD_COLORS.length])
       mesh.setColorAt(i, c)
     })
     mesh.instanceMatrix.needsUpdate = true

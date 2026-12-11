@@ -276,3 +276,38 @@ table.box td:first-child { text-align: left; opacity: 0.8; }
   color: #f2c81d; font-size: 34px; line-height: 44px; text-align: center; text-shadow: 0 0 6px #000, 0 0 2px #000; }
 
 .crowd-note { display: block; font-size: 12px; font-weight: 600; color: #ffb15c; margin-top: 2px; }
+
+/* ── Team select (D26) ─────────────────────────────────────────────────── */
+.picker.wide { max-width: 1060px; }
+.team-badge { display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; border: 3px solid;
+  font-weight: 900; color: #fff; letter-spacing: 0.5px; text-shadow: 0 1px 2px rgba(0,0,0,0.7); flex: none; }
+.team-select { display: flex; flex-direction: column; gap: 8px; }
+.ts-matchup { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ts-side { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 240px; text-align: left; padding: 8px 10px;
+  background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.15); border-radius: 10px; color: inherit; font: inherit; cursor: pointer; }
+.ts-side.on { border-color: var(--accent); background: rgba(242,200,29,0.1); }
+.ts-side span { display: flex; flex-direction: column; }
+.ts-side small { font-size: 10px; letter-spacing: 1px; opacity: 0.7; font-weight: 800; }
+.ts-side b { font-size: 17px; }
+.ts-side em { font-style: normal; font-size: 12px; opacity: 0.8; }
+.ts-vs { display: flex; flex-direction: column; align-items: center; background: none; border: 0; color: inherit; font: inherit;
+  font-size: 22px; font-weight: 900; cursor: pointer; padding: 0 4px; }
+.ts-vs small { font-size: 10px; opacity: 0.7; font-weight: 600; }
+.ts-hint { font-size: 12px; opacity: 0.75; text-transform: uppercase; letter-spacing: 1px; }
+.ts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ts-conf h4 { margin: 0 0 4px; font-size: 12px; letter-spacing: 2px; opacity: 0.7; }
+.ts-div { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.ts-divname { width: 42px; font-size: 11px; opacity: 0.6; }
+.ts-team { position: relative; background: none; border: 2px solid transparent; border-radius: 12px; padding: 2px; cursor: pointer; }
+.ts-team:hover { border-color: rgba(255,255,255,0.4); }
+.ts-team.mine { border-color: var(--accent); }
+.ts-team.opp { border-color: #ff6e6e; }
+.ts-ovr { position: absolute; right: -2px; bottom: -4px; background: #111; color: #fff; font-size: 10px; font-weight: 800;
+  border-radius: 6px; padding: 0 3px; }
+.pick-who { font-size: 12px; color: var(--accent); font-weight: 700; }
+@media (max-height: 430px) {
+  .ts-side { min-width: 0; padding: 4px 8px; } .ts-side b { font-size: 14px; } .ts-side .team-badge { width: 36px !important; height: 36px !important; font-size: 11px !important; }
+  .ts-grid { gap: 6px; } .ts-div { margin-bottom: 2px; gap: 3px; }
+  .ts-team .team-badge { width: 28px !important; height: 28px !important; font-size: 9px !important; border-width: 2px; }
+  .picker.wide h2 { margin: 0 0 4px; font-size: 16px; }
+}

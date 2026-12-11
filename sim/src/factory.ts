@@ -1,3 +1,4 @@
+import { GENERIC_TEAMS } from './teams/apply'
 import { BALL, FIELD } from './constants'
 import { MASS_LB, defaultRatings, type Pos } from './ratings'
 import { makeRng } from './rng'
@@ -13,7 +14,7 @@ export function blankAi(): AiState {
 
 export function makePlayer(id: number, team: TeamId, unit: Unit, pos: Pos, num: number): Player {
   return {
-    id, team, unit, pos, num, r: defaultRatings(pos), mass: MASS_LB[pos], onField: false,
+    id, team, unit, pos, num, name: '', ovr: 75, r: defaultRatings(pos), mass: MASS_LB[pos], onField: false,
     x: FIELD.CENTER_X, z: 60, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, lookYaw: 0, lookPitch: 0,
     stamina: 100, sprinting: false, move: 'none', moveT: 0, moveDir: 0, moveCd: 0, downT: 0,
     handsUp: false, catchIntent: 'none', tracking: false, engaged: -1, engageT: 0, shedT: 0, human: false, charge: 0, handsT: 0, swatT: 0, rushCd: 0, ai: blankAi(),
@@ -36,6 +37,7 @@ export function emptyStats(): GameStats {
 
 export function baseState(seed: number): GameState {
   return {
+    teams: [{ ...GENERIC_TEAMS[0] }, { ...GENERIC_TEAMS[1] }],
     tick: 0, time: 0, rng: makeRng(seed), mode: 'free', phase: 'free', phaseT: 0, players: [], ball: makeBall(),
     sit: {
       possession: 0, quarter: 1, clock: 300, playClock: 40, down: 1, distance: 10, yardLine: 25,

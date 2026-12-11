@@ -1,3 +1,4 @@
+import type { TeamInfo } from './teams/apply'
 import type { Pos, Ratings } from './ratings'
 import type { RngState } from './rng'
 
@@ -126,6 +127,10 @@ export interface Player {
   unit: Unit
   pos: Pos
   num: number
+  /** Real name (NFL teams), '' for generic players. */
+  name: string
+  /** Overall rating shown on the player card. */
+  ovr: number
   r: Ratings
   /** Mass in pounds (momentum in collisions). */
   mass: number
@@ -359,6 +364,8 @@ export interface GameStats {
 }
 
 export interface GameState {
+  /** The two teams: [home, away] (names, colors). */
+  teams: [TeamInfo, TeamInfo]
   tick: number
   time: number
   rng: RngState

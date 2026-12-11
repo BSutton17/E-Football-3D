@@ -10,6 +10,7 @@ import type { GameState, HumanSetup, PlayCall, Player, TeamId, Unit } from '../t
 import { DEF_BY_ID, FRONT_ROLES, ZONES, deepSlide, type DefRole } from '../plays/defense'
 import { FORMATIONS, OL_SPOTS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
+import { NFL_BY_ID, applyNflTeam } from '../teams/apply'
 import { ROUTE_LABEL, ROUTE_READY, buildRoute } from '../plays/routes'
 
 // ── Rosters ──────────────────────────────────────────────────────────────────────────────────────
@@ -35,6 +36,8 @@ export interface NewGameOptions {
   /** Null = computer vs computer (headless labs). */
   human: { team: TeamId; offPos: Pos; defPos: Pos } | null
   quarterSeconds?: number
+  /** NFL team ids [home, away] (teams/nfl.ts). Missing = generic Home/Away. */
+  teams?: [string, string]
 }
 
 export function newGame(opts: NewGameOptions): GameState {
@@ -59,6 +62,12 @@ export function newGame(opts: NewGameOptions): GameState {
         s.players.push(p)
       }
     }
+  }
+  if (opts.teams) {
+    opts.teams.forEach((id, team) => {
+      const t = NFL_BY_ID[id]
+      if (t) applyNflTeam(s, team as TeamId, t)
+    })
   }
   if (opts.human) {
     const h: HumanSetup = {
