@@ -43,6 +43,9 @@ const WARNING_AT = 60
 const RUNOFF = 14
 const BENCH_BELOW = 30
 const RETURN_AT = 70
+/** Breaks between periods (D78), seconds: the end-of-quarter screen, halftime (skippable after `skipAfter`),
+ *  and the start of overtime. */
+export const PERIOD_BREAK = { quarter: 5, halftime: 30, overtime: 5, skipAfter: 1.5 }
 
 export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
   if (s.phase === 'over') return idle(s, dt)
@@ -67,6 +70,16 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
   }
   lookAround(s, inputs)
   idle(s, dt, s.humanId >= 0 ? inputs[s.humanId] : undefined)
+  // Between periods (D78): the screen is up and everything waits (players walk off and catch their breath).
+  if (s.periodBreak) {
+    const b = s.periodBreak
+    b.t -= dt
+    b.age += dt
+    const me = s.humanId >= 0 ? inputs[s.humanId] : undefined
+    const skip = b.kind === 'halftime' && b.age > PERIOD_BREAK.skipAfter && (!!me?.hike || !!me?.click)
+    if (b.t <= 0 || skip) s.periodBreak = null
+    return
+  }
   s.timer -= dt
   if (s.phase === 'dead') {
     if (s.timer <= 0) startHuddle(s)
@@ -697,6 +710,7 @@ function endOfPlayClock(s: GameState): void {
       const winner = (random(s.rng) < 0.5 ? 0 : 1) as TeamId
       s.pending = { kind: 'kickoff', team: (1 - winner) as TeamId }
       emit(s, 'message', -1, -1, 'Overtime!')
+      s.periodBreak = { kind: 'overtime', ended: 4, t: PERIOD_BREAK.overtime, age: 0 }
       fatigueSubs(s)
       return
     }
@@ -707,7 +721,11 @@ function endOfPlayClock(s: GameState): void {
       s.timeouts = [3, 3]
       s.twoMinWarned = false
       emit(s, 'message', -1, -1, 'Halftime')
-    } else emit(s, 'message', -1, -1, `End of quarter ${s.sit.quarter - 1}`)
+      s.periodBreak = { kind: 'halftime', ended: 2, t: PERIOD_BREAK.halftime, age: 0 }
+    } else {
+      emit(s, 'message', -1, -1, `End of quarter ${s.sit.quarter - 1}`)
+      s.periodBreak = { kind: 'quarter', ended: s.sit.quarter - 1, t: PERIOD_BREAK.quarter, age: 0 }
+    }
   }
   fatigueSubs(s)
 }

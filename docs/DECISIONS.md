@@ -1871,3 +1871,30 @@ zone".
 
 **Test:** zone-fit.test.ts checks crossings (under 0.5%), receivers with nobody over them (under 5%),
 and that deep zones are handed out in order. The browser screenshots are listed below.
+
+## D78: End-of-quarter and halftime screens (user request)
+
+**The request:** end-of-quarter and halftime screens, as in E-Football-Two.
+
+**E-Football-Two** shows a full-screen "END OF Q#" for 5 s. Halftime also shows each team's top three
+performers, and in a solo game it waits for a tap.
+
+**What I did:**
+- **In the game logic:** when a period ends, a break starts (`periodBreak`) and the game waits in the
+  dead ball. Play clocks and snaps hold, and players keep walking off and catching their breath (D68).
+  - End of the 1st or 3rd quarter: 5 s.
+  - Halftime: up to 30 s. A click or tap (or the Ready/hike key) skips it once it's been up 1.5 s, so
+    a stray click from the last play doesn't skip it.
+  - Start of overtime: 5 s.
+- **On screen:**
+  - A quarter break is a big "END OF Q1" with the score, over a dimmed field. It doesn't block input.
+  - Halftime is a solid screen: "HALFTIME", the score, each team's top three leaders (the final
+    screen's list), your own stat line, and "Click/Tap to continue · second half in Ns".
+
+**Rejected:** a halftime that waits forever for a tap, as E-Football-Two's solo game does. Here a
+computer-only game (and a player who walked away) should go on by itself, so it times out after 30 s.
+
+**Test:** period-break.test.ts checks:
+- a quarter break holds the game about 5 s with no snap;
+- a halftime click before 1.5 s does nothing, and after it skips;
+- halftime ends on its own at 30 s.

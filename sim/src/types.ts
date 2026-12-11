@@ -465,4 +465,7 @@ export interface GameState {
   readyCountdown: boolean
   /** Overtime: which teams have had the ball (both must, unless a safety ends it). */
   ot: { poss: [boolean, boolean] } | null
+  /** A break between periods (D78): the end-of-quarter, halftime or overtime screen is up and the game
+   *  waits. `t` counts down; `age` counts up (halftime can be skipped once it's been up a moment). */
+  periodBreak?: { kind: 'quarter' | 'halftime' | 'overtime'; ended: number; t: number; age: number } | null
 }

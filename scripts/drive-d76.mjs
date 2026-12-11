@@ -12,6 +12,8 @@ export async function run(page, { name, shot, wait }) {
       const s = window.__runner.state
       const me = s.players[s.humanId]
       if (s.phase === 'live' && me && me.team !== s.sit.possession && me.engaged >= 0) return 'engaged'
+      // Runs up the middle at him: the center climbs to the linebacker on nearly every one.
+      if (s.phase === 'huddle' && s.nextCall && me && me.team !== s.sit.possession) s.nextCall.offense = 'izSingle'
       return s.phase + ':' + s.awaitingCall
     })
     if (st === 'engaged') break

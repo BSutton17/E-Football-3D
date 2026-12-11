@@ -1,6 +1,6 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
-import { attackDir, canCallForBall, crowdPressure, jamTarget, newGame, PLAY_BY_ID, submitDecision, tagOf, callTimeout, leaders, statLine, type GameEvent, type GameState, type Player } from '@efb/sim'
+import { attackDir, canCallForBall, PERIOD_BREAK, crowdPressure, jamTarget, newGame, PLAY_BY_ID, submitDecision, tagOf, callTimeout, leaders, statLine, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
@@ -140,14 +140,47 @@ function MyGame({ s }: { s: GameState }) {
   )
 }
 
+/** Between periods (D78): END OF Q1 / HALFTIME / OVERTIME over the field. Halftime has the score, each
+ *  team's leaders and your own line, and you can skip it; a quarter break is a five-second breather. */
+function PeriodBreak({ s, touch }: { s: GameState; touch: boolean }) {
+  const b = s.periodBreak!
+  const half = b.kind === 'halftime'
+  const canSkip = half && b.age > PERIOD_BREAK.skipAfter
+  const skip = () => {
+    if (!canSkip) return
+    input.press('hike')
+    input.release('hike')
+  }
+  const title = half ? 'Halftime' : b.kind === 'overtime' ? 'Overtime' : `End of Q${b.ended}`
+  return (
+    <div className={'period-break' + (half ? ' half' : '')} onPointerDown={skip}>
+      <div className="pb-title">{title}</div>
+      <div className="pb-score">
+        <span>{TEAM_COLORS[0].name} {s.sit.score[0]}</span>
+        <span className="pb-dash">–</span>
+        <span>{s.sit.score[1]} {TEAM_COLORS[1].name}</span>
+      </div>
+      {half && (
+        <div className="pb-stats">
+          <Leaders s={s} top={3} />
+          <MyGame s={s} />
+        </div>
+      )}
+      <div className="pb-foot">
+        {canSkip ? (touch ? 'Tap to continue' : 'Click to continue') : ''} {half ? `· second half in ${Math.ceil(b.t)}s` : ''}
+      </div>
+    </div>
+  )
+}
+
 /** Each team's leaders: passing, rushing, receiving, tackles, and big defensive plays. */
-function Leaders({ s }: { s: GameState }) {
+function Leaders({ s, top }: { s: GameState; top?: number }) {
   return (
     <div className="leaders">
       {([0, 1] as const).map((t) => (
         <div key={t}>
           <h3>{TEAM_COLORS[t].name}</h3>
-          {leaders(s, t).map((l) => (
+          {leaders(s, t).slice(0, top ?? 99).map((l) => (
             <div key={l.label + l.player.id} className={l.player.human ? 'ld me' : 'ld'}>
               <small>{l.label}</small>
               <span>{l.line}</span>
@@ -517,6 +550,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
       )}
       {touch && !paused && !calling && s.phase !== 'over' && <TouchControls buttons={buttonsFor(s, me)} onPause={() => setPaused(true)} />}
       {calling && <PlayCall state={s} onDone={() => {}} />}
+      {s.periodBreak && s.phase !== 'over' && <PeriodBreak s={s} touch={touch} />}
       {s.phase === 'over' && (
         <div className="overlay">
           <div className="menu-card">
