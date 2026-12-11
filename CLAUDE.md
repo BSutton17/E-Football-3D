@@ -49,9 +49,9 @@ The user started you and left for several hours. Work on your own the whole time
 ## Rules you must not break
 
 - **Don't modify E-Football-Two** (see above). Reading it is fine. Copy any code you want into this project.
-- **Git stays local.** This folder is its own git repository. Commit after each verified milestone, with
-  clear messages. **Never push, never add a remote, never create a GitHub repository, never deploy.** The
-  user decides about publishing.
+- **Git:** commit after each verified milestone, with clear messages. The user allowed pushing to the
+  existing remote `origin` (github.com/BSutton17/E-Football-3D) on 2026-12-11, so push `main` after a
+  verified milestone. **Never create another repository, never force-push, never deploy.**
 - **No secrets** in code or commits. This project doesn't need any.
 - **Verify before claiming.** A milestone counts as done only when all of these pass:
   - the type check passes;

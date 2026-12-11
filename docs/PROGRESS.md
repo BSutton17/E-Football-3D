@@ -11,6 +11,40 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-11 01:30: Run 2 plan (5 hours, until about 06:30). The user's feedback after playing.
+
+Work through these in order. Tick them off in the run-2 entry when done.
+
+1. **Controls (the user's biggest complaints).**
+   - Touch controls: a Settings option (Auto / On / Off). A Surface counts as a computer. The touch
+     layer reacts to real touches only; the joystick "pull" came from mouse events driving it.
+   - Mouse: free cursor before the snap (hold right click to look around), then FPS pointer lock
+     after the snap. Click anywhere to hike.
+   - QB: click to throw where you look, Ultimate-Football style. A power bar in the bottom right, set
+     before the snap; power keys during the play.
+   - Hands: click to catch or intercept (forgiving), double-click to swat, click with no ball in the air
+     to dive. Tackles happen on contact.
+   - WR free look setting: WASD follows the heading at the snap.
+   - Defense: move before the snap. Snap after a random wait; Ready = a 3-second countdown.
+   - The human decides penalties and 4th down. Quarter length 3–6 min in Settings. A "1 minute
+     warning" at 1:00.
+2. **Seeing the play.**
+   - Every defender's zone or man line drawn on the field, plus a zone/man/blitz banner.
+   - Thicker routes; a bigger ball with a trail and an off-screen arrow; an arrow over the carrier (or a
+     glow, as a setting).
+   - E-Football-Two-style play call: three cards with play art and a bigger playbook. Pre-snap art for
+     WR/TE/RB and defenders, with your own route or job highlighted.
+3. **AI.**
+   - DL pass rush stronger. Human DL moves: power, swim, spin.
+   - Kickoff blocking. Nobody runs out of bounds by accident. The QB stops throwing out of bounds and
+     slightly favors the human receiver.
+   - The human is the returner or a gunner on kickoffs and punts.
+4. **Looks.** Stances, run, jump and block animations; antialiasing; sky; player builds by height
+   and weight.
+5. **Teams.** NFL teams from E-Football-Two, team select, ratings, stadium colors. Character
+   creator (take over the starter, or build your own with points).
+6. **Leftover time.** AI, online compatibility, UI, animations, bug hunting, tuning.
+
 ## 2026-12-10 ~23:55: Tuning pass and M4 (a full game) mostly done. End of this autonomous run.
 
 ### What was built since the M3 entry

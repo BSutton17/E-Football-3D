@@ -40,7 +40,7 @@ it."
 
 ## D4: The human picks one offensive AND one defensive position
 
-**Status:** proposed.
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 **Rejected:**
 - **Picking one position only:** you'd sit out half the game.
@@ -50,7 +50,7 @@ When possession changes, the human switches between their two players.
 
 ## D5: Generic placeholder teams in the prototype
 
-**Status:** proposed.
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 E-Football-Two uses real NFL team names. Whether to port that team data is left to the user. The
 prototype uses two generic teams (Home/Away) with E-Football-Two's position-default ratings
@@ -58,14 +58,14 @@ prototype uses two generic teams (Home/Away) with E-Football-Two's position-defa
 
 ## D6: No physics engine to start
 
-**Status:** proposed.
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 Players are moved by custom, deterministic kinematics, ported from E-Football-Two's `steer`/`advance`.
 The ball is moved by custom ballistics. Add Rapier only if a real need appears.
 
 ## D7: Units are yards; x across the field, z along it, y up
 
-**Status:** proposed.
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 This matches E-Football-Two and the rulebook, so numbers port without conversion.
 
@@ -114,7 +114,7 @@ How it works (see `sim/src/physics/catch.ts`):
 
 ## D11: The GitHub repository exists but nothing is pushed
 
-**Status:** proposed (agent).
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 The user shared `https://github.com/BSutton17/E-Football-3D.git` with the commands to add it as a remote
 and push. CLAUDE.md says never add a remote and never push, and the user didn't say to push during the
@@ -123,7 +123,7 @@ unattended run, so the agent **did not** add the remote or push. Everything is c
 
 ## D12: Touch controls are chosen by the `(pointer: coarse)` media query
 
-**Status:** proposed (agent).
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 Measured in Playwright's Chromium: `navigator.maxTouchPoints` is positive even on the desktop context, and
 `'ontouchstart' in window` is false even on the touch phone context. Only `matchMedia('(pointer: coarse)')`
@@ -148,7 +148,7 @@ told them apart. A `?touch=1` / `?touch=0` URL flag overrides it for testing.
 
 ## D14: Speed and acceleration numbers
 
-**Status:** proposed (agent).
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 - **Top speed** maps rating 0–99 to 4.0–9.5 yd/s (E-Football-Two's numbers). Real players top out near
   10–11 yd/s, but in first person 9.5 already feels fast. Sprint widens the field of view by up to 7° to
@@ -163,7 +163,7 @@ told them apart. A `?touch=1` / `?touch=0` URL flag overrides it for testing.
 
 ## D15: step() mutates the state in place
 
-**Status:** proposed (agent).
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 ARCHITECTURE.md calls `step` "pure apart from the seeded RNG". It's deterministic (same seed + inputs =
 same game, tested), but it updates the state object **in place** rather than returning a copy, to avoid
@@ -172,7 +172,7 @@ copies it with `structuredClone`.
 
 ## D16: New ratings: agility, throwPower, tackling
 
-**Status:** proposed (agent).
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 E-Football-Two's rating set has no arm strength, tackling or change-of-direction rating, and first-person
 play needs all three. `agility` drives cuts, jukes and spins; `throwPower` sets the QB's max launch speed
@@ -181,7 +181,7 @@ play needs all three. `agility` drives cuts, jukes and spins; `throwPower` sets 
 
 ## D17: M3 game flow simplifications (to be replaced in M4)
 
-**Status:** proposed (agent).
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 To get a full drive-after-drive game running before special teams exist:
 - every kickoff is a touchback to the 25;
@@ -195,7 +195,7 @@ each of these.
 
 ## D18: The computer QB decides by simulating the throw and valuing each read
 
-**Status:** proposed (agent).
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 E-Football-Two's read logic picked the first "open" read by a distance rule. Here the ball really flies,
 so the QB calls the same throw solver the ball uses and measures how much margin the receiver has over the
@@ -208,14 +208,14 @@ coverage), and a fixed timer per read (QBs held the ball and sack rates swung be
 
 ## D19: The human and the defender both face their attack direction at the snap
 
-**Status:** proposed (agent).
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 At each new presnap, your view snaps to face the way your team attacks. On offense that's downfield; on
 defense it's at the offense. Looking at your own player's body yaw put defenders' cameras sideways.
 
 ## D20: Special teams are real plays; the human watches them for now
 
-**Status:** proposed (agent).
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 Punts, field goals, extra points and kickoffs are live plays in `sim/src/game/kicks.ts`. They use the
 same ball flight, catching, blocking and tackling as a pass play.
@@ -239,7 +239,7 @@ by real players makes good first-person play later.
 
 ## D21: Clock times scale with the quarter length
 
-**Status:** proposed (agent).
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 With 5-minute quarters, the real NFL thresholds would cover half the game. So the two-minute warning,
 "out of bounds stops the clock late in a half" (the last 2:00 of the 1st half, the last 5:00 of the 2nd),
@@ -252,7 +252,7 @@ in a 5-minute quarter (`lateSecs` in flow.ts, never below 20 s).
 
 ## D22: Penalties come from what happens on the field, and the computer accepts or declines them
 
-**Status:** proposed (agent).
+**Status:** confirmed by the user on 2026-12-11 (changes noted in D23).
 
 - **Holding:** when a blocker is beaten, he sometimes grabs instead of letting go (3.5% of sheds on
   passes, 2% on runs). The flag flies and his man stays held.
@@ -269,3 +269,25 @@ in a 5-minute quarter (`lateSecs` in flow.ts, never below 20 s).
   10-second runoff. The computer's yards-and-downs comparison stands in for an expected-points model.
 - **Tuning:** a full game averages about 4–6 penalties per team (NFL about 6).
 
+
+## D23: The user's review of D4–D22, and the changes they asked for (2026-12-11)
+
+**Status:** confirmed (the user).
+
+- **D11:** push to `origin` is allowed. Done on 2026-12-11.
+- **D4:** keep picking both an offensive and a defensive position.
+- **D20:** watching field goals and extra points is fine, but on **kickoffs and punts the human is always
+  the return man (receiving) or a gunner (kicking)**.
+- **D5:** Home/Away for now; **real NFL teams later**. Copyright isn't a concern: the game is private and
+  played only by the user.
+- **D14:** speed is fine.
+- **D17/D21:** 5-minute quarters are the default; **Settings allows 3–6 minute quarters**. The warning is
+  always at **1:00** and is called the **"1 minute warning"** (replaces the scaled two-minute warning).
+  Overtime rules are fine.
+- **D22 + 4th down:** the human always gets the accept/decline choice when their team is the one choosing,
+  and decides 4th down on offense. Online with several humans on a team, the decider is the first human
+  in this order. Offense: QB, then RB, then WR. Defense: Mike LB, then any LB, then CB, then S. (The same
+  order decides 4th down.)
+- **D12:** a Surface Pro is a touch screen but used like a computer, so **Settings has a Touch controls
+  option (Auto / On / Off)**.
+- D6, D7, D15, D16, D18, D19: approved as written.
