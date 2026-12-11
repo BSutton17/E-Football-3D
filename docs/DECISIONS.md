@@ -542,3 +542,20 @@ Measured with headless labs (6 seeds × 200 plays, CPU vs CPU). The scratch lab 
   - Not allowed once the quarter's clock has hit 0.
 - The computer coach still calls timeouts for both teams late in halves (unchanged).
 - Timeout text now uses team abbreviations ("Timeout, BUF (2 left)").
+
+## D33: Soak tests and online readiness (2026-12-11, run 2)
+
+- **`sim/test/human-soak.test.ts`** plays whole 2-minute-quarter games with the human at six position
+  pairs (QB/LB, RB/CB, WR/S, TE/DE, QB/CB, WR/LB).
+  - A bot drives the human: random movement, sprint, action, hike, jukes, dives, pass buttons, and idle
+    stretches.
+  - Pending decisions are left to time out or answered at random.
+  - Every game must reach the final whistle, with no live play over 30 s and no NaN positions.
+  - All pass.
+- **Determinism** (the base for online play, ARCHITECTURE.md):
+  - the same seed and inputs give a byte-identical `GameState` after 2 minutes of play;
+  - a JSON round trip of the state (what a server would send to a joining or desynced client) resumes
+    and stays identical.
+  - Together with the boundary test (no `Math.random`, no DOM in `sim/`), the sim is ready for
+    lockstep or server-authoritative replay. Inputs are the only thing that needs sending.
+- **Not done yet:** the actual server and netcode (roadmap). Nothing was deployed.
