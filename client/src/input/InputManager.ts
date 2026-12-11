@@ -11,8 +11,8 @@
 import { neutralInput, type PlayerInput } from '@efb/sim'
 import { getSettings, type ActionId } from '../settings'
 
-export type UiAction = 'camera' | 'minimap' | 'playCall' | 'pause' | 'timeout'
-const UI_ACTIONS: ActionId[] = ['camera', 'minimap', 'playCall', 'pause', 'timeout']
+export type UiAction = 'minimap' | 'playCall' | 'pause' | 'timeout'
+const UI_ACTIONS: ActionId[] = ['minimap', 'playCall', 'pause', 'timeout']
 const PASS_ACTIONS: ActionId[] = ['pass1', 'pass2', 'pass3', 'pass4', 'pass5']
 const LOB_HOLD_MS = 280
 const PITCH_LIMIT = 1.35

@@ -23,7 +23,6 @@ export function PlayScreen({ onQuit }: { onQuit: () => void }) {
   const runner = useMemo(() => new GameRunner(newFreeRoam(Date.now() >>> 0, 'WR', true)), [])
   const [paused, setPaused] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
-  const [third, setThird] = useState(settings.thirdPerson)
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
   const [locked, setLocked] = useState(false)
 
@@ -41,7 +40,6 @@ export function PlayScreen({ onQuit }: { onQuit: () => void }) {
     input.wantLock = !touch
     input.onUi = (a) => {
       if (a === 'pause') setPaused((v) => !v)
-      if (a === 'camera') setThird((v) => !v)
       if (a === 'minimap') updateSettings({ minimap: !getSettings().minimap })
     }
     const onLock = () => {
@@ -76,8 +74,8 @@ export function PlayScreen({ onQuit }: { onQuit: () => void }) {
 
   return (
     <div className="play">
-      <Scene runner={runner} thirdPerson={third} onCanvas={setCanvas} />
-      {!third && <div className="crosshair" />}
+      <Scene runner={runner} onCanvas={setCanvas} />
+      {<div className="crosshair" />}
       <StaminaBar runner={runner} />
       <DevOverlay runner={runner} showFps={settings.showFps} />
       {!touch && !locked && !paused && (
@@ -88,7 +86,7 @@ export function PlayScreen({ onQuit }: { onQuit: () => void }) {
           {codeLabel(kb.forward[0])}{codeLabel(kb.left[0])}{codeLabel(kb.back[0])}{codeLabel(kb.right[0])} move ·{' '}
           {codeLabel(kb.sprint[0])} sprint · {codeLabel(kb.jukeLeft[0])}/{codeLabel(kb.jukeRight[0])} juke (double-tap spin) ·{' '}
           {codeLabel(kb.jump[0])} jump · {codeLabel(kb.dive[0])} dive · {codeLabel(kb.stiffArm[0])} stiff arm ·{' '}
-          {codeLabel(kb.camera[0])} camera · {codeLabel(kb.pause[0])} pause
+          {codeLabel(kb.pause[0])} pause
         </div>
       )}
       {touch && !paused && <TouchControls buttons={FREE_BUTTONS} onPause={() => setPaused(true)} />}
@@ -98,7 +96,6 @@ export function PlayScreen({ onQuit }: { onQuit: () => void }) {
             <h2>Paused</h2>
             <div className="menu-buttons">
               <button className="btn primary" onClick={resume}>Resume</button>
-              <button className="btn" onClick={() => setThird((v) => !v)}>Camera: {third ? 'Third person' : 'First person'}</button>
               <button className="btn" onClick={() => setShowSettings(true)}>Settings</button>
               <button className="btn" onClick={onQuit}>Quit to menu</button>
             </div>

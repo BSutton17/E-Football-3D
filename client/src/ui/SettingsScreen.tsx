@@ -193,7 +193,6 @@ function Display() {
       <Slider label="Touch look sensitivity" value={s.touchSensitivity} min={0.2} max={3} step={0.05} fmt={(v) => v.toFixed(2)}
         onChange={(v) => updateSettings({ touchSensitivity: v })} />
       <Toggle label="Invert look up/down" value={s.invertY} onChange={(v) => updateSettings({ invertY: v })} />
-      <Toggle label="Start in third person" value={s.thirdPerson} onChange={(v) => updateSettings({ thirdPerson: v })} />
       <Toggle label="Show FPS" value={s.showFps} onChange={(v) => updateSettings({ showFps: v })} />
     </div>
   )

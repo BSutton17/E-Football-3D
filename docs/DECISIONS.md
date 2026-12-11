@@ -1426,3 +1426,20 @@ the changes that help most for little cost on a phone:
 - **Real-time shadow maps:** a shadow pass doubles the draw calls, which is too heavy for the phone
   target.
 - **Post-processing (bloom, SSAO):** the same cost problem, and it can look muddy on small screens.
+
+## D63: First person only (user request)
+
+**The request:** "Disable third person mode, this game is meant to be played in first person."
+
+**Removed:**
+- the camera key (T) and its entry in the key settings;
+- the "Camera: first / third person" pause-menu buttons (game and free play);
+- the "Start in third person" setting;
+- the third-person branch of the camera rig.
+
+The camera is always the player's eyes now, and his own body is always hidden. Dev cameras (`?cam=side`,
+`top`, `wide`, `stands`, `follow`) stay, because they only work with `dev=1` and are needed to check
+the field and stadiums.
+
+**Saved settings:** an old saved `thirdPerson` value or `camera` key is ignored. I didn't add a
+migration, because nothing reads either one.

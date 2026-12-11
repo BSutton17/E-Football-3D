@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 export type ActionId =
   | 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'action' | 'action2' | 'jump' | 'dive'
   | 'jukeLeft' | 'jukeRight' | 'stiffArm' | 'hike' | 'powerUp' | 'powerDown' | 'pass1' | 'pass2' | 'pass3' | 'pass4' | 'pass5'
-  | 'camera' | 'minimap' | 'playCall' | 'pause' | 'timeout' | 'freeLook'
+  | 'minimap' | 'playCall' | 'pause' | 'timeout' | 'freeLook'
 
 export interface ActionInfo {
   id: ActionId
@@ -36,7 +36,6 @@ export const ACTIONS: ActionInfo[] = [
   { id: 'pass5', label: 'Pass to receiver 5', group: 'Passing' },
   { id: 'hike', label: 'Hike (QB; clicking also hikes) / Ready (defense)', group: 'Game' },
   { id: 'playCall', label: 'Play call screen', group: 'Game' },
-  { id: 'camera', label: 'Camera: first / third person', group: 'Game' },
   { id: 'minimap', label: 'Show / hide radar', group: 'Game' },
   { id: 'pause', label: 'Pause', group: 'Game' },
   { id: 'timeout', label: 'Call a timeout', group: 'Game' },
@@ -68,7 +67,6 @@ export const DEFAULT_KEYBINDS: Keybinds = {
   pass5: ['', ''],
   hike: ['Enter', 'KeyH'],
   playCall: ['Tab', ''],
-  camera: ['KeyT', ''],
   minimap: ['KeyM', ''],
   pause: ['Escape', 'KeyP'],
   timeout: ['KeyO', ''],
@@ -83,7 +81,6 @@ export interface Settings {
   touchSensitivity: number
   invertY: boolean
   fov: number
-  thirdPerson: boolean
   minimap: boolean
   /** Landing ring + shadow for balls in the air. */
   ballAids: boolean
@@ -120,7 +117,6 @@ export const DEFAULT_SETTINGS: Settings = {
   touchSensitivity: 1,
   invertY: false,
   fov: 82,
-  thirdPerson: false,
   minimap: true,
   ballAids: true,
   routeAid: true,

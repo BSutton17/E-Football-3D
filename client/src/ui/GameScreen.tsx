@@ -250,7 +250,6 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
   const [paused, setPaused] = useState(false)
   const [finalTab, setFinalTab] = useState<'team' | 'players'>('team')
   const [showSettings, setShowSettings] = useState(false)
-  const [third, setThird] = useState(settings.thirdPerson)
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
   const [locked, setLocked] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -269,7 +268,6 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
     input.attach(canvas)
     input.onUi = (a) => {
       if (a === 'pause') setPaused((v) => !v)
-      if (a === 'camera') setThird((v) => !v)
       if (a === 'minimap') updateSettings({ minimap: !getSettings().minimap })
       if (a === 'timeout' && runner.state.human) callTimeout(runner.state, runner.state.human.team)
     }
@@ -406,8 +404,8 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
 
   return (
     <div className="play">
-      <Scene runner={runner} thirdPerson={third} onCanvas={setCanvas} />
-      {!third && me && <div className="crosshair" />}
+      <Scene runner={runner} onCanvas={setCanvas} />
+      {me && <div className="crosshair" />}
       <div className="scorebug">
         <span className="sb-team" style={{ background: TEAM_COLORS[0].jersey }}>{TEAM_COLORS[0].name}{off === 0 ? ' ●' : ''}</span>
         <b>{sit.score[0]}</b>
@@ -545,7 +543,6 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
                   {s.queuedTimeout >= 0 ? 'Timeout called' : `Call timeout (${s.timeouts[s.human.team]} left)`}
                 </button>
               )}
-              <button className="btn" onClick={() => setThird((v) => !v)}>Camera: {third ? 'Third person' : 'First person'}</button>
               <button className="btn" onClick={() => setShowSettings(true)}>Settings</button>
               <button className="btn" onClick={onQuit}>Quit to menu</button>
             </div>

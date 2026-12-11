@@ -18,7 +18,7 @@ const WIDE_VIEW = new URLSearchParams(location.search).get('cam')
 const GAP_X = 18 // a few rows up the sideline stands
 const look = new THREE.Vector3()
 
-export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPerson: boolean }) {
+export function CameraRig({ runner }: { runner: GameRunner }) {
   const camera = useThree((st) => st.camera) as THREE.PerspectiveCamera
   const bob = useRef(0)
   const fov = useRef(getSettings().fov)
@@ -148,18 +148,9 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
 
     const fx = Math.sin(yaw)
     const fz = Math.cos(yaw)
-    if (thirdPerson) {
-      const back = 4.2
-      look.set(pos.x, pos.y + 1.6, pos.z)
-      camera.position.set(pos.x - fx * back, pos.y + 2.7, pos.z - fz * back)
-      camera.position.x += shx
-      camera.position.y += shy
-      camera.rotation.set(pitch - 0.22 + rp, yaw + Math.PI, 0)
-    } else {
-      // Sit slightly forward of the head so the player's own helmet never clips the view.
-      camera.position.set(pos.x + headX + fx * 0.12 + -fz * bobX + shx, pos.y + eye + bobY + shy, pos.z + headZ + fz * 0.12 + fx * bobX)
-      camera.rotation.set(pitch + rp, yaw + Math.PI, 0)
-    }
+    // Sit slightly forward of the head so the player's own helmet never clips the view.
+    camera.position.set(pos.x + headX + fx * 0.12 + -fz * bobX + shx, pos.y + eye + bobY + shy, pos.z + headZ + fz * 0.12 + fx * bobX)
+    camera.rotation.set(pitch + rp, yaw + Math.PI, 0)
   })
 
   // Expose shake to others via a window-free singleton.

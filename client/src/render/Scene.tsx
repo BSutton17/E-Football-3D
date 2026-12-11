@@ -27,9 +27,8 @@ function FieldWithAniso() {
   return <Field maxAniso={aniso} hi={hi} />
 }
 
-export function Scene({ runner, thirdPerson, children, onCanvas }: {
+export function Scene({ runner, children, onCanvas }: {
   runner: GameRunner
-  thirdPerson: boolean
   children?: ReactNode
   onCanvas?: (el: HTMLCanvasElement) => void
 }) {
@@ -53,12 +52,12 @@ export function Scene({ runner, thirdPerson, children, onCanvas }: {
       <directionalLight position={[60, 90, -40]} intensity={1.6} />
       <FieldWithAniso />
       <Stadium />
-      <Players runner={runner} hideId={thirdPerson ? -1 : runner.state.humanId} />
+      <Players runner={runner} hideId={runner.state.humanId} />
       {runner.state.mode === 'game' && <Ball runner={runner} />}
       {runner.state.mode === 'game' && <PlayAids runner={runner} />}
       {runner.state.mode === 'game' && <CoverageAids runner={runner} />}
       {runner.state.mode === 'game' && <Markers runner={runner} />}
-      <CameraRig runner={runner} thirdPerson={thirdPerson} />
+      <CameraRig runner={runner} />
       {children}
     </Canvas>
   )

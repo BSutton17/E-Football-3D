@@ -11,6 +11,38 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## Work queue: the user's request of 2026-12-11 (night), worked one at a time
+
+Ticked when it's built and verified, with its decision number.
+
+- [x] Disable third person (first person only): D63
+- [ ] Player numbers accurate to real life (Higgins 5, Gesicki 88; check all)
+- [ ] Remove the helmet stripe ("mohawk")
+- [ ] Offense always in a ready stance: each man gets down on his own 1–3 s after lining up
+- [ ] Defense can sprint before the snap
+- [ ] After the whistle players coast, slow down and walk, instead of freezing
+- [ ] Pass-target icons show the actual key bound to each slot (computer)
+- [ ] Numbered throws lead the receiver (accuracy-limited); accuracy matters much less for aimed throws
+- [ ] Intentional grounding: generous "receiver in the area"
+- [ ] Computer defenders react to a QB scramble
+- [ ] Play action and runs: the carrier arrow moves to the back, then back to the QB on play action
+- [ ] QB: double-tap a back's or tight end's number to keep him in to block
+- [ ] Receiver: click to call for the ball (50/75/95% by how open he is, 0.75 s between calls), told
+      apart from a jam by context
+- [ ] DB: click to fight through a block
+- [ ] Zone coverage: no crossing zones, no defender lined up across the field from his zone; better
+      alignment (no man alone on an island against three receivers)
+- [ ] End-of-quarter and halftime screens (as in E-Football-Two)
+- [ ] Ready speeds the clock to when the snap would have come; computer clock management (hurry-up,
+      chewing clock), timeouts, end-of-half field goals (researched)
+- [ ] Varied tackle animations by angle and speed; gang tackles
+- [ ] Player builder: a much better UI; height and weight cap the stats; per-position height and weight
+      ranges (researched); 95 overall maximum
+- [ ] Uniforms from the user's reference images; pick the jerseys before the game
+- [ ] All 32 stadiums from the photos (screenshots from the same spots compared with the photos);
+      shared stadiums take the home team's stand colors; the Bengals in all white get white stands
+- [ ] Delete the photo folder once stadiums and jerseys are done
+
 ## 2026-12-11 (late night): Screens, QB accuracy, tackles, numbers, kicks, jams (D58–D61)
 
 **Built**, from the user's list:
