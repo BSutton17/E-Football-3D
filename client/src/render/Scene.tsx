@@ -4,6 +4,8 @@ import { useState, type ReactNode } from 'react'
 import type { GameRunner } from '../game/runner'
 import { CameraRig } from './CameraRig'
 import { Field } from './Field'
+import { Ball } from './Ball'
+import { PlayAids } from './PlayAids'
 import { Players } from './Players'
 import { Stadium } from './Stadium'
 
@@ -42,6 +44,8 @@ export function Scene({ runner, thirdPerson, children, onCanvas }: {
       <FieldWithAniso />
       <Stadium />
       <Players runner={runner} hideId={thirdPerson ? -1 : runner.state.humanId} />
+      {runner.state.mode === 'game' && <Ball runner={runner} />}
+      {runner.state.mode === 'game' && <PlayAids runner={runner} />}
       <CameraRig runner={runner} thirdPerson={thirdPerson} />
       {children}
     </Canvas>

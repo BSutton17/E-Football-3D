@@ -178,3 +178,38 @@ E-Football-Two's rating set has no arm strength, tackling or change-of-direction
 play needs all three. `agility` drives cuts, jukes and spins; `throwPower` sets the QB's max launch speed
 (18–28 yd/s, NUMBERS.md); `tackling` drives tackle quality. Defaults per position are in
 `sim/src/ratings.ts`.
+
+## D17: M3 game flow simplifications (to be replaced in M4)
+
+**Status:** proposed (agent).
+
+To get a full drive-after-drive game running before special teams exist:
+- every kickoff is a touchback to the 25;
+- the extra point is automatic (94%, about the NFL rate);
+- on 4th down the coach decides to punt (a net 40 yards, with no return), kick a field goal (the chance
+  falls with distance), or go for it, even when a human is on the field;
+- the clock runs 14 s after each in-bounds play instead of stopping and starting exactly the NFL way.
+
+**Rejected:** building kicks first, because it would have delayed any playable 11-on-11 game. M4 replaces
+each of these.
+
+## D18: The computer QB decides by simulating the throw and valuing each read
+
+**Status:** proposed (agent).
+
+E-Football-Two's read logic picked the first "open" read by a distance rule. Here the ball really flies,
+so the QB calls the same throw solver the ball uses and measures how much margin the receiver has over the
+nearest defender at the catch point. That margin becomes "chance it's open" (a sigmoid). He throws when
+chance × depth value clears a bar that falls the longer he holds the ball, and falls further under
+pressure. The bar includes a bonus for throws that gain the first down.
+
+**Rejected:** rules by distance alone (they don't account for ball flight, so lobs were thrown into
+coverage), and a fixed timer per read (QBs held the ball and sack rates swung between 0% and 40%).
+
+## D19: The human and the defender both face their attack direction at the snap
+
+**Status:** proposed (agent).
+
+At each new presnap, your view snaps to face the way your team attacks. On offense that's downfield; on
+defense it's at the offense. Looking at your own player's body yaw put defenders' cameras sideways.
+

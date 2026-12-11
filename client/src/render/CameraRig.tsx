@@ -30,7 +30,29 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
       camera.rotation.set(-Math.PI / 2, 0, 0)
       return
     }
-    if (idx < 0) return
+    if (idx < 0) {
+      // Watching (on the sideline, or between screens): a TV camera behind the offense, high up.
+      if (s.mode !== 'game') return
+      if (!s.play) {
+        // Before the first snap: a wide shot of the field from behind the kicking-off spot.
+        camera.position.set(26.67, 14, 10)
+        look.set(26.67, 0, 45)
+        camera.lookAt(look)
+        return
+      }
+      const dir = s.play.dir
+      const bp = runner.ballPos(tmp)
+      const tx = bp.x
+      const tz = s.phase === 'live' ? bp.z : s.play.losZ
+      const cx = tx * 0.6 + 26.67 * 0.4
+      const cz = tz - dir * 17
+      camera.position.x += (cx - camera.position.x) * Math.min(1, dt * 2.5)
+      camera.position.y += (13 - camera.position.y) * Math.min(1, dt * 2.5)
+      camera.position.z += (cz - camera.position.z) * Math.min(1, dt * 2.5)
+      look.set(tx, 0, tz + dir * 6)
+      camera.lookAt(look)
+      return
+    }
     const p = s.players[idx]
     const pos = runner.playerPos(idx, tmp)
     const speed = Math.hypot(p.vx, p.vz)

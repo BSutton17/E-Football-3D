@@ -1,21 +1,39 @@
+import type { Pos } from '@efb/sim'
 import { useState } from 'react'
+import { GameScreen } from './ui/GameScreen'
 import { MainMenu } from './ui/MainMenu'
 import { PlayScreen } from './ui/PlayScreen'
+import { PositionPicker, type GameSetup } from './ui/PositionPicker'
 import { RotateScreen } from './ui/RotateScreen'
 import { SettingsScreen } from './ui/SettingsScreen'
 
-type Screen = 'menu' | 'settings' | 'free'
+type Screen = 'menu' | 'settings' | 'free' | 'pick' | 'game'
 
 export function App() {
   const params = new URLSearchParams(location.search)
-  const [screen, setScreen] = useState<Screen>(() => (params.get('start') === 'free' ? 'free' : 'menu'))
+  const start = params.get('start')
+  const [screen, setScreen] = useState<Screen>(() => (start === 'free' ? 'free' : start === 'game' ? 'game' : start === 'pick' ? 'pick' : 'menu'))
+  const [setup, setSetup] = useState<GameSetup>(() => ({
+    offPos: (params.get('off') as Pos) || 'WR',
+    defPos: (params.get('def') as Pos) || 'CB',
+  }))
   return (
     <>
       {screen === 'menu' && (
-        <MainMenu gameReady={false} onPlay={() => setScreen('free')} onSettings={() => setScreen('settings')} />
+        <MainMenu gameReady onPlay={(c) => setScreen(c.kind === 'game' ? 'pick' : 'free')} onSettings={() => setScreen('settings')} />
       )}
       {screen === 'settings' && <SettingsScreen onBack={() => setScreen('menu')} />}
       {screen === 'free' && <PlayScreen onQuit={() => setScreen('menu')} />}
+      {screen === 'pick' && (
+        <PositionPicker
+          onBack={() => setScreen('menu')}
+          onStart={(g) => {
+            setSetup(g)
+            setScreen('game')
+          }}
+        />
+      )}
+      {screen === 'game' && <GameScreen setup={setup} onQuit={() => setScreen('menu')} />}
       <RotateScreen />
     </>
   )

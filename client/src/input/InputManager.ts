@@ -201,6 +201,7 @@ export class InputManager {
     inp.spin = this.spin
     inp.passTarget = this.passOut
     inp.passLob = this.passLob
+    inp.autoHands = getSettings().autoHands
     this.edges.clear()
     this.juke = 0
     this.spin = 0

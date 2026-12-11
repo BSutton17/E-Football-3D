@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import type { GameRunner } from '../game/runner'
 import { TEAM_COLORS } from './teamColors'
 
-const MAX = 48
+const MAX = 64
 
 interface Part {
   geo: THREE.BufferGeometry

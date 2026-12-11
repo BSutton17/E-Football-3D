@@ -80,7 +80,11 @@ export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; on
             data-touch={b.id}
             onPointerDown={(e) => {
               e.stopPropagation()
-              ;(e.target as HTMLElement).setPointerCapture?.(e.pointerId)
+              try {
+                ;(e.target as HTMLElement).setPointerCapture?.(e.pointerId)
+              } catch {
+                /* synthetic events have no pointer to capture */
+              }
               input.press(b.id)
             }}
             onPointerUp={(e) => {
