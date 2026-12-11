@@ -248,8 +248,16 @@ button { font: inherit; color: inherit; }
   .pick small { display: none; }
 }
 
-.radar { position: fixed; right: 10px; top: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.25); z-index: 3; }
-@media (max-height: 430px) { .radar { width: 120px; height: 96px; right: max(8px, env(safe-area-inset-right)); top: 6px; } }
+.radar { position: fixed; right: max(10px, env(safe-area-inset-right)); top: 10px; width: 300px; height: 240px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.25); overflow: hidden; z-index: 3; pointer-events: none; }
+.radar canvas { width: 100%; height: 100%; display: block; }
+.radar-title { position: absolute; left: 0; right: 0; top: 0; font-size: 11px; font-weight: 700; padding: 3px 8px; background: rgba(0,0,0,0.6);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radar.tappable { pointer-events: auto; z-index: 6; cursor: pointer; }
+.radar.big { background: #0b3a1a; right: 50%; top: 50%; transform: translate(50%, -50%); width: min(92vw, 75vh * 1.25); height: min(75vh, 92vw * 0.8); z-index: 7; }
+.radar.big .radar-title { font-size: 13px; }
+.radar.big .pa-tap { top: 2px; bottom: auto; right: 6px; font-size: 15px; background: none; }
+@media (max-height: 430px) { .radar { width: 175px; height: 140px; top: 6px; } }
 
 /* Timeouts left on the scorebug, and the final box score. */
 .sb-to { display: flex; flex-direction: column; gap: 0; font-size: 8px; line-height: 9px; letter-spacing: 1px; color: #ffd84d; }

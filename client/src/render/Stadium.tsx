@@ -8,13 +8,14 @@ import * as THREE from 'three'
 import { TEAM_COLORS } from './teamColors'
 import { mergeGeos } from './Field'
 import { stadiumFor, type StadiumStyle } from './stadiums'
+import { StackedStadium } from './StackedStadium'
 
-const GAP_SIDE = 14 // yards from sideline to the first row
-const GAP_END = 16
+export const GAP_SIDE = 14 // yards from sideline to the first row
+export const GAP_END = 16
 const ROWS = 22
 const ROW_DEPTH = 1.1
 const ROW_RISE = 0.62
-const SEAT = 0.95
+export const SEAT = 0.95
 
 interface Side {
   /** Start and end of the front row, and the outward normal (x, z). */
@@ -171,10 +172,10 @@ function nearRows(tiers: number): number {
 }
 
 // The painted crowd: one tile of 16 seats × 8 rows, repeated over the upper decks.
-const TILE_COLS = 16
-const TILE_ROWS = 8
+export const TILE_COLS = 16
+export const TILE_ROWS = 8
 
-function crowdTexture(seat: THREE.Color): THREE.CanvasTexture {
+export function crowdTexture(seat: THREE.Color, aisle = false): THREE.CanvasTexture {
   const cell = 32
   const cv = document.createElement('canvas')
   cv.width = TILE_COLS * cell
@@ -186,6 +187,14 @@ function crowdTexture(seat: THREE.Color): THREE.CanvasTexture {
   const away = TEAM_COLORS[1].fans
   for (let r = 0; r < TILE_ROWS; r++) {
     for (let c = 0; c < TILE_COLS; c++) {
+      // An aisle of concrete steps every tile (one seat wide), as in a real section.
+      if (aisle && c === 0) {
+        g.fillStyle = '#9a9b97'
+        g.fillRect(0, r * cell, cell, cell)
+        g.fillStyle = '#7d7e7a'
+        g.fillRect(0, (r + 1) * cell - 4, cell, 4)
+        continue
+      }
       const h = Math.sin(r * 12.9898 + c * 78.233) * 43758.5453
       const v = h - Math.floor(h)
       const x = c * cell + cell / 2 + (v - 0.5) * 5
@@ -305,7 +314,8 @@ function towers(): { x: number; z: number; yaw: number }[] {
 function makeLamps(style: StadiumStyle): THREE.BufferGeometry {
   if (style.roof === 'dome' || style.roof === 'retract') return roofLamps(style)
   const parts: THREE.BufferGeometry[] = []
-  for (const t of towers()) {
+  // A crescent canopy has no light towers (its lights are on its front edge, D53).
+  for (const t of style.canopy === 'crescent' ? [] : towers()) {
     for (let r = 0; r < 3; r++) {
       for (let c = 0; c < 5; c++) {
         const g = new THREE.PlaneGeometry(1.5, 1.3)
@@ -373,7 +383,7 @@ function cornerList(): { cx: number; cz: number; sx: number; sz: number }[] {
   }
   return out
 }
-const CORNER_R = 4
+export const CORNER_R = 4
 const cornerRows = (style: StadiumStyle) => decks(style.tiers)[0][1] + 1
 
 /** The lower deck around each corner: a sloped quarter-ring and its back wall. */
@@ -547,7 +557,7 @@ function boards(style: StadiumStyle): { frame: THREE.BufferGeometry; screen: THR
 }
 
 /** What's on the video board: the home colors and a few panels (no names or logos). */
-function boardTexture(): THREE.CanvasTexture {
+export function boardTexture(): THREE.CanvasTexture {
   const cv = document.createElement('canvas')
   cv.width = 512
   cv.height = 156
@@ -603,6 +613,11 @@ const CROWD_COLORS = ['#e8e8e8', '#2b2b2b', '#c98b5a', '#7a4a2a', '#4d6b8a', '#6
 export function Stadium() {
   const home = TEAM_COLORS[0].name
   const style = useMemo(() => stadiumFor(home), [home])
+  return style.stack ? <StackedStadium style={style} stack={style.stack} /> : <BowlStadium style={style} />
+}
+
+function BowlStadium({ style }: { style: StadiumStyle }) {
+  const home = TEAM_COLORS[0].name
   const stands = useMemo(() => makeStands(style), [style])
   const lamps = useMemo(() => makeLamps(style), [style])
   const glass = useMemo(() => makeGlass(style), [style])
@@ -615,9 +630,6 @@ export function Stadium() {
   const seatColor = useMemo(() => (style.seats ? new THREE.Color(style.seats) : new THREE.Color('#5d6168').lerp(new THREE.Color(TEAM_COLORS[0].jersey), 0.38)), [home, style])
   const sheets = useMemo(() => crowdSheets(style), [style])
   const sheetTex = useMemo(() => crowdTexture(seatColor), [seatColor, TEAM_COLORS[1].name])
-  const crowdRef = useRef<THREE.InstancedMesh>(null)
-  const headRef = useRef<THREE.InstancedMesh>(null)
-  const torso = useMemo(torsoGeometry, [])
   const seats = useMemo(() => {
     const out: { x: number; y: number; z: number; yaw: number }[] = []
     for (const s of sides()) {
@@ -643,47 +655,6 @@ export function Stadium() {
     if (style.corners) out.push(...cornerSeats(style))
     return out
   }, [style])
-
-  useLayoutEffect(() => {
-    const mesh = crowdRef.current
-    const heads = headRef.current
-    if (!mesh || !heads) return
-    const m = new THREE.Matrix4()
-    const q = new THREE.Quaternion()
-    const c = new THREE.Color()
-    const up = new THREE.Vector3(0, 1, 0)
-    const pos = new THREE.Vector3()
-    const scl = new THREE.Vector3()
-    seats.forEach((s, i) => {
-      // A little variety: size, a lean, a step off the seat line.
-      const r1 = Math.sin(i * 12.9898) * 43758.5453
-      const v = r1 - Math.floor(r1)
-      const size = 0.88 + v * 0.24
-      q.setFromAxisAngle(up, s.yaw + (v - 0.5) * 0.5)
-      pos.set(s.x + Math.cos(s.yaw) * (v - 0.5) * 0.18, s.y - 0.12 + v * 0.1, s.z - Math.sin(s.yaw) * (v - 0.5) * 0.18)
-      scl.set(size * (0.9 + ((i * 7) % 5) * 0.05), size, 1)
-      m.compose(pos, q, scl)
-      mesh.setMatrixAt(i, m)
-      pos.y += 0.29 * size + 0.13 * size
-      scl.set(size, size, size)
-      m.compose(pos, q, scl)
-      heads.setMatrixAt(i, m)
-      heads.setColorAt(i, c.set(SKIN[(i * 13 + Math.floor(v * 7)) % SKIN.length]))
-      const h = Math.sin(i * 91.7) * 1000
-      // Mostly home fans in home colors, a few road fans, plenty of everything else.
-      const u = h - Math.floor(h)
-      const home = TEAM_COLORS[0].fans
-      const away = TEAM_COLORS[1].fans
-      if (u < 0.5) c.set(home[Math.floor((u / 0.5) * home.length)])
-      else if (u < 0.58) c.set(away[Math.floor(((u - 0.5) / 0.08) * away.length) % away.length])
-      else c.set(CROWD_COLORS[Math.floor(((u - 0.58) / 0.42) * CROWD_COLORS.length) % CROWD_COLORS.length])
-      mesh.setColorAt(i, c)
-    })
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-    heads.instanceMatrix.needsUpdate = true
-    if (heads.instanceColor) heads.instanceColor.needsUpdate = true
-  }, [seats])
 
   return (
     <group>
@@ -732,6 +703,66 @@ export function Stadium() {
           </mesh>
         </>
       )}
+      <Crowd seats={seats} />
+    </group>
+  )
+}
+
+export interface FanSeat {
+  x: number
+  y: number
+  z: number
+  yaw: number
+}
+
+/** Every 3D fan in the building: shirts and heads, two instanced draw calls. */
+export function Crowd({ seats }: { seats: FanSeat[] }) {
+  const crowdRef = useRef<THREE.InstancedMesh>(null)
+  const headRef = useRef<THREE.InstancedMesh>(null)
+  const torso = useMemo(torsoGeometry, [])
+  useLayoutEffect(() => {
+    const mesh = crowdRef.current
+    const heads = headRef.current
+    if (!mesh || !heads) return
+    const m = new THREE.Matrix4()
+    const q = new THREE.Quaternion()
+    const c = new THREE.Color()
+    const up = new THREE.Vector3(0, 1, 0)
+    const pos = new THREE.Vector3()
+    const scl = new THREE.Vector3()
+    seats.forEach((s, i) => {
+      // A little variety: size, a lean, a step off the seat line.
+      const r1 = Math.sin(i * 12.9898) * 43758.5453
+      const v = r1 - Math.floor(r1)
+      const size = 0.88 + v * 0.24
+      q.setFromAxisAngle(up, s.yaw + (v - 0.5) * 0.5)
+      pos.set(s.x + Math.cos(s.yaw) * (v - 0.5) * 0.18, s.y - 0.12 + v * 0.1, s.z - Math.sin(s.yaw) * (v - 0.5) * 0.18)
+      scl.set(size * (0.9 + ((i * 7) % 5) * 0.05), size, 1)
+      m.compose(pos, q, scl)
+      mesh.setMatrixAt(i, m)
+      pos.y += 0.29 * size + 0.13 * size
+      scl.set(size, size, size)
+      m.compose(pos, q, scl)
+      heads.setMatrixAt(i, m)
+      heads.setColorAt(i, c.set(SKIN[(i * 13 + Math.floor(v * 7)) % SKIN.length]))
+      const h = Math.sin(i * 91.7) * 1000
+      // Mostly home fans in home colors, a few road fans, plenty of everything else.
+      const u = h - Math.floor(h)
+      const home = TEAM_COLORS[0].fans
+      const away = TEAM_COLORS[1].fans
+      if (u < 0.5) c.set(home[Math.floor((u / 0.5) * home.length)])
+      else if (u < 0.58) c.set(away[Math.floor(((u - 0.5) / 0.08) * away.length) % away.length])
+      else c.set(CROWD_COLORS[Math.floor(((u - 0.58) / 0.42) * CROWD_COLORS.length) % CROWD_COLORS.length])
+      mesh.setColorAt(i, c)
+    })
+    mesh.instanceMatrix.needsUpdate = true
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    heads.instanceMatrix.needsUpdate = true
+    if (heads.instanceColor) heads.instanceColor.needsUpdate = true
+  }, [seats])
+
+  return (
+    <>
       <instancedMesh ref={crowdRef} args={[undefined, undefined, seats.length]} frustumCulled={false}>
         <primitive object={torso} attach="geometry" />
         <meshLambertMaterial side={THREE.DoubleSide} />
@@ -740,6 +771,6 @@ export function Stadium() {
         <circleGeometry args={[0.13, 10]} />
         <meshLambertMaterial side={THREE.DoubleSide} />
       </instancedMesh>
-    </group>
+    </>
   )
 }

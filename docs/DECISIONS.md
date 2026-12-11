@@ -1098,3 +1098,77 @@ game, and only a pause or a menu (the play call, a 4th-down decision) frees it.
   both sizes.
 - `scripts/shoot.mjs` now adds `touch=1` for touch sizes (unless the URL sets `touch=`), because
   Playwright's mouse counts as a real mouse.
+
+## D55: The Bengals' stadium rebuilt from its cross-section (user feedback with photos)
+
+The user compared a seat-view photo with the game. The D53 version was one long, low ramp with a canopy
+floating far above on stilts, and the real building is nothing like that. Then they asked for the areas
+behind the end zones too ("the entire stadium should look accurate") and sent four more photos: views
+from both upper decks, a seat behind an end zone, and the end decks at dusk.
+
+**Chosen:** a new builder for stadiums with a known cross-section (`StackedStadium.tsx`, `stacks.ts`).
+- Each side is a profile: a line in (out from the wall, up) over the seats, fascias, suites, overhangs
+  and the back wall. It's swept along the sidelines, the ends, and around the corners, and the open
+  ends are capped with concrete.
+- Every edge is tagged and drawn in its material: seats, concrete, shadowed undersides, suite glass, the
+  white outside, and three textured strips (LED ribbon boards, the orange suite band, the field wall).
+- The fans near the field are 3D. The rest are the painted crowd sheet, now with concrete aisles.
+
+**The Bengals' building, from the photos:**
+- **Sidelines:** three stacked decks.
+  - A 26-row lower bowl (flatter near the field, steeper at the back).
+  - The club deck overhanging it, with a ribbon board on its front.
+  - A band of suite glass with an orange stripe.
+  - A second ribbon on the upper deck's front, and a 26-row upper deck rising to about 48 yd.
+- **The canopy:** a white crescent just above the upper deck, about 3 yd clear of the top row.
+  - V struts land on the top of the stands, and masts run down the outside.
+  - A row of 70 lights runs along its front edge.
+- **Ends:** the same lower bowl wraps all the way round. Behind each end zone a second deck sits back
+  above it, with its own ribbon board. The corners are lower bowl only.
+- **Video boards:** one at each end, up in a corner. Both photos show the board in the left corner as
+  seen from the opposite end zone. I couldn't confirm the real corners from the photos.
+- **The field wall:** black, with orange tiger-stripe runs and the home city and name (the home team's
+  words, like the end zones). No real slogans or sponsor names.
+- **The city:** brick and stone mid-rises close behind the north end, and downtown's towers further
+  back in the haze, two with stepped tops. A short row of buildings stands behind the south end. They're
+  boxes with a window texture, one instanced draw call.
+- A ground plane outside the building, so the wide views don't float.
+
+**Rejected: downloading models.** The user allowed it if it wouldn't hurt performance. A detailed stadium
+model would be heavy for the phone target. The free ones need accounts or carry licences that are
+unclear for a real venue. Also, the big gap was shapes and proportions, which code fixes for almost
+nothing. The whole building is about 15 draw calls and about 4,000 3D fans, about the same as before.
+
+**Bugs fixed on the way:**
+- The light-tower lamps were still drawn (floating) after D53 removed the towers. Visible in the user's
+  screenshot.
+- Text on the far sideline and one end read backwards. Each path now checks which way is the viewer's
+  right.
+
+**Checked:** screenshots I looked at:
+- in game at 1280×720 and 844×390;
+- from a lower-bowl seat (`?cam=stands`) and the wide aerial (`?cam=wide`);
+- KC, to confirm the generic stadiums are unchanged.
+
+**Not done:**
+- Logos (none, by rule).
+- The real sponsor and slogan words.
+- Crowd color by occasion. The user's photos show an almost all-orange crowd, and the crowd mix is
+  still the generic one (half home colors).
+
+## D56: The play sheet goes inside the radar, top right (user request)
+
+The play card (top left) and the radar (top right) are now one map in the top right. It's bigger:
+300×240 on a computer, 175×140 on a phone, and a tap on a phone opens it big.
+- **Before the snap:** your side's play art is drawn on the map at the real spots.
+  - On offense: routes, blocks and the run.
+  - On defense: zones, man lines and rushes.
+  - Your own job is highlighted, and the play name and your job are across the top.
+- **After the snap:**
+  - On offense the lines go, as asked ("the routes can disappear after the ball is hiked").
+  - On defense the zones and man matchups stay, following the play (live zone spots and the man's
+    current position). Rush arrows go, since they point at where the QB was.
+- The settings still work: Radar (M) shows the map, and "Pre-snap play art" puts the play on it.
+
+**Checked:** `scripts/drive-d56.mjs` takes screenshots of the map before and during a play, on offense
+and on defense, at both sizes. A tap test opens it big on the phone. I looked at all of them.

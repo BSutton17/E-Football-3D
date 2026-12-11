@@ -11,6 +11,37 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-11 (night, latest): The Bengals' stadium rebuilt, the play sheet inside the radar (D55, D56)
+
+**Built:**
+- **The Bengals' stadium (D55)**, built from its real cross-section, from the user's seven photos:
+  - stacked sideline decks with ribbon boards, the suite band and a canopy just above the upper deck;
+  - the lower bowl wrapping the corners, a second deck behind each end zone, and video boards in two
+    corners;
+  - a black tiger-striped field wall;
+  - the city behind the north end.
+  - New builder: `StackedStadium.tsx` and `stacks.ts`. Other stadiums are unchanged.
+  - Fixed: floating light-tower lamps, and backwards text.
+- **The radar now carries the play sheet (D56)**, in the top right.
+  - Before the snap it shows your side's play.
+  - After the snap the routes go. On defense the zones and man lines stay.
+  - On a phone, a tap opens it big.
+
+**Checked:**
+- `tsc` for sim and client: clean.
+- 131/131 tests pass.
+- Build: OK.
+- Screenshots I looked at:
+  - the Bengals' stadium in game at both sizes, from a seat, and from the air;
+  - KC, unchanged;
+  - the radar on offense and defense, before and after the snap, at both sizes;
+  - the big view on a phone.
+
+**Not checked:**
+- Frame rate on a real phone. The stadium is about 15 draw calls and about 4,000 fans, about the same
+  as before, but I didn't measure on a device.
+- The real corners of the video boards, which I couldn't confirm from the photos.
+
 ## 2026-12-11 (night, later): Device setting, mouse detection, the QB's mouse locked (D54)
 
 **Built:**
