@@ -1055,8 +1055,8 @@ I compared a KC screenshot before and after. So any other stadium can get its ow
 the same way, from photos.
 
 **A fix on the way:** `mergeGeos` (`Field.tsx`) dropped texture coordinates, so the board's screen showed
-one flat color. It now keeps UVs when every part has them. Nothing else merged had UVs, so nothing
-else changed.
+one flat color. It now keeps UVs when every part has them. Other merged meshes may now carry UVs too, but
+the board is the only one with a textured material, so nothing else looks different.
 
 **Dev cameras:** `?cam=wide` (an aerial from the corner) and `?cam=stands` (a lower-bowl seat), next to
 the existing `side` and `top`.
