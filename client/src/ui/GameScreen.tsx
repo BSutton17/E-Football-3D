@@ -184,7 +184,7 @@ function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
   }
   if (p.engaged >= 0 && !offense) {
     return [
-      { id: 'action', label: 'POWER', cls: 'b-action' },
+      { id: 'action', label: p.pos === 'DE' || p.pos === 'DT' ? 'POWER' : 'FIGHT', cls: 'b-action' },
       { id: 'jukeLeft', label: '◀ SWIM', cls: 'b-jl' },
       { id: 'jukeRight', label: 'SWIM ▶', cls: 'b-jr' },
     ]
@@ -507,7 +507,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
             : me.ai.tag === 'QB' && me.team === off && !s.play?.passThrown
             ? `Click to throw where you aim · ${codeLabel(kb.powerUp[0])}/${codeLabel(kb.powerDown[0])} or wheel: power`
             : me.engaged >= 0 && me.team !== off
-              ? `Click: power · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])}: swim · double-tap: spin`
+              ? `${me.pos === 'DE' || me.pos === 'DT' ? 'Click: power' : 'Click: fight through the block'} · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])}: swim · double-tap: spin`
               : me.team === off
                 ? blockingNow(s, me)
                   ? `Click: block the man in front of you · ${codeLabel(kb.sprint[0])} sprint · ${codeLabel(kb.dive[0])} dive · ${codeLabel(kb.back[0])} brake`

@@ -122,6 +122,13 @@ function blockSkill(b: Player, pass: boolean): number {
   return b.r.strength * 0.45 + (pass ? b.r.passBlock : b.r.runBlock) * 0.55
 }
 
+/** A linebacker or DB fighting off a block (D76): strength, quick feet, hands, and the tackler's knack
+ *  for getting off blocks. */
+export const FIGHT = { base: 0.4, cooldown: 0.75 }
+export function fightSkill(d: Player): number {
+  return d.r.strength * 0.35 + d.r.agility * 0.3 + d.r.press * 0.15 + d.r.tackling * 0.2
+}
+
 function defSkill(d: Player, pass: boolean): number {
   return d.r.strength * 0.45 + (pass ? d.r.passRush : Math.max(d.r.tackling, d.r.passRush * 0.8)) * 0.55
 }
@@ -186,15 +193,22 @@ export function updateBlocks(s: GameState, dt: number, rng: RngState, humanMove:
     let wonSide = 0
     const mv = d.human && d.rushCd <= 0 ? humanMove(d) : null
     if (mv) {
-      const skill = mv.kind === 'power' ? d.r.strength - b.r.strength : mv.kind === 'swim' ? d.r.passRush - blockSkill(b, pass) : d.r.agility - b.r.agility * 0.8
-      const base = mv.kind === 'spin' ? 0.42 : mv.kind === 'swim' ? 0.36 : 0.3
+      // A linebacker's or DB's click is a fight through the block (D76): hands, leverage and quick feet
+      // to get off it, not a lineman's bull rush (a corner never out-muscles anyone, so power lost).
+      const fight = mv.kind === 'power' && !dl
+      const skill = fight
+        ? fightSkill(d) - blockSkill(b, pass)
+        : mv.kind === 'power' ? d.r.strength - b.r.strength : mv.kind === 'swim' ? d.r.passRush - blockSkill(b, pass) : d.r.agility - b.r.agility * 0.8
+      const base = fight ? FIGHT.base : mv.kind === 'spin' ? 0.42 : mv.kind === 'swim' ? 0.36 : 0.3
       const p = clamp(base + skill / 120 + Math.min(0.15, b.engageT * 0.1) - help * 0.15, 0.08, 0.8)
-      d.rushCd = mv.kind === 'spin' ? 1.4 : 1.0
+      d.rushCd = fight ? FIGHT.cooldown : mv.kind === 'spin' ? 1.4 : 1.0
       if (random(rng) < p) {
         won = true
         wonSide = mv.side
+        const text = fight ? 'Off the block!' : mv.kind === 'spin' ? 'Spin move!' : mv.kind === 'swim' ? 'Swim move!' : 'Bull rush!'
+        s.events.push({ seq: ++s.eventSeq, tick: s.tick, kind: 'message', a: d.id, b: b.id, text })
       } else if (mv.kind === 'spin') d.rushCd = 1.8
-      if (mv.kind === 'power') {
+      if (mv.kind === 'power' && !fight) {
         // Bull rush: drive the blocker back toward the passer win or lose.
         const back = won ? 0.9 : 0.35
         b.x -= Math.sin(b.yaw) * back

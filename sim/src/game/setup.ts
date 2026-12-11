@@ -7,7 +7,7 @@ import { clamp } from '../math'
 import type { Pos } from '../ratings'
 import { random, range, type RngState } from '../rng'
 import type { GameState, HumanSetup, PlayCall, Player, TeamId, Unit } from '../types'
-import { DEF_BY_ID, FRONT_ROLES, ZONES, deepSlide, type DefRole } from '../plays/defense'
+import { DEF_BY_ID, FRONT_ROLES, ZONES, deepSlide, type DefRole, type ZoneId } from '../plays/defense'
 import { FORMATIONS, OL_SPOTS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
 import { NFL_BY_ID, applyNflTeam } from '../teams/apply'
@@ -274,6 +274,7 @@ export function setupPlay(s: GameState): void {
     }
   }
   matchMan(manDefs, eligible, s)
+  zoneDiscipline(defenders, eligible, bx, dcall.press, losZ, dir)
 
   const qb = s.players[tagToId.QB]
   const routeOf = (tag: string) => play.routes[tag as keyof typeof play.routes]
@@ -377,6 +378,76 @@ export function toggleKeepIn(s: GameState, slot: number): '' | 'in' | 'out' {
   p.ai.route = []
   p.ai.label = 'Stay in: pass protect'
   return 'in'
+}
+
+/**
+ * Zone discipline and alignment (D77, user request: no crossing zones, nobody lined up across the field
+ * from his zone, nobody alone on an island against three receivers).
+ * 1. Zones are handed out left to right: within the deep players and within the underneath players, the
+ *    leftmost man takes the leftmost landmark, so nobody runs across the field to his zone.
+ * 2. Against an unbalanced set (trips), the underneath landmarks slide toward the strength, up to 7 yd,
+ *    and a single-high safety shades over (up to 3 yd).
+ * 3. Before the snap, every split receiver gets a man over him: a man defender lines up on his man, and an
+ *    underneath zone defender from that side "apexes" a slot receiver nobody is over (SCHEMES.md §5a).
+ */
+export const ZONE_FIT = { apex: true, manAlign: true, sortZones: true, underShift: 3, underShiftMax: 7, deepShade: 1.5, deepShadeMax: 3, split: 4.5, apexDepth: 5.5 }
+function zoneDiscipline(defs: Player[], eligible: Player[], bx: number, press: boolean, losZ: number, dir: 1 | -1): void {
+  const wide = eligible.filter((r) => Math.abs(r.x - bx) > ZONE_FIT.split && (r.z - losZ) * dir > -2.5)
+  const imb = wide.filter((r) => r.x > bx).length - wide.filter((r) => r.x < bx).length
+  const zoned = defs.filter((p) => p.ai.role === 'zone' && p.ai.zoneKind in ZONES && p.ai.zoneKind !== 'robber')
+  for (const deep of ZONE_FIT.sortZones ? [true, false] : []) {
+    const group = zoned.filter((p) => ZONES[p.ai.zoneKind as ZoneId].deep === deep)
+    const spots = group.map((p) => ({ kind: p.ai.zoneKind, x: p.ai.zoneX, z: p.ai.zoneZ })).sort((a, b) => a.x - b.x)
+    const order = [...group].sort((a, b) => a.x - b.x)
+    order.forEach((p, i) => {
+      const sp = spots[i]
+      const z = ZONES[sp.kind as ZoneId]
+      p.ai.zoneKind = sp.kind
+      p.ai.zoneZ = sp.z
+      p.ai.label = `Zone: ${z.label}`
+      const shift = deep
+        ? sp.kind === 'deepMiddle' ? clamp(imb * ZONE_FIT.deepShade, -ZONE_FIT.deepShadeMax, ZONE_FIT.deepShadeMax) : 0
+        : /hook|Hook/.test(sp.kind) ? clamp(imb * ZONE_FIT.underShift, -ZONE_FIT.underShiftMax, ZONE_FIT.underShiftMax) : 0
+      p.ai.zoneX = clamp(sp.x + shift, 3, FIELD.WIDTH - 3)
+    })
+  }
+  // Presnap: over every split receiver. Corners already sit on #1.
+  const moved = new Set<number>()
+  const place = (p: Player, x: number, depth: number) => {
+    p.x = clamp(x, 1, FIELD.WIDTH - 1)
+    p.z = losZ + dir * depth
+    moved.add(p.id)
+  }
+  const isCorner = (p: Player) => p.ai.tag === 'CB_L' || p.ai.tag === 'CB_R'
+  for (const p of defs) {
+    if (!ZONE_FIT.manAlign || p.ai.role !== 'man' || isCorner(p) || p.ai.target < 0) continue
+    const r = wide.find((w) => w.id === p.ai.target)
+    // Off the slot (5 yd), not pressed: only a nickel corner on a press call gets up on him.
+    if (r) place(p, r.x - Math.sign(r.x - bx) * 0.9, press && p.pos === 'CB' ? 1.5 : 5)
+  }
+  const covered = (r: Player) => defs.some((q) => q.pos !== 'DE' && q.pos !== 'DT' && Math.abs(q.x - r.x) < 3 && Math.abs(q.z - losZ) < 10)
+  // Outside-in on each side, so #2 is picked up before #3.
+  const slots = [...wide].sort((a, b) => Math.abs(b.x - bx) - Math.abs(a.x - bx))
+  for (const r of slots) {
+    if (!ZONE_FIT.apex || covered(r)) continue
+    const side = Math.sign(r.x - bx)
+    let best: Player | null = null
+    let bestD = 99
+    for (const q of defs) {
+      if (moved.has(q.id) || isCorner(q) || q.ai.role !== 'zone' || q.ai.zoneKind === 'robber') continue
+      const z = ZONES[q.ai.zoneKind as ZoneId]
+      if (!z || z.deep || Math.sign(q.ai.zoneX - bx) !== side) continue
+      const d = Math.abs(q.ai.zoneX - r.x)
+      if (d < bestD) {
+        bestD = d
+        best = q
+      }
+    }
+    // The apex: most of the way from the edge of the box to the slot (inside him, so he can still fit
+    // the run).
+    const edge = bx + side * 4
+    if (best) place(best, Math.abs(r.x - bx) < 8 ? r.x - side * 1.2 : edge + (r.x - edge) * 0.65, ZONE_FIT.apexDepth)
+  }
 }
 
 /**

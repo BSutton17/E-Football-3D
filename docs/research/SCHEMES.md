@@ -159,6 +159,37 @@ vertical routes.
 **Disguise and rotation:** show two-high, then rotate one safety down at the snap (Cover 2 look → Cover 3).
 In first person this matters a lot for a human QB, so the computer defense should disguise sometimes.
 
+
+### 5a. Zone against trips (3×1), and alignment
+
+Trips puts three receivers on one side to flood a zone. Defenses answer by **getting numbers to the
+trips side** and **matching the alignment to the formation**:
+- **Four (or five) over three.** Against 3×1 the defense wants at least as many coverage players to the
+  trips side as receivers, plus one: the corner, the force/curl-flat player, a linebacker bumped out of
+  the box, and the safety shading over. Coach Kou's breakdowns show "5 over 3" (Chiefs' cloud), "4 over 3"
+  to the bunch (Rams), and an outside linebacker coming over to the trips set (Utah).
+- **Linebackers bump toward the three.** A Cover 2 team "bumps the Sam out of the box and inserts the
+  Will with the Mike" (xandolabs). The hook players shift toward strength; the flats stay home.
+- **The backside single receiver** is often locked in man by his corner ("Cover 3 lock", "solo"), so the
+  rest of the coverage can roll to the three.
+- **Apex alignment:** an underneath defender over a slot lines up between the slot and the end man on
+  the line (inside the receiver), so he can still play the run and wall off inside routes.
+- **Landmarks are handed out by where the players stand.** A defender never runs across the formation
+  to reach his zone; the left-most underneath player takes the left-most underneath zone.
+
+How the game uses it (D77):
+- Zones are sorted left to right within the deep and the underneath groups.
+- Hook zones shift 3 yd per extra receiver toward the strength (at most 7 yd). A lone deep-middle
+  safety shades 1.5 yd per extra receiver (at most 3).
+- Before the snap, every split receiver gets a defender over him: a man defender on his man (5 yd off,
+  pressed only by a nickel corner on a press call), or the nearest underneath zone defender from that
+  side at the apex.
+
+Sources: [Coach Kou, Defending Trips](https://coachkoufootball.substack.com/p/pass-defense-defending-trips-and),
+[Coach Kou, Coverage Concepts vs Trips](https://coachkoufootball.substack.com/p/pass-defense-different-coverage-concepts),
+[X&O Labs, Split Coverage vs Spread](https://www.xandolabs.com/?p=5369),
+[Wikipedia, Trips formation](https://en.wikipedia.org/wiki/Trips_formation).
+
 ---
 
 ## 6. Fronts

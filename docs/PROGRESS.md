@@ -29,9 +29,10 @@ Ticked when it's built and verified, with its decision number.
 - [x] QB: double-tap a back's or tight end's number to keep him in to block: D74
 - [x] Receiver: click to call for the ball (50/75/95% by how open he is, 0.75 s between calls), told
       apart from a jam by context: D75
-- [ ] DB: click to fight through a block
-- [ ] Zone coverage: no crossing zones, no defender lined up across the field from his zone; better
-      alignment (no man alone on an island against three receivers)
+- [~] DB: click to fight through a block: D76 (built and sim-tested; browser check not finished, see below)
+- [~] Zone coverage: no crossing zones, no defender lined up across the field from his zone; better
+      alignment (no man alone on an island against three receivers): D77 (built and sim-tested;
+      browser screenshots not taken yet)
 - [ ] End-of-quarter and halftime screens (as in E-Football-Two)
 - [ ] Ready speeds the clock to when the snap would have come; computer clock management (hurry-up,
       chewing clock), timeouts, end-of-half field goals (researched)
@@ -42,6 +43,44 @@ Ticked when it's built and verified, with its decision number.
 - [ ] All 32 stadiums from the photos (screenshots from the same spots compared with the photos);
       shared stadiums take the home team's stand colors; the Bengals in all white get white stands
 - [ ] Delete the photo folder once stadiums and jerseys are done
+
+## 2026-12-11 (night, ~2 h in): D74–D77, and Vercel setup
+
+Committed at the user's request ("commit and push whatever you have right now"). Two items are
+**not fully verified in a browser yet**.
+
+**Done and verified** (type check, all tests, build, desktop and phone screenshots looked at):
+- **D74:** the QB double-taps a back's or tight end's number before the snap to keep him in to block.
+  He shows a grey BLK badge. On a phone, the number buttons sit next to HIKE before the snap.
+- **D75:** a receiver clicks to call for the ball. The computer QB answers 50%, 75% or 95% of the time
+  by how open he is, with 0.75 s between calls. The phone button reads CALL.
+  - Browser: Burrow answered and threw to Chase, on both sizes.
+
+**Built, sim-tested, browser check not finished:**
+- **D76:** a linebacker or DB clicks to fight through a block, using his own skills, with a FIGHT
+  button. The unit test passes: a corner gets off a receiver's block in 1.6 s when clicking, against
+  3.1 s when not.
+  - In the browser run (desktop) the linebacker was blocked by the center, but none of 8 clicks broke
+    him free.
+  - Each click is only about a 40–50% chance against a center, so that may be luck, or the clicks may
+    not be registering. A rerun with click logging was in progress at commit time.
+  - The phone run hit a bug in my script (not in the game). Treat D76 as unverified in the browser.
+- **D77:** zone discipline and alignment.
+  - Zones are handed out left to right, so nobody crosses the field to his zone: 5,908 → 19 in about
+    14,000 setups.
+  - Hook defenders shift toward trips.
+  - Every split receiver has a defender over him before the snap: receivers with nobody near went from
+    14.3% to 3.4%.
+  - Lab, normal mix of calls: runs 3.27 → 3.66 yd per carry, passing unchanged.
+  - Type check and tests pass. **No browser screenshots yet** (the script is scripts/drive-d77.mjs,
+    with &cam=top).
+
+**Vercel:** `vercel.json` (install `npm ci`, build `npm run build`, output `client/dist`, a rewrite
+to `index.html`, long cache for hashed assets), `.vercelignore` (keeps `Stadium Photos/` out of CLI
+uploads), Node ≥ 22 in `package.json`, and README steps. Nothing was deployed; the user publishes
+when they want.
+
+**Next:** finish the D76 and D77 browser checks, then end-of-quarter and halftime screens.
 
 ## 2026-12-11 (late night): Screens, QB accuracy, tackles, numbers, kicks, jams (D58–D61)
 

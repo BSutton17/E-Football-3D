@@ -1786,3 +1786,88 @@ jam by context.
 - Browser check (CIN, human WR, Ja'Marr Chase): on desktop and on a phone, the call was answered and
   the ball thrown to him.
 - The phone screenshots show CALL on the action button before the throw and HANDS after it.
+
+## D76: A linebacker or DB clicks to fight through a block (user request)
+
+**The request:** "When playing as a DB you should be able to click to fight through a block" (a
+chance, not a guarantee).
+
+**What was wrong:** a human defender in a block already had moves: click for power, Z/C to swim,
+double-tap to spin. But those are a lineman's moves.
+- Power was the defender's strength against the blocker's.
+- Swim used the pass-rush rating.
+
+A corner (strength 46, pass rush 34) almost never won either one, so clicking looked like it did
+nothing. For a linebacker against a center, clicking actually kept him in the block longer (1.13 s
+against 0.61 s without clicking), because a failed bull rush holds him in place.
+
+**What I did:**
+- For anyone who isn't a defensive lineman, the click is now **fight through the block**. The chance
+  per click is 0.40 + (his fight skill − the blocker's skill) / 120, plus a little more the longer the
+  block has lasted, clamped to 8–80%.
+  - Fight skill = 35% strength + 30% agility + 15% press (hands) + 20% tackling (getting off blocks).
+  - One try every 0.75 s.
+- When it works he slips off to one side, can't be picked up again for 0.7 s, and a message says "Off
+  the block!".
+- Linemen keep power, swim and spin. They also get a message when a move wins.
+- The phone button says FIGHT for linebackers and DBs (POWER for linemen), and the desktop hint says
+  "Click: fight through the block".
+
+**Measured:**
+- Unit test, corner against a receiver's block on a pass play, 200 trials: 3.1 s to get off without
+  clicking, 1.6 s clicking. Against a guard: 3.5 s without, 2.7 s clicking.
+- Full games, run plays, 144 plays each:
+  - A clicking corner's blocks average 0.30 s, against 0.52 s without clicking.
+  - A linebacker's average 0.41 s, against 0.61 s (it was 1.13 s with the old power click).
+
+**Test:** db-fight.test.ts.
+
+## D77: Zone discipline and alignment (user request)
+
+**The request:** no crossing zones; no defender lined up across the field from his zone; and "if there
+are three players on the left side of the field there shouldn't be one guy on an island even if it is
+zone".
+
+**What was wrong:**
+- Zones belonged to roles, not to where the player stood. In Cover 3 the strong safety always took the
+  right curl/flat and the Will the left one. So when the strength was to the left, the safety (lined up
+  left) ran across the field to the right and the Will crossed the other way.
+- Measured over about 14,000 setups (every pass play against every call, three ball spots, both
+  mirror images): 5,908 underneath defenders started across the ball and more than 14 yd from their
+  zone.
+- Slot receivers often had nobody near them before the snap: 14.3% of split receivers had no defender
+  within 4 yd.
+
+**What I did** (research in SCHEMES.md §5a):
+1. **Zones are handed out left to right** within the deep players and within the underneath players,
+   so nobody crosses the formation. Crossings went from 5,908 to 19; the 19 are Mid Blitz's single
+   middle linebacker taking its only hook zone.
+2. **Against an unbalanced set, the hook zones shift toward the strength**, 3 yd per extra receiver
+   (at most 7). A lone deep-middle safety shades 1.5 yd per extra receiver (at most 3).
+   - Flat zones stay home. Shifting them too (tried first) dragged the weak-side Cover 2 corner
+     inside, and big plays went up 50%.
+3. **Before the snap, every split receiver gets a defender over him.**
+   - A non-corner man defender lines up on his man, 5 yd off. Only a nickel corner on a press call
+     presses.
+     - Pressing every slot was tried first and rejected: jammed slots couldn't get open, and Cover 1
+       sacks went from 6% to 15%.
+   - For slot receivers nobody is over, the nearest underneath zone defender from that side lines up
+     at the apex, about two-thirds of the way from the edge of the box to the slot.
+   - Receivers with nobody within 4 yd went from 14.3% to 3.4%.
+
+**Trips:**
+- Looks with fewer than four coverage players to the trips side went from 63% to 39%.
+- What's left is man coverage (three men on three with the free safety over the top) and blitzes
+  (the hot read), which is what those calls are.
+
+**Balance** (8 seeds × 200 plays, normal mix of calls):
+- Runs: 3.27 → 3.66 yd per carry (closer to the NFL's ~4.3). Linebackers who used to run across the
+  formation were accidentally in the way of runs.
+- Passing barely changed: 7.98 → 8.02 yd per attempt, 64.9 → 66.3% completions, sacks 6.0 → 6.1%.
+
+**Rejected:**
+- A full "lock the backside corner in man" check against 3×1. It's real, but it's a coverage change,
+  not alignment, and would need new matching logic. It's a possible follow-up.
+
+**Test:** zone-fit.test.ts checks crossings (under 0.5%), receivers with nobody over them (under 5%),
+and that deep zones are handed out in order. The browser screenshots are listed below.
