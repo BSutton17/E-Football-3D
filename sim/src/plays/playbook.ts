@@ -130,7 +130,7 @@ export const PLAYBOOK: OffPlay[] = [
   // ── Screens that work (research §4) ────────────────────────────────────────────────────────────
   {
     id: 'rbScreen', name: 'HB Screen', formation: 'gunDoubles', kind: 'screen', routes: { X: 'go', SL: 'block', SR: 'go', Z: 'go', RB: 'slip' },
-    reads: ['RB'], drop: 6, screen: { target: 'RB', side: -1 },
+    reads: ['RB'], drop: 3, screen: { target: 'RB', side: -1 },
     blurb: 'Linemen sell pass, let the rush go, release in front of the back. Beats the blitz.', tags: ['beatsBlitz'],
   },
   {

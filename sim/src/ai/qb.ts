@@ -87,6 +87,11 @@ export function planThrow(s: GameState, qb: Player, r: Player, lob: boolean): Th
   return { target: r, vx: plan.vx, vy: plan.vy, vz: plan.vz, T: plan.T, margin, lob }
 }
 
+/** Seconds from deciding to throw to the ball leaving the hand (quicker with a better QB). */
+export function throwWindup(qb: Player): number {
+  return 0.34 - (qb.r.awareness / 99) * 0.1
+}
+
 /** Distance from the QB to the nearest free rusher. */
 export function pressureOn(s: GameState, qb: Player): number {
   let best = 99
@@ -158,7 +163,11 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
         pz -= (d.z - qb.z) / (dd * dd + 0.5)
       }
     }
-    steerTo(qb, qb.x + clamp(px * 5, -2.5, 2.5), qb.z + clamp(pz * 5, -2, 2) + dir * 0.3, false)
+    // On a screen the rush is let through on purpose: hold the spot (slide sideways only) rather than
+    // retreat from it, or he backs himself into a 15-yard sack before the back is even set.
+    const screen = call.kind === 'screen'
+    const back = screen ? clamp(pz * 5, -0.4, 2) : clamp(pz * 5, -2, 2)
+    steerTo(qb, qb.x + clamp(px * 5, -2.5, 2.5), qb.z + back + dir * 0.3, false)
   }
   qb.lookYaw = dir === 1 ? 0 : Math.PI
 
@@ -169,14 +178,15 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
   // Screens: throw once the target is set and has room (blockers in front take care of the rest).
   if (call.kind === 'screen' && call.screen) {
     const r = receivers.find((x) => x.ai.role === 'screenTarget')
-    if (r && t >= r.ai.ready) {
+    // The wind-up starts a beat before the back turns, so the ball meets him as he's set.
+    if (r && t >= r.ai.ready - throwWindup(qb) * 0.8) {
       const quick = call.screen.target !== 'RB'
       const plan = planThrow(s, qb, r, false)
       // A quick screen goes as soon as he turns (the blockers are the point); a slow screen waits
       // for the rush to clear.
-      if (quick || plan.margin > -0.15 || t > r.ai.ready + 0.8 || pressure < 1.8) return { kind: 'throw', plan }
+      if (quick || plan.margin > -0.3 || t > r.ai.ready + 0.35 || pressure < 2.6) return { kind: 'throw', plan }
     }
-    if (pressure < 1.4) {
+    if (pressure < 2.0) {
       const r2 = receivers.find((x) => x.ai.role === 'screenTarget')
       if (r2) return { kind: 'throw', plan: planThrow(s, qb, r2, true) }
     }

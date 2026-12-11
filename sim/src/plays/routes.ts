@@ -45,7 +45,7 @@ export const SETTLE_ROUTES = new Set(['curl', 'comeback', 'hitch', 'check_down',
 
 /** Routes the QB throws early (quick game) vs. late (deep). Seconds after the snap a route is "ready". */
 export const ROUTE_READY: Record<string, number> = {
-  slant: 0.9, quick_out: 1.0, hitch: 1.1, flat: 0.9, bubble: 0.5, tunnel: 0.8, slip: 1.7, check_down: 1.4,
+  slant: 0.9, quick_out: 1.0, hitch: 1.1, flat: 0.9, bubble: 0.5, tunnel: 0.8, slip: 1.45, check_down: 1.4,
   swing: 1.0, flare: 1.2, drag: 1.4, angle: 1.6, return: 1.6, zig: 1.6, curl: 1.8, out: 1.9, texas: 1.9,
   delay: 1.9, cross: 1.9, dig: 2.2, comeback: 2.3, corner: 2.4, seam: 2.0, post: 2.4, go: 2.3, fade: 2.2,
   wheel: 2.4, deep_cross: 2.6, block: 99,

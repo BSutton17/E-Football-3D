@@ -1218,3 +1218,30 @@ running speed. He now slides to a stop in about a yard (`groundSlide`).
   - everyone is up by the huddle.
 - `scripts/drive-d57.mjs` with the new dev camera `?cam=follow` takes screenshots of tackles at the
   whistle, falling, down and getting up, at both sizes. I looked at them.
+
+## D58: The HB screen is thrown on time from a short drop (user bug report)
+
+**Problem:** "The screen play did not work, the QB just got sacked for 14 yards." Measured over 160 HB
+screens: 26% were sacks of 13–16 yards, and the play averaged 1.2 yards. A trace showed what went wrong:
+- The QB dropped 6 yards from the gun.
+- He kept backpedalling away from the rushers that a screen lets through on purpose (the pocket "step away
+  from pressure" logic), reaching 13 yards deep.
+- He waited for the rush to clear before throwing to the back, so the sack came during the wind-up.
+
+**Choice:**
+- The HB screen drop is now 3 yards from the gun, about 8 deep, the depth of a real screen.
+- On a screen, the pocket logic moves the QB sideways only. He doesn't retreat.
+- He starts the throw one wind-up before the back is set, so the ball meets him as he turns.
+- The slip route is set at 1.45 s, down from 1.7. A rusher closing within 2.6 yards triggers the throw
+  at once.
+- `throwWindup` moved into `ai/qb.ts`. live.ts re-exports it.
+
+**Result** (4 seeds × 40 plays):
+
+| Play | Before | After |
+|---|---|---|
+| HB screen | 1.2 yd average, 26% sacks | 7.9 yd average, 0 sacks |
+| Tunnel screen | 3.0 yd | 2.6 yd |
+
+**Rejected:** cutting the screen from the computer's playbook. The play is sound. The QB was running it
+wrong.

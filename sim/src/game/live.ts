@@ -22,7 +22,7 @@ import { thinkCarrier } from '../ai/carrier'
 import { carrierOf, sinceSnap, stand, steerTo } from '../ai/common'
 import { thinkDefender } from '../ai/defense'
 import { catchPoint, thinkPassPro, thinkRoute, thinkRunBlock, thinkRunnerPreHandoff, thinkScreenBlock } from '../ai/offense'
-import { lookAtRead, planThrow, pressureOn, thinkQb, type ThrowPlan } from '../ai/qb'
+import { lookAtRead, planThrow, pressureOn, thinkQb, throwWindup, type ThrowPlan } from '../ai/qb'
 import { FORMATIONS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
 
@@ -84,10 +84,7 @@ function freeAimThrow(s: GameState, qb: Player, rng: RngState): void {
   executeThrow(s, qb, v, target, rng)
 }
 
-/** Seconds from deciding to throw to the ball leaving the hand (quicker with a better QB). */
-export function throwWindup(qb: Player): number {
-  return 0.34 - (qb.r.awareness / 99) * 0.1
-}
+export { throwWindup } from '../ai/qb'
 
 /** Out of bounds past the line, nowhere near anyone: an incompletion instead of a sack. */
 function throwAway(s: GameState, p: Player, rng: RngState): void {
