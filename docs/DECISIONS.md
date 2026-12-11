@@ -334,3 +334,55 @@ in a 5-minute quarter (`lateSecs` in flow.ts, never below 20 s).
   - Rejected: showing everything. It would tell the QB the coverage.
 - **OL mirror fix:** linemen now mirror with the play. Before, a flipped Power or Counter pulled the
   *playside* guard.
+
+## D25: Life before the snap, the hard count and the road crowd (2026-12-11, run 2)
+
+**Status:** proposed (made while the user was away).
+
+- **Defenders move before the snap** (`sim/src/game/presnap.ts`). Every 1.4–3.4 s each computer defender
+  picks a new spot near his real alignment.
+  - Linebackers walk up into the A gaps (the "mug") and back out. Blitzers do it more often.
+  - Corners show press, then bail, or the reverse.
+  - Safeties show two-high on one-high calls, and a safety rotates down on two-high calls.
+  - Linemen sometimes shift a step.
+  - The Mike points and makes the call most often; safeties talk too; corners clap.
+  - Nobody enters the neutral zone.
+  - When the computer is about to snap, everyone gets back to his real spot. Players who are far away
+    get set earlier. A human QB can snap while they're still moving, just as a real QB can.
+  - Research basis: real defenses show two-deep and rotate at the snap, and walk both inside linebackers
+    into the A gaps but usually blitz neither of them. Sources: [PFF](https://www.pff.com/news/nfl-preseason-2026-do-nfl-defenses-really-show-their-hand),
+    [USA Football on double-A-gap mug pressure](https://blogs.usafootball.com/blog/6893/using-double-mug-pressure-to-create-strategic-advantages).
+  - Rejected: purely cosmetic animation. A shift the QB can see and react to is part of the game.
+- **Hard count:** a double-click or double-tap of hike before the snap, up to two per play.
+  - A single hike waits 260 ms to rule out a double-tap. That's short enough not to feel slow.
+  - On a hard count each blitzer shows himself with a chance of about 0.62 − awareness/250. He flinches
+    and creeps toward the line for 2.5 s.
+  - Non-blitzers sometimes fidget too, so a flinch alone isn't proof.
+  - A defensive lineman can jump offside (about 3.5% each, less if he's aware).
+  - The QB's own line can false start (1.2%).
+  - Research basis: [Wikipedia, "Hard count"](https://en.wikipedia.org/wiki/Hard_count). Its purpose is
+    to draw the defense offside or make blitzers show, and a loud road crowd takes it away from the
+    visiting QB.
+- **The road crowd:** the screen shakes before the snap for the visiting offense (team 1) on 3rd or 4th
+  down, unless the margin is more than 16 points.
+  - It's louder on 4th down, in the 4th quarter and in a one-score game.
+  - The same loudness, `crowdPressure()`, makes the hard count nearly useless (the "crowd drowns it out"
+    message) and up to triples the visiting offense's false starts.
+  - The home team never shakes.
+- **Player rig rewrite** (`client/src/render/Players.tsx`):
+  - Two-segment legs and arms, a pelvis, and a torso that leans on its own.
+  - Stances:
+    - linemen and inline tight ends: real 3-point stances;
+    - defensive tackles: 4-point;
+    - the center: both hands on the ball;
+    - QB: crouched under center, or upright in the gun;
+    - backs: hands on thighs;
+    - receivers: a 2-point stagger;
+    - linebackers and defensive backs: a ready crouch.
+  - In a stance, the knees are solved so both feet stay on the grass.
+  - Live: a running gait with knee lift and arm drive, a backpedal, blocking (low, hands inside, feet
+    churning), hands up to catch, a high-and-tight tuck, the QB's two-hand carry, the throw (wind-up and
+    follow-through), the stiff arm, dives and falls.
+  - Builds come from position heights and weights (NUMBERS.md): linemen are wider, receivers and DBs
+    leaner.
+  - It's 12 instanced draw calls for all players.

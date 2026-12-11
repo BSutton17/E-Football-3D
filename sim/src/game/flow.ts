@@ -18,6 +18,7 @@ import { attackDir, humanPlayer, setupPlay } from './setup'
 import { snap, stepLive } from './live'
 import { setupKick, snapKick, stepKickLive } from './kicks'
 import { choosableFoul, enforceAfterPlay, foulName, preSnapFoul } from './penalties'
+import { hardCount, presnapLife } from './presnap'
 import { askDecision, humanDecides } from './decisions'
 
 const DEAD_TIME = 2.6
@@ -83,6 +84,15 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
       s.readyCountdown = true
       s.timer = READY_COUNTDOWN
     }
+    // The hard count (double-tap hike): blitzers may show themselves; someone may jump.
+    if (humanQb && s.play && inputs[hq.id]?.hardCount && (s.play.hardCounts ?? 0) < 2) {
+      const foul = hardCount(s)
+      if (foul) {
+        preSnapFoul(s, false, foul)
+        lineUp(s)
+        return
+      }
+    }
     const hike = humanQb ? !!inputs[hq.id]?.hike || s.phaseT > PRESNAP_HUMAN_MAX : s.timer <= 0
     if (hike && !kickPlay && s.play?.special !== 'two' && preSnapFoul(s, delay && !s.play?.delayed)) {
       // No play: line up again from the new spot (after a delay of game, the snap comes on its own).
@@ -104,6 +114,9 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
 
 /** Between plays: players drift to a stop and breathe; the human can look around. */
 function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
+  const life = s.phase === 'presnap' && !!s.play && s.play.special === '' && !s.decision
+  if (life) presnapLife(s, dt)
+  const lifeTeam = life ? 1 - s.sit.possession : -1
   for (const p of s.players) {
     if (!p.onField) {
       p.stamina = Math.min(100, p.stamina + 8 * dt)
@@ -126,7 +139,8 @@ function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
         if (depth < 0.8 && mz * s.play.dir < 0) mz = 0
       }
     }
-    locomote(p, mx, mz, false, dt)
+    // Computer defenders before the snap walk, shift and talk (presnapLife already moved them).
+    if (!(p.team === lifeTeam && !p.human)) locomote(p, mx, mz, false, dt)
     integrate(p, dt, true)
     p.stamina = Math.min(100, p.stamina + 3 * dt)
   }

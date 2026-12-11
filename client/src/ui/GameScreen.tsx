@@ -1,6 +1,6 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
-import { attackDir, DEF_BY_ID, liveArt, newGame, PLAY_BY_ID, submitDecision, type GameEvent, type GameState, type Player } from '@efb/sim'
+import { attackDir, crowdPressure, DEF_BY_ID, liveArt, newGame, PLAY_BY_ID, submitDecision, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
@@ -307,6 +307,8 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
   const routing = settings.routeFreeLook && s.phase === 'live' && !!me && (runningRoute || covering) &&
     !(carrierNow && (carrierNow.id === me.id || (covering && carrierNow.ai.tag !== 'QB')))
   input.moveYaw = routing ? snapYaw.current.yaw : null
+  // The human QB before the snap: a single hike waits a moment in case it's a double-tap hard count.
+  input.hikeGate = s.phase === 'presnap' && !!me && me.ai.tag === 'QB' && me.team === s.sit.possession && !s.play?.special
   const kb = settings.keybinds
   const resume = () => {
     setPaused(false)
@@ -361,7 +363,10 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
         {toasts.map((t) => <div key={t.id} className={'toast' + (t.big ? ' big' : '')}>{t.text}</div>)}
       </div>
       {s.phase === 'presnap' && me?.ai.tag === 'QB' && me.team === off && !special && (
-        <div className="callout">{touch ? 'Tap HIKE' : `Click or press ${codeLabel(kb.hike[0])} to hike · hold right click to look`}</div>
+        <div className="callout">
+          {touch ? 'Tap HIKE · double-tap: hard count' : `Click or ${codeLabel(kb.hike[0])}: hike · double-click: hard count · hold right click: look`}
+          {crowdPressure(s) > 0 && me.team === 1 && <span className="crowd-note">The road crowd is roaring: the hard count won't work</span>}
+        </div>
       )}
       {s.phase === 'presnap' && me && me.ai.tag !== 'QB' && !special && !s.readyCountdown && (
         <div className="ready-wrap">

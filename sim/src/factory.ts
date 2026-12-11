@@ -7,6 +7,7 @@ export function blankAi(): AiState {
   return {
     label: '', role: 'idle', tag: '', route: [], wp: 0, routeName: '', ready: 99, zoneX: 0, zoneZ: 0, zoneKind: '',
     target: -1, laneX: 0, t: 0, react: 0, flag: 0, memX: 0, memZ: 0, memVx: 0, memVz: 0, dvx: 0, dvz: 0, sprint: false,
+    homeX: 0, homeZ: 0, homeT: -1, wanderX: 0, wanderZ: 0, wanderT: 0, showT: 0, creep: false, gest: 0, gestT: 0,
   }
 }
 

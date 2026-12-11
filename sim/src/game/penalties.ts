@@ -4,6 +4,7 @@
 //   • intentional grounding: a throw-away from inside the tackle box (live.ts);
 //   • false start / offside: rare pre-snap jumps; delay of game: a human QB who never hikes.
 // The fouled team accepts or declines by comparing the two outcomes in yards and downs (D22).
+import { crowdPressure } from './presnap'
 import { RULES, relYard } from '../constants'
 import { emit } from '../events'
 import { clamp } from '../math'
@@ -46,12 +47,15 @@ function count(s: GameState, team: TeamId, yards: number): void {
  * Pre-snap fouls, rolled at the moment of the snap. Returns the foul if one happened (the play doesn't
  * happen; the caller lines up again).
  */
-export function preSnapFoul(s: GameState, humanQbDelay: boolean): FlagKind | null {
+export function preSnapFoul(s: GameState, humanQbDelay: boolean, forced?: FlagKind): FlagKind | null {
   const off = s.sit.possession
   const def = (1 - off) as TeamId
-  let kind: FlagKind | null = null
-  if (humanQbDelay) kind = 'delay'
-  else if (chance(s.rng, 0.007)) kind = 'falseStart'
+  let kind: FlagKind | null = forced ?? null
+  if (kind) {
+    // decided by the caller (a hard count)
+  } else if (humanQbDelay) kind = 'delay'
+  // A loud road crowd: the visiting line can't hear the count (up to 3× the false starts).
+  else if (chance(s.rng, 0.007 * (1 + 2 * crowdPressure(s)))) kind = 'falseStart'
   else if (chance(s.rng, 0.006)) kind = 'offside'
   if (!kind) return null
   const fouler = kind === 'offside' ? def : off

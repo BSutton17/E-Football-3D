@@ -28,6 +28,8 @@ export interface PlayerInput {
   spin: -1 | 0 | 1
   stiffArm: boolean
   hike: boolean
+  /** Hard count (double-tap hike before the snap, human QB only). */
+  hardCount: boolean
   /** Icon pass: 1..5 = throw to that receiver slot this tick, 0 = none. */
   passTarget: number
   /** For icon passes: true = lob (touch), false = bullet. */
@@ -45,7 +47,7 @@ export interface PlayerInput {
 export function neutralInput(lookYaw = 0): PlayerInput {
   return {
     moveX: 0, moveZ: 0, lookYaw, lookPitch: 0, sprint: false, action: false, action2: false,
-    jump: false, dive: false, juke: 0, spin: 0, stiffArm: false, hike: false, passTarget: 0, passLob: false,
+    jump: false, dive: false, juke: 0, spin: 0, stiffArm: false, hike: false, hardCount: false, passTarget: 0, passLob: false,
     autoHands: true, click: false, dblClick: false, power: 0.7,
   }
 }
@@ -86,6 +88,19 @@ export interface AiState {
   dvx: number
   dvz: number
   sprint: boolean
+  /** Pre-snap life (game/presnap.ts): the real alignment, where he's wandering to, and his gesture. */
+  homeX: number
+  homeZ: number
+  homeT: number
+  wanderX: number
+  wanderZ: number
+  wanderT: number
+  /** Seconds left showing blitz (after a hard count). */
+  showT: number
+  creep: boolean
+  /** Gesture for the renderer: 0 none, 1 point, 2 arms up (the call), 3 clap, 4 flinch. */
+  gest: number
+  gestT: number
 }
 
 export type Role =
@@ -265,6 +280,8 @@ export interface PlayState {
   flags: Flag[]
   /** Already flagged for delay of game at this line-up (the next snap comes automatically). */
   delayed?: boolean
+  /** Hard counts the human QB has used this play (max 2). */
+  hardCounts?: number
   /** The human's answer to "accept or decline the penalty" (unset: not asked yet / the coach decides). */
   penaltyChoice?: 'accept' | 'decline'
 }

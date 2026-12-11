@@ -21,6 +21,9 @@ const DOUBLE_CLICK_MS = 320
 const POWER_RATE = 0.7
 const POWER_NOTCH = 0.05
 
+/** Double-tap window for the hard count; a single hike waits this long before it goes. */
+const HARD_COUNT_MS = 260
+
 export class InputManager {
   yaw = 0
   pitch = 0
@@ -51,6 +54,11 @@ export class InputManager {
    */
   moveYaw: number | null = null
   onUi: (a: UiAction) => void = () => {}
+  /** Set by GameScreen while the human QB is waiting to snap: a hike is held for HARD_COUNT_MS, and a
+   *  second hike press inside that window becomes a hard count instead (D25). */
+  hikeGate = false
+  private hikePendingAt = 0
+  private hardCountEdge = false
   /** A left click with the cursor free (pre-snap): GameScreen turns it into a hike. */
   onFreeClick: () => void = () => {}
   private el: HTMLElement | null = null
@@ -214,6 +222,15 @@ export class InputManager {
       this.onUi(a as UiAction)
       return
     }
+    if (a === 'hike' && this.hikeGate) {
+      const now = performance.now()
+      if (this.hikePendingAt > 0 && now - this.hikePendingAt <= HARD_COUNT_MS) {
+        this.hikePendingAt = 0
+        this.hardCountEdge = true
+      } else this.hikePendingAt = now
+      this.down.add(a)
+      return
+    }
     this.down.add(a)
     this.edges.add(a)
     if (a === 'action') this.click()
@@ -291,6 +308,12 @@ export class InputManager {
     inp.dive = this.edges.has('dive')
     inp.stiffArm = this.edges.has('stiffArm')
     inp.hike = this.edges.has('hike')
+    if (this.hikePendingAt > 0 && (now - this.hikePendingAt > HARD_COUNT_MS || !this.hikeGate)) {
+      inp.hike = true
+      this.hikePendingAt = 0
+    }
+    inp.hardCount = this.hardCountEdge
+    this.hardCountEdge = false
     inp.juke = this.spin ? 0 : this.juke
     inp.spin = this.spin
     inp.passTarget = this.passOut

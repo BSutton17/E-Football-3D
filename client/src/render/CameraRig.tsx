@@ -1,6 +1,6 @@
 // First-person camera: eye height by position, a small head bob, a wider field of view at a sprint,
 // dropped low when the player is on the ground. Third person (behind + above) is a setting/toggle.
-import { EYE_HEIGHT } from '@efb/sim'
+import { EYE_HEIGHT, crowdPressure } from '@efb/sim'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRef } from 'react'
 import * as THREE from 'three'
@@ -10,6 +10,8 @@ import { getSettings } from '../settings'
 
 const tmp = { x: 0, y: 0, z: 0 }
 const TOP_VIEW = new URLSearchParams(location.search).get('cam') === 'top'
+// Dev: ?cam=side watches the line of scrimmage from just off the field (to check stances and animation).
+const SIDE_VIEW = new URLSearchParams(location.search).get('cam') === 'side'
 const look = new THREE.Vector3()
 
 export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPerson: boolean }) {
@@ -17,6 +19,7 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
   const bob = useRef(0)
   const fov = useRef(getSettings().fov)
   const shake = useRef(0)
+  const rumble = useRef(0)
 
   useFrame((_, dt) => {
     const s = runner.state
@@ -28,6 +31,13 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
       // Dev: look straight down at the whole field (?cam=top) to check the markings.
       camera.position.set(26.67, 128, 60)
       camera.rotation.set(-Math.PI / 2, 0, 0)
+      return
+    }
+    if (SIDE_VIEW && s.play) {
+      const z = s.phase === 'live' ? runner.ballPos(tmp).z : s.play.losZ
+      camera.position.set(s.sit.ballX - 7.5, 1.5, z + s.play.dir * 0.5)
+      look.set(s.sit.ballX, 0.7, z)
+      camera.lookAt(look)
       return
     }
     if (idx < 0) {
@@ -81,8 +91,20 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
     // Camera shake on a big hit (set by the scene through runner events).
     shake.current = Math.max(0, shake.current - dt * 2.5)
     const sh = shake.current * shake.current * 0.12
-    const shx = (Math.random() - 0.5) * sh
-    const shy = (Math.random() - 0.5) * sh
+    let shx = (Math.random() - 0.5) * sh
+    let shy = (Math.random() - 0.5) * sh
+    // A road crowd on a big down (D25): the visiting offense's view trembles before the snap. Not in a
+    // blowout (crowdPressure is 0 then), never for the home team, never once the ball is snapped.
+    const crowd = s.phase === 'presnap' && p.team === s.sit.possession && p.team === 1 ? crowdPressure(s) : 0
+    rumble.current += (crowd - rumble.current) * Math.min(1, dt * 1.5)
+    let rp = 0
+    if (rumble.current > 0.01) {
+      const t = performance.now() / 1000
+      const a = rumble.current * 0.022
+      shx += (Math.sin(t * 23.1) + Math.sin(t * 37.7) * 0.6) * a
+      shy += (Math.sin(t * 29.3 + 1.3) + Math.sin(t * 41.9) * 0.5) * a
+      rp = Math.sin(t * 19.7 + 0.7) * rumble.current * 0.006
+    }
 
     const fx = Math.sin(yaw)
     const fz = Math.cos(yaw)
@@ -90,11 +112,13 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
       const back = 4.2
       look.set(pos.x, pos.y + 1.6, pos.z)
       camera.position.set(pos.x - fx * back, pos.y + 2.7, pos.z - fz * back)
-      camera.rotation.set(pitch - 0.22, yaw + Math.PI, 0)
+      camera.position.x += shx
+      camera.position.y += shy
+      camera.rotation.set(pitch - 0.22 + rp, yaw + Math.PI, 0)
     } else {
       // Sit slightly forward of the head so the player's own helmet never clips the view.
       camera.position.set(pos.x + fx * 0.12 + -fz * bobX + shx, pos.y + eye + bobY + shy, pos.z + fz * 0.12 + fx * bobX)
-      camera.rotation.set(pitch, yaw + Math.PI, 0)
+      camera.rotation.set(pitch + rp, yaw + Math.PI, 0)
     }
   })
 

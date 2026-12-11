@@ -32,6 +32,7 @@ export function snap(s: GameState): void {
   s.ball.state = 'snap'
   s.ball.carrier = qb ? qb.id : -1
   s.ball.y = 0.3
+  for (const p of s.players) p.ai.gest = p.ai.gestT = p.ai.showT = 0
   emit(s, 'snap')
 }
 

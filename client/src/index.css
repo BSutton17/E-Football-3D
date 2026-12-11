@@ -189,7 +189,7 @@ button { font: inherit; color: inherit; }
 .presnap-art .play-art { width: 100%; height: calc(100% - 20px); display: block; }
 .presnap-art .pa-title { height: 20px; font-size: 11px; font-weight: 700; padding: 3px 8px; background: rgba(0,0,0,0.6); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; }
-@media (max-height: 430px) { .presnap-art { width: 196px; height: 146px; top: 6px; left: calc(max(10px, env(safe-area-inset-left)) + 48px); } }
+@media (max-height: 430px) { .presnap-art { width: 164px; height: 124px; top: 6px; left: calc(max(10px, env(safe-area-inset-left)) + 48px); } }
 .pa-me-ring { animation: paPulse 1s ease-in-out infinite; }
 @keyframes paPulse { 50% { stroke-opacity: 0.25; } }
 
@@ -274,3 +274,5 @@ table.box td:first-child { text-align: left; opacity: 0.8; }
 @media (max-height: 450px) { .result-banner b { font-size: 26px; } .result-banner span { font-size: 13px; } .result-banner { top: 40%; padding: 6px 20px; } }
 .ball-ind { position: fixed; left: 0; top: 0; width: 44px; height: 44px; display: none; z-index: 4; pointer-events: none;
   color: #f2c81d; font-size: 34px; line-height: 44px; text-align: center; text-shadow: 0 0 6px #000, 0 0 2px #000; }
+
+.crowd-note { display: block; font-size: 12px; font-weight: 600; color: #ffb15c; margin-top: 2px; }
