@@ -30,6 +30,16 @@ export function predictReceiver(r: Player, t: number): { x: number; z: number } 
   const v = Math.max(2, hypot2(r.vx, r.vz))
   const sp = Math.max(v, topSpeed(r.r.speed) * 0.92)
   const route = r.ai.route
+  // A human receiver isn't on rails: his route's waypoints never advance and he may break anywhere,
+  // so lead him where he's actually running (the throw is re-aimed again at release).
+  if (r.human) {
+    const v0 = hypot2(r.vx, r.vz)
+    if (v0 < 0.8) return { x: r.x, z: r.z }
+    // Still accelerating: he'll be a little faster by the catch.
+    const vt = Math.min(Math.max(v0, topSpeed(r.r.speed)), v0 + 2.5 * Math.min(t, 1))
+    const k = (v0 + vt) / 2 / v0
+    return { x: r.x + r.vx * k * t, z: r.z + r.vz * k * t }
+  }
   if (r.ai.role === 'route' || r.ai.role === 'screenTarget') {
     let x = r.x
     let z = r.z

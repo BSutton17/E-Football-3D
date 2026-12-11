@@ -28,10 +28,11 @@ const HUDDLE_AUTO = 30
 const PRESNAP_CPU = 1.6
 const PRESNAP_HUMAN_MAX = 25
 /** With a human on defense the computer offense snaps after a random wait, so there's time to read the
- *  formation and no rhythm to learn (E-Football-Two's offline timing). Ready cuts it to a countdown. */
+ *  formation and no rhythm to learn (E-Football-Two's offline timing). Ready snaps it right away. */
 const DEF_WAIT_MIN = 6
 const DEF_WAIT_MAX = 14
-const READY_COUNTDOWN = 3
+/** Ready: the snap follows almost at once (the QB's cadence), with no countdown (user request). */
+const READY_COUNTDOWN = 0.35
 /** A human receiver or back gets a moment to look at his assignment before the computer QB snaps. */
 const PRESNAP_HUMAN_OFFENSE = 3
 /** The warning before the end of each half (the user's rule: always at 1:00, the "1 minute warning"). */
@@ -84,7 +85,7 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     const kickPlay = !!s.play && s.play.special !== '' && s.play.special !== 'two'
     const humanQb = !kickPlay && hq && hq.ai.tag === 'QB' && hq.team === s.sit.possession
     const delay = !!humanQb && s.phaseT > PRESNAP_HUMAN_MAX && !inputs[hq!.id]?.hike
-    // A human defender (or receiver) who's ready: a short countdown, then the snap.
+    // A human defender (or receiver) who's ready: the snap comes right away.
     // Ready: the hike key, or a click (the mouse is locked to the view for everyone but the QB, D50).
     const ready = !!inputs[hq?.id ?? -1]?.hike || !!inputs[hq?.id ?? -1]?.click
     if (!humanQb && !kickPlay && hq && hq.onField && ready && !s.readyCountdown && s.timer > READY_COUNTDOWN) {
@@ -276,6 +277,11 @@ export function submitCall(s: GameState, side: 'offense' | 'defense', id: string
   if (side === 'defense' && !DEF_BY_ID[id]) return false
   const base = s.nextCall ?? { offense: chooseOffense(s, s.rng).id, defense: chooseDefense(s, s.rng), mirror: 1 as const }
   s.nextCall = side === 'offense' ? { ...base, offense: id, mirror } : { ...base, defense: id }
+  // The call history is what was actually run (the coach logged his own suggestion).
+  if (side === 'offense') {
+    const mem = s.recentCalls[s.sit.possession]
+    if (mem.length) mem[mem.length - 1] = id
+  }
   s.awaitingCall = ''
   return true
 }

@@ -65,7 +65,7 @@ describe('game flow', () => {
   })
 
   it('a gassed human is benched by the coach, and comes back once rested', () => {
-    const s = newGame({ seed: 8, human: { team: 0, offPos: 'WR', defPos: 'CB' }, quarterSeconds: 300 })
+    const s = newGame({ seed: 5, human: { team: 0, offPos: 'WR', defPos: 'CB' }, quarterSeconds: 300 })
     until(s, () => s.phase === 'live' && s.play?.special === '')
     s.players[s.humanId].stamina = 10
     const me = s.humanId

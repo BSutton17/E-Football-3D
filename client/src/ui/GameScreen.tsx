@@ -461,7 +461,6 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
         </div>
       )}
       {freeLooking && <div className="freelook-pill">FREE LOOK{touch ? '' : ` · ${codeLabel(kb.freeLook[0])} to turn off`}</div>}
-      {s.phase === 'presnap' && s.readyCountdown && <div className="countdown">{Math.max(1, Math.ceil(s.timer))}</div>}
       {me && me.ai.tag === 'QB' && me.team === off && !special && PLAY_BY_ID[s.play?.call.offense ?? '']?.kind !== 'run' && (s.phase === 'presnap' || (s.phase === 'live' && !s.play?.passThrown)) && (
         <PowerBar touch={touch} upKey={codeLabel(kb.powerUp[0])} downKey={codeLabel(kb.powerDown[0])} />
       )}

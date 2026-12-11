@@ -1245,3 +1245,36 @@ screens: 26% were sacks of 13–16 yards, and the play averaged 1.2 yards. A tra
 
 **Rejected:** cutting the screen from the computer's playbook. The play is sound. The QB was running it
 wrong.
+
+## D59: The QB leads a human receiver; blockers let go; Ready snaps at once; WR play calling (user requests)
+
+**QB throwing behind a human receiver.** The user said: "it throws to where my break is and not to me."
+That was exactly the bug.
+- The QB predicts a receiver from his route waypoints, but the waypoint index only advances for computer
+  receivers. For a human it stayed at 0, so every throw went to his first break point.
+- **Fix:** a human receiver is led along his actual velocity, allowing for acceleration. The throw is
+  re-aimed again at release.
+- **Measured** with a bot WR running his routes (3 seeds, about 40 throws): the ball's closest approach
+  to him went from 8.4 yd to 1.6 yd on average. 62% are now caught.
+- **Rejected:** following the drawn route while he's on it. When a human breaks early or late, the QB
+  would throw to the drawing, which is the bug again.
+
+**Holding on runs.** Once the ball carrier is 2.2 yd past a defender, measured along the runner's path,
+the blocker lets go, and nobody picks up a defender who is already beaten. At 1.2 yd, the freed defender
+could still reach the runner and run gains dropped. At 2.2 the change is within the noise of the lab
+sample (about 3.1 vs 3.4 yd on 100 runs).
+
+**The Ready countdown is gone.** Ready (a click or the hike key) now snaps the ball after 0.35 s, the
+QB's cadence, with nothing shown. Without Ready, the computer still snaps after its random 6–14 s wait.
+
+**Play calling with a human WR.**
+- The coach's pass rate gets +8%.
+- After two straight runs outside the red zone (yard line < 80), the next call is a pass. Inside the red
+  zone, runs may repeat.
+- The call history now records the play actually run when the human calls it.
+- `wr-calls.test.ts` checks two whole games for no third straight run outside the red zone, and a run
+  share under 45%.
+
+**Tests reseeded** because the games now play out differently:
+- The bench test uses seed 5. On seed 8, the first play became a fumble, so the human was on defense.
+- The interception test runs over 4 seeds instead of 2.

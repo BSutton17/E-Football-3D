@@ -20,7 +20,7 @@ function defensePresnap(seed: number): GameState {
 }
 
 describe('run 2 controls and decisions', () => {
-  it('with a human on defense the computer waits 6–14 s to snap; Ready makes it a 3 s countdown', () => {
+  it('with a human on defense the computer waits 6–14 s to snap; Ready snaps it at once (no countdown)', () => {
     for (const seed of [1, 2, 3]) {
       const s = defensePresnap(seed)
       expect(s.timer).toBeGreaterThanOrEqual(5.9)
@@ -30,8 +30,7 @@ describe('run 2 controls and decisions', () => {
       expect(s.readyCountdown).toBe(true)
       let n = 0
       while (s.phase === 'presnap' && n++ < 400) step(s, { [me.id]: neutralInput(me.lookYaw) }, DT)
-      expect(n / 60).toBeGreaterThan(2.8)
-      expect(n / 60).toBeLessThan(3.3)
+      expect(n / 60).toBeLessThan(0.5)
     }
   })
 

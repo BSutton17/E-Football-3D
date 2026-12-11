@@ -51,6 +51,22 @@ function canBeBlocked(d: Player): boolean {
   return d.onField && d.downT <= 0 && d.shedT <= 0 && d.engaged < 0 && d.y < 0.2
 }
 
+/**
+ * Has the ball carrier already run past this defender? Then a block on him does nothing but hold him
+ * (and would be a hold or a block in the back), so blockers let go and don't pick him up (user
+ * request). Measured along the way the runner is going, so it works on returns too.
+ */
+export function runnerPast(s: GameState, team: TeamId, d: Player): boolean {
+  if (s.ball.state !== 'held') return false
+  const c = s.players[s.ball.carrier]
+  if (!c || c.team !== team) return false
+  // A passer still behind the line isn't running anywhere yet.
+  if (c.ai.tag === 'QB' && c.ai.role === 'qb') return false
+  const v = hypot2(c.vx, c.vz)
+  if (v < 2) return false
+  return ((d.x - c.x) * c.vx + (d.z - c.z) * c.vz) / v < -2.2
+}
+
 /** Which team is blocking this play: the offense, except on kick returns (the receiving team). */
 export function blockingTeam(s: GameState): TeamId {
   const play = s.play
@@ -74,7 +90,7 @@ export function startBlocks(s: GameState): void {
     // Your assigned man first; anyone else only if he runs right into you. (A human's click reaches a
     // little further: whoever's in front of him.)
     const mine = b.ai.target >= 0 && !b.human ? s.players[b.ai.target] : null
-    if (mine && mine.team !== b.team && canBeBlocked(mine) && hypot2(mine.x - b.x, mine.z - b.z) < ENGAGE_DIST) {
+    if (mine && mine.team !== b.team && canBeBlocked(mine) && !runnerPast(s, b.team, mine) && hypot2(mine.x - b.x, mine.z - b.z) < ENGAGE_DIST) {
       b.engaged = mine.id
       mine.engaged = b.id
       b.engageT = mine.engageT = 0
@@ -82,7 +98,7 @@ export function startBlocks(s: GameState): void {
     }
     bestD = b.human ? HUMAN_BLOCK_REACH : mine ? 0.75 : ENGAGE_DIST
     for (const d of s.players) {
-      if (d.team === b.team || !canBeBlocked(d)) continue
+      if (d.team === b.team || !canBeBlocked(d) || runnerPast(s, b.team, d)) continue
       // Don't block a defender standing behind you (no blocks in the back).
       const dd = hypot2(d.x - b.x, d.z - b.z)
       if (dd >= bestD) continue
@@ -136,6 +152,11 @@ export function updateBlocks(s: GameState, dt: number, rng: RngState, humanMove:
     if (!d || d.team === b.team) continue
     if (!d.onField || d.downT > 0 || b.downT > 0) {
       release(s, b)
+      continue
+    }
+    // The runner is by him: let go (no holding a man who can't make the play any more).
+    if (runnerPast(s, b.team, d)) {
+      release(s, b, 0.25)
       continue
     }
     b.engageT += dt

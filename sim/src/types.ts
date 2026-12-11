@@ -440,7 +440,7 @@ export interface GameState {
     coach: string
     timer: number
   } | null
-  /** The human defense pressed Ready: the snap comes when `timer` runs out (a 3-second countdown). */
+  /** The human defense pressed Ready: the snap comes when `timer` runs out (a moment later, no countdown). */
   readyCountdown: boolean
   /** Overtime: which teams have had the ball (both must, unless a safety ends it). */
   ot: { poss: [boolean, boolean] } | null

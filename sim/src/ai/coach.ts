@@ -82,8 +82,29 @@ function pickMirror(s: GameState, rng: RngState): 1 | -1 {
   return random(rng) < 0.7 ? wide : (-wide as 1 | -1)
 }
 
+/** Is the human a receiver on the team calling this play? (Then the coach leans to the pass.) */
+function humanReceiverOnOffense(s: GameState): boolean {
+  const h = s.human
+  return !!h && h.team === s.sit.possession && h.offPos === 'WR'
+}
+
+/**
+ * With a human receiver the coach leans a little to the pass, and never calls a third run in a row
+ * outside the red zone (user request: a receiver who never sees the ball has nothing to play).
+ */
+export function receiverPassRate(s: GameState): number {
+  const base = passRate(s)
+  if (!humanReceiverOnOffense(s)) return base
+  if (s.sit.yardLine < 80) {
+    const mem = memory(s)[s.sit.possession]
+    const last2 = mem.slice(-2)
+    if (last2.length === 2 && last2.every((id) => PLAY_BY_ID[id]?.kind === 'run')) return 1
+  }
+  return Math.min(0.95, base + 0.08)
+}
+
 export function chooseOffense(s: GameState, rng: RngState): { id: string; mirror: 1 | -1 } {
-  const pass = random(rng) < passRate(s)
+  const pass = random(rng) < receiverPassRate(s)
   const candidates = offenseWeights(s, pass)
   const play = weighted(rng, candidates.length ? candidates : [[PLAYBOOK[0], 1]])
   const mem = memory(s)[s.sit.possession]
@@ -100,10 +121,11 @@ export function chooseOffense(s: GameState, rng: RngState): { id: string; mirror
 export function offerOffense(s: GameState, rng: RngState, coachId: string): string[] {
   const out = [coachId]
   const forms = new Set([PLAY_BY_ID[coachId]?.formation])
-  const rate = passRate(s)
+  const rate = receiverPassRate(s)
   const coachPass = PLAY_BY_ID[coachId]?.kind !== 'run'
   const wantPass = [!coachPass, random(rng) < rate]
   if (rate > 0.85) wantPass[0] = true
+  if (rate >= 1) wantPass[1] = true
   if (rate < 0.2) wantPass[0] = false
   for (const pass of wantPass) {
     const pool = offenseWeights(s, pass).filter(([p]) => !out.includes(p.id) && !forms.has(p.formation))

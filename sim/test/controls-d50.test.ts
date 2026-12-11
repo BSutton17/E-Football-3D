@@ -131,7 +131,7 @@ describe('interceptions', () => {
   it('an interception not returned for a score is a first down for the other team, never a kickoff', async () => {
     const { newGame, step, submitDecision } = await import('../src/index')
     let seen = 0
-    for (const seed of [2, 7]) {
+    for (const seed of [2, 7, 11, 13]) {
       const s = newGame({ seed, human: null, quarterSeconds: 300 })
       for (let i = 0; i < 60 * 60 * 60 && !s.over; i++) {
         if (s.decision) submitDecision(s, s.decision.options[0]!.id)
