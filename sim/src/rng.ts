@@ -39,6 +39,20 @@ export function gauss(r: RngState): number {
   return (random(r) + random(r) + random(r) + random(r) - 2) * 1.7320508
 }
 
+/**
+ * A repeatable rough-normal number from a list of integer keys (no generator state is advanced). Used
+ * for "sticky" noise, e.g. a QB's misread of one receiver that holds for half a second.
+ */
+export function hashGauss(...keys: number[]): number {
+  let h = 0x811c9dc5
+  for (const k of keys) {
+    h ^= k | 0
+    h = Math.imul(h, 0x01000193) >>> 0
+    h ^= h >>> 13
+  }
+  return gauss({ s: h || 1 })
+}
+
 /** Random integer in [0, n). */
 export function int(r: RngState, n: number): number {
   return Math.floor(random(r) * n)

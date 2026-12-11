@@ -34,7 +34,7 @@ export const ROUTE_DEF: Record<string, readonly RoutePoint[]> = {
   deep_cross: [[0, 10], [-18, 18]],
   texas: [[5, 3], [-3, 9]],
   // Screens and blocking.
-  slip: [[-0.5, -2.2], [5, -2], [6.5, -1.4]], // RB screen: sets, then slips outside the tackle behind the line
+  slip: [[-0.5, -2.2], [3.5, -2], [4.5, -1.4]], // RB screen: sets, then slips outside the tackle behind the line
   tunnel: [[0, 0.5], [-2.5, -1.5]], // WR tunnel screen: steps up, comes back inside behind the line
   bubble: [[2, -1], [4, -0.5]],
   block: [[0, 0]],

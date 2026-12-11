@@ -166,7 +166,8 @@ function zone(s: GameState, d: Player, qb: Player | undefined): void {
   if (!deep && t < 0.7 && d.pos === 'LB') {
     const back = s.players.find((p) => p.onField && p.team !== d.team && (p.ai.role === 'runner' || (p.pos === 'RB' && hypot2(p.vx, p.vz) > 3 && (p.z - play.losZ) * dir < 0)))
     if (back && qb && hypot2(back.x - qb.x, back.z - qb.z) < 2.2) {
-      return steerTo(d, d.x, play.losZ + dir * 2.5, true)
+      // Flow with the back's first step (which is what a counter step exploits).
+      return steerTo(d, d.x + clamp(back.vx, -5, 5) * 0.5, play.losZ + dir * 2.5, true)
     }
   }
   let ax = d.ai.zoneX
@@ -182,7 +183,11 @@ function zone(s: GameState, d: Player, qb: Player | undefined): void {
     const rDepth = (r.z - play.losZ) * dir
     const zDepth = (d.ai.zoneZ - play.losZ) * dir
     if (deep && rDepth < zDepth - 8) continue
-    if (!deep && (rDepth > zDepth + 7 || rDepth < -1)) continue
+    // Hook and curl defenders "carry" a seam: a receiver running vertically through their area stays
+    // their problem until he's well past them (Cover 3 match rules, SCHEMES.md).
+    const vertical = (r.vz * dir) > 4.5 && Math.abs(r.vx) < 3
+    const carryRange = !deep && vertical && lateral < w ? 14 : 7
+    if (!deep && (rDepth > zDepth + carryRange || rDepth < -1)) continue
     const score = deep ? rDepth - lateral * 0.3 : -hypot2(r.x - d.ai.zoneX, r.z - d.ai.zoneZ)
     if (score > bestScore) {
       bestScore = score
@@ -194,10 +199,17 @@ function zone(s: GameState, d: Player, qb: Player | undefined): void {
     const rx = d.ai.memX + d.ai.memVx * 0.4
     const rz = d.ai.memZ + d.ai.memVz * 0.4
     if (deep) {
-      // Stay over the top: deeper than the deepest threat by a cushion, and work toward him laterally.
-      const depthNeed = (rz - play.losZ) * dir + 3.5
+      // Stay over the top: deeper than where the deepest threat will be in a second, by a cushion
+      // ("nobody gets deeper than me"), and work toward him laterally.
+      const vDeep = Math.max(0, d.ai.memVz * dir)
+      const depthNeed = (rz - play.losZ) * dir + vDeep * 0.6 + 3
       az = play.losZ + dir * Math.max((d.ai.zoneZ - play.losZ) * dir, depthNeed)
       ax = clamp(rx, d.ai.zoneX - w, d.ai.zoneX + w)
+    } else if ((rz - d.ai.zoneZ) * dir > 2 && d.ai.memVz * dir > 4.5) {
+      // Carry the seam: run with him from underneath and inside, so the throw has to go over me.
+      const qx = qb ? qb.x : s.sit.ballX
+      ax = rx + Math.sign(qx - rx) * 0.8
+      az = rz - dir * 1.2
     } else {
       // Wall him off: sit between him and the QB, within reach of my landmark.
       const qx = qb ? qb.x : s.sit.ballX
@@ -220,8 +232,12 @@ function zone(s: GameState, d: Player, qb: Player | undefined): void {
 /** The ball is in the air: break on it if I can get there, otherwise rally to where it's coming down. */
 function playBallInAir(s: GameState, d: Player): void {
   const ball = s.ball
-  const arr = predictArrival(ball)
-  if (!arr) return stand(d)
+  const low = predictArrival(ball)
+  if (!low) return stand(d)
+  // Aim where hands can first get to it (about head-high on the way down): a receiver in front
+  // catches it there, so a defender aiming at the waist-high spot would always be a yard long.
+  const high = ball.vy < 0 || ball.y > 2 ? predictArrival(ball, 2.1) : null
+  const arr = high && hypot2(high.x - d.x, high.z - d.z) / Math.max(3, topSpeed(d.r.speed)) < high.t + 0.2 ? high : low
   // Read the throw after a reaction delay (eyes on the QB see it sooner than eyes on a receiver).
   const react = reactionTime(d.r.awareness) * (d.ai.role === 'zone' ? 0.8 : 1.1)
   if (ball.airT < react) {
@@ -238,8 +254,10 @@ function playBallInAir(s: GameState, d: Player): void {
   if (tGet < arr.t + 0.35) {
     // I can get there: play the ball. Ball hawks (good hands, in front) try to catch it; otherwise swat.
     const intended = ball.intended >= 0 ? s.players[ball.intended] : null
-    const ahead = !intended || hypot2(arr.x - d.x, arr.z - d.z) < hypot2(arr.x - intended.x, arr.z - intended.z) - 0.3
-    d.catchIntent = ahead && d.r.catching >= 60 && tGet < arr.t - 0.1 ? 'catch' : 'swat'
+    const ahead = !intended || hypot2(arr.x - d.x, arr.z - d.z) < hypot2(arr.x - intended.x, arr.z - intended.z) - 1.2
+    // A tipped ball is anybody's: everyone tries to catch it.
+    const tipped = ball.touchedBy >= 0 && s.players[ball.touchedBy].team !== d.team
+    d.catchIntent = tipped || (ahead && d.r.catching >= 50 && tGet < arr.t - 0.2) ? 'catch' : 'swat'
     d.handsUp = arr.t < 0.5 || dist < 1.5
     return steerTo(d, arr.x, arr.z, true, 10)
   }

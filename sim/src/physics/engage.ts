@@ -110,7 +110,10 @@ export function updateBlocks(s: GameState, dt: number, rng: RngState, humanShed:
     const edge = ds / Math.max(20, bs)
     // Shed rate: about one shed every 3 s for an even pass-rush match; run defenders shed faster when
     // the ball carrier comes near (they're reading him and fighting to the ball).
-    let lambda = (pass ? 0.32 : 0.28) * edge * edge
+    // A pass-rush win takes setup (a hand fight, a counter move), so the chance builds over the first
+    // ~1.5 s in the block instead of being as likely in the first instant as later.
+    const setup = pass ? clamp((b.engageT - 0.35) / 1.2, 0, 1) * 1.4 : clamp((b.engageT - 0.2) / 0.8, 0, 1) * 1.25
+    let lambda = (pass ? 0.32 : 0.28) * edge * edge * setup
     if (carrier && carrier.team === b.team && hypot2(carrier.x - d.x, carrier.z - d.z) < 2.2) lambda *= 1.7
     if (help) lambda *= 0.5
     if (d.human && humanShed(d)) lambda *= 2.2

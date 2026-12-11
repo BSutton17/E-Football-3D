@@ -181,6 +181,7 @@ export function launchBall(b: Ball, qb: Player, v: { vx: number; vy: number; vz:
   b.airT = 0
   b.touchedBy = -1
   b.touchAt = 0
+  b.tips = 0
   b.batted = false
   b.wobble = clamp(wobble, 0, 1)
   b.intended = intended

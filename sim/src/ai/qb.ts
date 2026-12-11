@@ -8,6 +8,7 @@ import { BODY } from '../constants'
 import { clamp, hypot2 } from '../math'
 import { CATCH_HEIGHT, armSpeed, ballAt, releasePoint, solveLeadThrow } from '../physics/ball'
 import { topSpeed } from '../ratings'
+import { hashGauss } from '../rng'
 import type { GameState, Player } from '../types'
 import { reactionTime, sinceSnap, steerTo } from './common'
 import { PLAY_BY_ID } from '../plays/playbook'
@@ -143,8 +144,11 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
   if (call.kind === 'screen' && call.screen) {
     const r = receivers.find((x) => x.ai.role === 'screenTarget')
     if (r && t >= r.ai.ready) {
-      const plan = planThrow(s, qb, r, true)
-      if (plan.margin > -0.15 || t > r.ai.ready + 0.8 || pressure < 1.8) return { kind: 'throw', plan }
+      const quick = call.screen.target !== 'RB'
+      const plan = planThrow(s, qb, r, false)
+      // A quick screen goes as soon as he turns (the blockers are the point); a slow screen waits
+      // for the rush to clear.
+      if (quick || plan.margin > -0.15 || t > r.ai.ready + 0.8 || pressure < 1.8) return { kind: 'throw', plan }
     }
     if (pressure < 1.4) {
       const r2 = receivers.find((x) => x.ai.role === 'screenTarget')
@@ -177,7 +181,12 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
     // Out of range (or a moon ball): not a real option.
     const pe = predictReceiver(r, plan.T)
     if (hypot2(pe.x - qb.x, pe.z - qb.z) > 30 + qb.r.throwPower * 0.25 || plan.T > 2.9) continue
-    const pOpen = 1 / (1 + Math.exp(-(plan.margin + 0.33) / 0.09))
+    // What he THINKS the window is: a misread that holds for ~0.6 s, bigger for low awareness and
+    // with a rusher in his face. This is where interceptions come from (a throw into a window that
+    // wasn't there), not from a dice roll at the catch.
+    const misread = 0.03 + 0.13 * (1 - qb.r.awareness / 99)
+    const seen = plan.margin + hashGauss(play.noise, r.id, Math.floor(t / 0.6)) * misread * (pressure < 3 ? 1.6 : 1)
+    const pOpen = 1 / (1 + Math.exp(-(seen + 0.33) / 0.09))
     const depth = (pe.z - play.losZ) * dir
     const value = pOpen * (Math.max(1, depth + 2) + (depth >= s.sit.distance ? 4 : 0))
     if (value > bestValue) {
@@ -191,7 +200,7 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
   // Under real pressure: best available if it's not suicidal; else a mobile QB with a lane takes off;
   // a smart one throws it away; others hang on (and may take the sack).
   const lane = scrambleLane(s, qb)
-  if (pressure < 1.7 && t > 1.2) {
+  if (pressure < 2.4 && t > 1.0) {
     if (bestPlan && bestPlan.margin > -0.6) return { kind: 'throw', plan: bestPlan }
     if (lane && qb.r.speed >= 78) return { kind: 'scramble' }
     if (qb.r.awareness >= 60) return { kind: 'throwAway' }

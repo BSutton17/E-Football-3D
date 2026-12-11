@@ -166,6 +166,8 @@ export interface Ball {
   /** Last player whose hands touched it in the air (tips), and when (airT). */
   touchedBy: number
   touchAt: number
+  /** Times the ball has been tipped on this throw (after a few it's knocked down). */
+  tips: number
   /** Knocked down by a defender: it falls to the ground and can't be caught. */
   batted: boolean
   /** Visual spiral angle. */
@@ -236,6 +238,8 @@ export interface PlayState {
   lastHitT: number
   /** The QB pulled it down and ran (counts as a rush). */
   scramble: boolean
+  /** Seed for this play's perception noise (the QB's misreads), drawn once at line-up. */
+  noise: number
 }
 
 export interface Situation {

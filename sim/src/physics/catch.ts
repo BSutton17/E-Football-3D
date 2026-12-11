@@ -223,6 +223,8 @@ export function resolveContact(b: Ball, c: Contact, players: Player[], rng: RngS
     return 'glanced'
   }
   if (securesCatch(f.quality, p.r.catching, rng)) return 'caught'
-  deflect(b, c, false, rng)
+  // A juggle can go on once or twice; after that the ball ends up on the ground.
+  b.tips++
+  deflect(b, c, b.tips >= 3, rng)
   return 'tipped'
 }

@@ -62,10 +62,12 @@ const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.lengt
 export function summarize(rows: PlayRow[]) {
   const runs = rows.filter((r) => r.kind === 'run')
   const passes = rows.filter((r) => r.kind !== 'run')
-  const comp = passes.filter((r) => r.result !== 'incomplete' && r.result !== 'sack' && r.result !== 'int' && r.throwT >= 0)
+  // An interception ends as a tackle (or TD) of the returner, so find it by its event.
+  const isInt = (r: PlayRow) => r.result === 'int' || r.events.some((e) => e.startsWith('int'))
+  const comp = passes.filter((r) => r.result !== 'incomplete' && r.result !== 'sack' && !isInt(r) && r.throwT >= 0)
   const att = passes.filter((r) => r.throwT >= 0)
   const sacks = rows.filter((r) => r.result === 'sack')
-  const ints = rows.filter((r) => r.reason.includes('Intercept') || r.result === 'int')
+  const ints = rows.filter(isInt)
   const avg = (a: PlayRow[]) => (a.length ? a.reduce((x, r) => x + r.yards, 0) / a.length : 0)
   return {
     plays: rows.length,
@@ -74,12 +76,12 @@ export function summarize(rows: PlayRow[]) {
     runs: runs.length,
     passAtt: att.length,
     compPct: +(att.length ? (comp.length / att.length) * 100 : 0).toFixed(1),
-    ypa: +(att.length ? att.reduce((x, r) => x + (r.result === 'incomplete' ? 0 : r.yards), 0) / att.length : 0).toFixed(2),
+    ypa: +(att.length ? att.reduce((x, r) => x + (r.result === 'incomplete' || isInt(r) ? 0 : r.yards), 0) / att.length : 0).toFixed(2),
     sackPct: +((sacks.length / Math.max(1, passes.length)) * 100).toFixed(1),
     ints: ints.length,
     tds: rows.filter((r) => r.result === 'td').length,
     airAtCatch: +(mean(rows.filter((r) => !isNaN(r.airYdsAtCatch)).map((r) => r.airYdsAtCatch))).toFixed(1),
-    yac: +(mean(rows.filter((r) => !isNaN(r.airYdsAtCatch) && r.result !== 'int').map((r) => r.yards - r.airYdsAtCatch))).toFixed(1),
+    yac: +(mean(rows.filter((r) => !isNaN(r.airYdsAtCatch) && !isInt(r)).map((r) => r.yards - r.airYdsAtCatch))).toFixed(1),
     bigPlays20: rows.filter((r) => r.yards >= 20).length,
     results: rows.reduce<Record<string, number>>((m, r) => ((m[r.result] = (m[r.result] ?? 0) + 1), m), {}),
   }

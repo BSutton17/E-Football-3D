@@ -22,7 +22,7 @@ export function makePlayer(id: number, team: TeamId, unit: Unit, pos: Pos, num: 
 export function makeBall(): Ball {
   return {
     state: 'dead', carrier: -1, x: FIELD.CENTER_X, y: BALL.RADIUS, z: 60, vx: 0, vy: 0, vz: 0, thrower: -1,
-    forwardPass: false, airT: 0, touchedBy: -1, touchAt: 0, batted: false, spin: 0, wobble: 0, intended: -1,
+    forwardPass: false, airT: 0, touchedBy: -1, touchAt: 0, tips: 0, batted: false, spin: 0, wobble: 0, intended: -1,
   }
 }
 

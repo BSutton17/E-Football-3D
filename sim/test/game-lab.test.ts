@@ -28,4 +28,21 @@ describe('computer vs computer lab', () => {
       expect(sum.runs).toBeGreaterThan(40)
     }, 120000)
   }
+
+  // The user asked for screens that actually work: against the coach's mix of coverages, each screen
+  // should gain yards on average, not lose them.
+  for (const off of ['rbScreen', 'wrTunnel']) {
+    it(`${off} gains yards on average`, () => {
+      const rows = [3, 4].flatMap((seed) => runPlays(seed, 40, { forceOff: off }).rows)
+      const avg = rows.reduce((a, r) => a + r.yards, 0) / rows.length
+      if (process.env.LAB) console.log(off, rows.length, avg.toFixed(2))
+      expect(avg).toBeGreaterThan(1.5)
+    }, 60000)
+  }
+
+  it('interceptions happen, but rarely', () => {
+    const sum = summarize([1, 2, 3].flatMap((seed) => runPlays(seed, 200).rows))
+    expect(sum.ints).toBeGreaterThan(0)
+    expect(sum.ints / sum.passAtt).toBeLessThan(0.05)
+  }, 120000)
 })

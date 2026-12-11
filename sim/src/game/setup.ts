@@ -5,7 +5,7 @@ import { FIELD, RULES, absZ, hashSpot } from '../constants'
 import { baseState, blankAi, makePlayer } from '../factory'
 import { clamp } from '../math'
 import type { Pos } from '../ratings'
-import { range, type RngState } from '../rng'
+import { random, range, type RngState } from '../rng'
 import type { GameState, HumanSetup, PlayCall, Player, TeamId, Unit } from '../types'
 import { DEF_BY_ID, FRONT_ROLES, ZONES, deepSlide, type DefRole } from '../plays/defense'
 import { FORMATIONS, OL_SPOTS } from '../plays/formations'
@@ -312,7 +312,7 @@ export function setupPlay(s: GameState): void {
   s.play = {
     call, losZ, dir, snapT: -1, progressZ: losZ, passThrown: false, result: '', yards: 0, isRun: play.kind === 'run',
     isScreen: play.kind === 'screen', receivers: rec.slice(0, 5), carrier: -1, handedOff: false, sackT: 0, endZ: losZ,
-    endX: bx, reason: '', throwT: -1, catcher: -1, firstDown: false, turnover: false, tacklers: 0, lastHitT: -9, scramble: false,
+    endX: bx, reason: '', throwT: -1, catcher: -1, firstDown: false, turnover: false, tacklers: 0, lastHitT: -9, scramble: false, noise: (random(s.rng) * 0x7fffffff) | 0,
   }
   // Which player the human drives this play (−1 = on the sideline / not in this formation).
   s.humanId = s.players.find((p) => p.human && p.onField)?.id ?? -1

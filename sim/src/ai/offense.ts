@@ -2,7 +2,7 @@
 // blocking (zone steps, pullers, lead blocks), stalk blocks, the screen release, and the back's path to
 // the handoff. Ported in spirit from E-Football-Two systems/movement.js (getPassBlockTarget,
 // assignRunBlockers, getRunBlockTarget, getStalkBlockTarget).
-import { hypot2 } from '../math'
+import { clamp, hypot2 } from '../math'
 import { predictArrival } from '../physics/ball'
 import { cutRetention } from './routeRunning'
 import type { GameState, Player } from '../types'
@@ -135,9 +135,11 @@ export function thinkRunBlock(s: GameState, p: Player): void {
   const holeX = s.sit.ballX + (call.run?.hole ?? 0) * play.call.mirror
   const carrier = carrierOf(s)
   // Pullers: run flat behind the line to the hole, then up through it.
-  if (p.ai.flag === 1 && t < 1.3) {
+  const pullTgt = p.ai.target >= 0 ? s.players[p.ai.target] : null
+  const attack = pullTgt && hypot2(pullTgt.x - p.x, pullTgt.z - p.z) < 3.2
+  if (p.ai.flag === 1 && t < 1.3 && !attack) {
     const behind = play.losZ - dir * 1.4
-    if (Math.abs(p.x - holeX) > 1.2) return steerTo(p, holeX, behind, true)
+    if (Math.abs(p.x - holeX) > 2.0) return steerTo(p, holeX, behind, true)
     return steerTo(p, holeX, play.losZ + dir * 2, true)
   }
   p.ai.t -= 1 / 60
@@ -165,7 +167,9 @@ export function thinkScreenBlock(s: GameState, p: Player): void {
   const target = s.players.find((q) => q.onField && q.team === p.team && q.ai.role === 'screenTarget')
   const isTackle = p.ai.tag === 'OL0' || p.ai.tag === 'OL4'
   const rbScreen = call.screen?.target === 'RB'
-  const sellTime = p.ai.tag.startsWith('OL') ? 1.15 : 0.5
+  // A slow screen (to the back) sells pass so the rush runs past; a quick screen to a receiver is
+  // thrown right away, so linemen just jab and go block the second level.
+  const sellTime = !rbScreen ? (p.ai.tag.startsWith('OL') ? 0.35 : 0.15) : p.ai.tag.startsWith('OL') ? 0.95 : 0.5
   if (t < sellTime || (rbScreen && isTackle)) {
     if (p.ai.tag.startsWith('OL') || p.pos === 'TE' || p.pos === 'RB') {
       p.ai.role = 'passPro'
@@ -185,6 +189,15 @@ export function thinkScreenBlock(s: GameState, p: Player): void {
   if (!target) return stand(p)
   const carrier = carrierOf(s)
   const focus = carrier && carrier.team === p.team ? carrier : target
+  // Slow screen, ball not caught yet: the released linemen first get to their convoy spots, a wall
+  // just in front of where the back will catch it (inside, middle, outside).
+  if (rbScreen && p.ai.tag.startsWith('OL') && !(carrier && carrier.team === p.team && carrier.id === target.id)) {
+    const k = Number(p.ai.tag.slice(2)) - 2 // -2..2
+    const side = call.screen!.side * play.call.mirror
+    const sx = target.x + side * (1.5 - Math.abs(k) * 0.4) - side * 1.6 * (k * side > 0 ? 0 : 1) + k * 0.2
+    const sz = play.losZ + play.dir * (0.6 + Math.abs(k) * 0.3)
+    if (hypot2(sx - p.x, sz - p.z) > 1.2) return steerTo(p, sx, sz, true, 6)
+  }
   // Flat / alley / peel: pick the nearest defender to the focus who isn't already being blocked.
   const taken = new Set<number>()
   for (const q of s.players) if (q.onField && q.team === p.team && q.id !== p.id && q.ai.role === 'screenBlock' && q.ai.target >= 0) taken.add(q.ai.target)
@@ -194,6 +207,8 @@ export function thinkScreenBlock(s: GameState, p: Player): void {
     if (!d.onField || d.team === p.team || d.downT > 0) continue
     // Only defenders in front of the catcher (the rushers we let go are behind him: leave them).
     if ((d.z - focus.z) * play.dir < -0.5) continue
+    // On a quick screen the pass rushers are chasing the QB, not the play: leave them too.
+    if (!rbScreen && (d.ai.role === 'rush' || d.ai.role === 'blitz') && hypot2(d.x - focus.x, d.z - focus.z) > 6) continue
     const dd = hypot2(d.x - focus.x, d.z - focus.z) + (taken.has(d.id) ? 8 : 0)
     if (dd < bestD) {
       bestD = dd
