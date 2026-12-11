@@ -16,6 +16,9 @@ export function canBlock(s: GameState, p: Player): boolean {
   if (s.ball.state === 'held' && s.ball.carrier === p.id) return false
   const r = p.ai.role
   if (r === 'passPro' || r === 'runBlock' || r === 'screenBlock') return true
+  // Special teams: whoever's turn it is to block (see blockingTeam) — the kicker's protection before
+  // the kick, the return team after it. Not the man with the ball, and not a returner going for it.
+  if (r === 'special') return !p.ai.tag.startsWith('RET') && !p.human
   // Receivers block once a teammate has the ball past the line (or on a run).
   const c = s.ball.state === 'held' ? s.players[s.ball.carrier] : null
   return !!c && c.team === p.team && r !== 'qb' && (s.play?.isRun || s.play?.catcher === c.id || c.ai.role === 'screenTarget')
@@ -27,7 +30,13 @@ function canBeBlocked(d: Player): boolean {
 
 /** Which team is blocking this play: the offense, except on kick returns (the receiving team). */
 export function blockingTeam(s: GameState): TeamId {
-  return s.play?.blockTeam ?? s.sit.possession
+  const play = s.play
+  if (play && play.special && play.special !== 'two' && play.kickT >= 0 && play.special !== 'fg' && play.special !== 'xp') {
+    // The ball is away: the receiving team blocks for its returner (the user saw both teams just
+    // chasing the ball carrier on kickoffs, because only the kicking team could ever block).
+    return (1 - s.sit.possession) as TeamId
+  }
+  return play?.blockTeam ?? s.sit.possession
 }
 
 /** Start new engagements between blockers and defenders whose bodies meet. */

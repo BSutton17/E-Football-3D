@@ -191,7 +191,7 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
     const pOpen = 1 / (1 + Math.exp(-(seen + 0.33) / 0.09))
     const depth = (pe.z - play.losZ) * dir
     // A human receiver gets a slight edge (the user's request: don't force it, but favor him).
-    const value = pOpen * (Math.max(1, depth + 2) + (depth >= s.sit.distance ? 4 : 0)) * (r.human ? 1.15 : 1)
+    const value = Math.pow(pOpen, 1.6) * (Math.max(1, depth + 2) + (depth >= s.sit.distance ? 4 : 0)) * (r.human ? 1.15 : 1)
     if (value > bestValue) {
       bestValue = value
       bestPlan = plan
@@ -199,7 +199,7 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
     }
   }
   const want = Math.max(1.2, 10 - 3 * Math.max(0, t - 1.0)) * (pressure < 2.5 ? 0.5 : 1)
-  if (bestPlan && bestValue >= want && bestOpen > 0.3) return { kind: 'throw', plan: bestPlan }
+  if (bestPlan && bestValue >= want && bestOpen > 0.42) return { kind: 'throw', plan: bestPlan }
   // Under real pressure: best available if it's not suicidal; else a mobile QB with a lane takes off;
   // a smart one throws it away; others hang on (and may take the sack).
   const lane = scrambleLane(s, qb)

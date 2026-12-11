@@ -96,3 +96,30 @@ describe('run 2 controls and decisions', () => {
     expect(s.play?.special).toBe('punt')
   })
 })
+
+describe('special teams (D23)', () => {
+  it('the return team blocks on kickoffs (blocks happen once the ball is kicked)', () => {
+    let blocks = 0
+    for (const seed of [1, 2, 3]) {
+      const s = newGame({ seed, human: null, quarterSeconds: 300 })
+      // The opening kickoff.
+      for (let i = 0; i < 60 * 20 && !(s.phase === 'dead' && s.play?.special === 'kickoff' && s.play.result); i++) {
+        step(s, {}, DT)
+        if (s.phase === 'live' && s.play?.special === 'kickoff' && s.play.kickT >= 0) {
+          for (const p of s.players) if (p.onField && p.engaged >= 0 && p.team !== s.sit.possession) blocks++
+        }
+      }
+    }
+    expect(blocks).toBeGreaterThan(30)
+  })
+
+  it('the human is the returner when receiving and a gunner / cover man when kicking', () => {
+    const s = newGame({ seed: 12, human: { team: 0, offPos: 'WR', defPos: 'CB' }, quarterSeconds: 300 })
+    until(s, () => s.phase === 'presnap' && s.play?.special === 'kickoff')
+    const me = s.players[s.humanId]
+    expect(me).toBeDefined()
+    expect(me.human).toBe(true)
+    const receiving = s.human!.team !== s.sit.possession
+    expect(me.ai.tag).toBe(receiving ? 'RET' : 'COV3')
+  })
+})

@@ -22,7 +22,9 @@ import { flyBall, predictArrival, solveLaunch, CATCH_HEIGHT } from '../physics/b
 import { release, startBlocks, updateBlocks } from '../physics/engage'
 import { topSpeed, type Pos } from '../ratings'
 import { chance, gauss, range } from '../rng'
-import type { GameState, Player, Special, TeamId, Unit } from '../types'
+import type { GameState, Player, PlayerInput, Special, TeamId, Unit } from '../types'
+import { neutralInput } from '../types'
+import { applyHumanMovement } from '../human'
 import type { Inputs } from '../step'
 import { carrierOf, stand, steerTo } from '../ai/common'
 import { thinkCarrier } from '../ai/carrier'
@@ -50,12 +52,14 @@ interface Slot {
   z: number
 }
 
-/** Pick players for slots (never the human: he watches special teams, D20). */
-function fill(s: GameState, team: TeamId, unit: Unit, slots: Slot[], dirFace: 1 | -1): void {
+/** Pick players for slots. The human takes `humanTag` (returner or gunner, D23) and no other slot. */
+function fill(s: GameState, team: TeamId, unit: Unit, slots: Slot[], dirFace: 1 | -1, humanTag = ''): void {
   const used = new Set<number>()
   for (const sl of slots) {
     let p: Player | undefined
+    if (sl.tag === humanTag) p = s.players.find((q) => q.human && q.team === team && q.unit === unit)
     for (const pos of sl.pos) {
+      if (p) break
       p = s.players.filter((q) => q.team === team && q.unit === unit && !q.human && !used.has(q.id) && q.pos === pos).sort((a, b) => (a.stamina < 35 ? 1 : 0) - (b.stamina < 35 ? 1 : 0) || a.id - b.id)[0]
       if (p) break
     }
@@ -85,6 +89,11 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
   s.sit.ballX = bx
   for (const p of s.players) resetForPlay(p)
   const Z = (depth: number) => losZ - dir * depth // depth behind the ball for the kicking team
+  // The human on kickoffs and punts: the returner when receiving, a gunner when kicking (D23).
+  // Field goals and extra points he watches.
+  const hTeam = s.human ? s.human.team : -1
+  const hRecv = hTeam === recv ? 'RET' : ''
+  const hKick = hTeam === kicking ? (kind === 'punt' ? 'GUN_L' : kind === 'kickoff' || kind === 'onside' ? 'COV3' : '') : ''
 
   if (kind === 'punt') {
     const recvRoom = 100 - yl
@@ -96,7 +105,7 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
       { pos: ['WR'], tag: 'GUN_L', x: 5, z: Z(0.9) }, { pos: ['WR'], tag: 'GUN_R', x: FIELD.WIDTH - 5, z: Z(0.9) },
       { pos: ['FB', 'RB'], tag: 'PP', x: bx, z: Z(5.5) },
       { pos: ['P'], tag: 'P', x: bx, z: Z(PUNT_SNAP_DEPTH) },
-    ], dir)
+    ], dir, hKick)
     const back = Math.min(43, recvRoom - 4)
     fill(s, recv, 'D', [
       { pos: ['DE'], tag: 'R1', x: bx - 4, z: Z(-1) }, { pos: ['DT'], tag: 'R2', x: bx - 1.4, z: Z(-1) },
@@ -105,7 +114,7 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
       { pos: ['CB'], tag: 'JAM_L', x: 5, z: Z(-1.5) }, { pos: ['CB'], tag: 'JAM_R', x: FIELD.WIDTH - 5, z: Z(-1.5) },
       { pos: ['LB'], tag: 'MID_L', x: bx - 6, z: Z(-12) }, { pos: ['S'], tag: 'MID_R', x: bx + 6, z: Z(-12) },
       { pos: ['S', 'CB'], tag: 'RET', x: bx, z: Z(-back) },
-    ], (-dir) as 1 | -1)
+    ], (-dir) as 1 | -1, hRecv)
   } else if (kind === 'fg' || kind === 'xp') {
     fill(s, kicking, 'O', [
       { pos: ['T'], tag: 'OL0', x: bx - 2.6, z: Z(0.85) }, { pos: ['G'], tag: 'OL1', x: bx - 1.3, z: Z(0.85) },
@@ -133,7 +142,7 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
       const x = 4 + (i < 5 ? i : i + 1) * ((FIELD.WIDTH - 8) / 10)
       kickers.push({ pos: [...cov[i], 'LB', 'S', 'CB'], tag: 'COV' + i, x, z: onside ? Z(1) : losZ + dir * 25 })
     }
-    fill(s, kicking, 'D', kickers, dir)
+    fill(s, kicking, 'D', kickers, dir, hKick)
     const setupZ = losZ + dir * (onside ? 11 : 31) // receiving 34
     const blockers: Slot[] = []
     const bpos: Pos[][] = [['G'], ['T'], ['TE'], ['C'], ['FB'], ['TE'], ['G'], ['T'], ['WR']]
@@ -141,7 +150,7 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
     const deep = losZ + dir * (100 - yl - 6) // receiving 6
     blockers.push({ pos: ['RB'], tag: 'RET', x: FIELD.CENTER_X - 5, z: onside ? setupZ + dir * 12 : deep })
     blockers.push({ pos: ['RB', 'WR'], tag: 'RET2', x: FIELD.CENTER_X + 5, z: onside ? setupZ + dir * 12 : deep })
-    fill(s, recv, 'O', blockers, (-dir) as 1 | -1)
+    fill(s, recv, 'O', blockers, (-dir) as 1 | -1, hRecv)
   }
 
   const b = s.ball
@@ -164,7 +173,9 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
     special: kind, blockTeam: kicking, kickT: -1, kickOutcome: '', fairCatch: false, flags: [],
   }
   for (const p of s.players) if (p.onField) p.ai.role = 'special'
-  s.humanId = -1
+  const me = s.players.find((p) => p.human && p.onField)
+  s.humanId = me ? me.id : -1
+  if (me) me.ai.label = me.ai.tag === 'RET' ? 'Returner: catch it and go (Enter = fair catch on a punt)' : me.ai.tag.startsWith('GUN') ? 'Gunner: get down the field and make the tackle' : 'Cover the kick: stay in your lane, make the tackle'
 }
 
 // ── The kick play, tick by tick ────────────────────────────────────────────────────────────────────
@@ -348,6 +359,9 @@ function returnerFor(s: GameState): Player | null {
   if (!rets.length) return null
   const arr = b.state === 'air' ? predictArrival(b, CATCH_HEIGHT) : { x: b.x, z: b.z, t: 0 }
   if (!arr) return rets[0]
+  // A human returner is THE return man: the other deep man leaves it to him unless he's well away.
+  const h = rets.find((q) => q.human)
+  if (h && hypot2(h.x - arr.x, h.z - arr.z) < 9) return h
   return rets.reduce((a, q) => (hypot2(q.x - arr.x, q.z - arr.z) < hypot2(a.x - arr.x, a.z - arr.z) ? q : a))
 }
 
@@ -570,10 +584,15 @@ export function stepKickLive(s: GameState, inputs: Inputs, dt: number): void {
   for (const p of s.players) if (p.onField) tickMoves(p, dt)
   for (const p of s.players) {
     if (!p.onField || p.downT > 0) continue
+    if (p.human && p.id === s.humanId) {
+      const inp = inputs[p.id] ?? neutralInput(p.lookYaw)
+      humanKickTick(s, p, inp, dt)
+      continue
+    }
     brain(s, p, dt)
   }
   for (const p of s.players) {
-    if (!p.onField || p.engaged >= 0 || p.downT > 0) continue
+    if (!p.onField || p.engaged >= 0 || p.downT > 0 || (p.human && p.id === s.humanId)) continue
     locomote(p, p.ai.dvx, p.ai.dvz, p.ai.sprint, dt)
     p.sprinting = p.ai.sprint
     if (p.tracking && s.ball.state === 'air') faceToward(p, p.lookYaw, dt)
@@ -602,5 +621,44 @@ export function stepKickLive(s: GameState, inputs: Inputs, dt: number): void {
     tackles(s, inputs, s.rng)
     if (play.result) return
     whistles(s)
+  }
+}
+
+/** The human on a kick: runs with his own input; a returner's hands come up for the ball (click or auto
+ *  hands), and Enter (the hike key) signals a fair catch on a punt. */
+function humanKickTick(s: GameState, p: Player, input: PlayerInput, dt: number): void {
+  const play = s.play!
+  const b = s.ball
+  p.handsT = Math.max(0, p.handsT - dt)
+  if (input.click && b.state === 'air') p.handsT = 0.8
+  p.ai.dvx = input.moveX * 6
+  p.ai.dvz = input.moveZ * 6
+  const hasBall = b.state === 'held' && b.carrier === p.id
+  const dive = input.dive || (input.click && b.state !== 'air' && !hasBall)
+  if (p.engaged < 0) applyHumanMovement(p, dive === input.dive ? input : { ...input, dive }, dt)
+  else {
+    p.lookYaw = input.lookYaw
+    p.lookPitch = input.lookPitch
+  }
+  const receiving = p.team !== s.sit.possession
+  if (receiving && b.state === 'air') {
+    p.tracking = true
+    const arr = predictArrival(b, CATCH_HEIGHT)
+    const near = !!arr && hypot2(arr.x - p.x, arr.z - p.z) < 3.2 && arr.t < 0.9
+    const on = p.handsT > 0 || input.action || (input.autoHands && near)
+    p.catchIntent = on ? 'catch' : 'none'
+    p.handsUp = on
+    if (input.hike && play.special === 'punt' && !play.fairCatch) {
+      play.fairCatch = true
+      emit(s, 'message', p.id, -1, 'Fair catch signal')
+    }
+  } else if (receiving && b.state === 'loose') {
+    // A loose kickoff: run onto it to pick it up.
+    p.catchIntent = 'catch'
+    p.handsUp = false
+  } else {
+    p.catchIntent = 'none'
+    p.handsUp = false
+    p.tracking = false
   }
 }

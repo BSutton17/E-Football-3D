@@ -397,7 +397,11 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
       )}
       {!touch && locked && me && (
         <div className="keys-hint">
-          {me.ai.tag === 'QB' && me.team === off && !s.play?.passThrown
+          {special && special !== 'two'
+            ? me.ai.tag === 'RET'
+              ? `Click: catch · ${codeLabel(kb.sprint[0])} sprint · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])} juke · ${codeLabel(kb.hike[0])}: fair catch (punts)`
+              : `Get down the field · run into the returner to tackle · ${codeLabel(kb.sprint[0])} sprint`
+            : me.ai.tag === 'QB' && me.team === off && !s.play?.passThrown
             ? `Click to throw where you aim · ${codeLabel(kb.powerUp[0])}/${codeLabel(kb.powerDown[0])} or wheel: power`
             : me.engaged >= 0 && me.team !== off
               ? `Click: power · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])}: swim · double-tap: spin`
