@@ -24,7 +24,11 @@ export function applyHumanMovement(p: Player, input: PlayerInput, dt: number, fr
     mz /= m
   }
   p.sprinting = input.sprint && m > 0.1
-  const v = maxSpeed(p, p.sprinting)
+  // Running forward is fastest; a shuffle or a backpedal is slower (D50). With free look on, the hips
+  // turn to where he's running (the eyes stay where you look), so to run full speed in coverage you
+  // backpedal, then open your hips and look back.
+  const moveYaw = Math.atan2(mx, mz)
+  const v = maxSpeed(p, p.sprinting) * (m > 0.1 ? facingSpeedMult(p.yaw, moveYaw) : 1)
   if (input.spin !== 0) startSpin(p, input.spin)
   else if (input.juke !== 0) startJuke(p, input.juke)
   if (input.stiffArm) startStiffArm(p)
@@ -32,6 +36,20 @@ export function applyHumanMovement(p: Player, input: PlayerInput, dt: number, fr
   else if (input.jump) startJump(p)
   // Shift is held for a hard stop too (sprint + back = dig in), not only while there's room to sprint.
   locomote(p, mx * v, mz * v, input.sprint, dt, true)
-  // The body turns toward where the player looks (you can backpedal or shuffle while facing forward).
-  faceToward(p, p.lookYaw, dt)
+  // The body turns toward where the player looks (you can backpedal or shuffle while facing forward),
+  // or, with free look on, toward where he's running.
+  faceToward(p, input.freeLook && m > 0.1 ? moveYaw : p.lookYaw, dt)
+}
+
+/**
+ * Speed limit from the angle between the body's facing and the run direction (D50). Up to ~45° off is
+ * a normal run; side-on (a shuffle / crossover) is 70%; straight back (a backpedal) 62%. Defensive
+ * backs' backpedal is usually put at 60–70% of their sprint.
+ */
+export const DIRECTION_SPEED = { side: 0.7, back: 0.62, freeCos: 0.7 }
+export function facingSpeedMult(bodyYaw: number, moveYaw: number): number {
+  const c = Math.cos(moveYaw - bodyYaw)
+  if (c >= DIRECTION_SPEED.freeCos) return 1
+  if (c >= 0) return DIRECTION_SPEED.side + (1 - DIRECTION_SPEED.side) * (c / DIRECTION_SPEED.freeCos)
+  return DIRECTION_SPEED.side + (DIRECTION_SPEED.back - DIRECTION_SPEED.side) * -c
 }

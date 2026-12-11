@@ -14,6 +14,8 @@ import type { GameState, Player, TeamId } from '../types'
 export const HOLD_CHANCE = { pass: 0.0175, run: 0.01 }
 
 export const ENGAGE_DIST = 1.0
+/** How far a human's block click reaches (yd), to a man roughly in front of him (D50). */
+export const HUMAN_BLOCK_REACH = 1.7
 const SEP = 0.95
 
 /** Can this offensive player block right now? */
@@ -23,12 +25,14 @@ export const PUNT_WALL_DIST = 14
 export function canBlock(s: GameState, p: Player): boolean {
   if (!p.onField || p.downT > 0 || p.shedT > 0 || p.engaged >= 0) return false
   if (s.ball.state === 'held' && s.ball.carrier === p.id) return false
+  // A human blocks when he clicks (D50), not by walking into someone.
+  if (p.human && !(p.blockT > 0)) return false
   const r = p.ai.role
   if (r === 'passPro' || r === 'runBlock' || r === 'screenBlock') return true
   // Special teams: whoever's turn it is to block (see blockingTeam) — the kicker's protection before
   // the kick, the return team after it. Not the man with the ball, and not a returner going for it.
   if (r === 'special') {
-    if (p.ai.tag.startsWith('RET') || p.human) return false
+    if (p.ai.tag.startsWith('RET')) return false
     // A punt in the air: the jams end at the kick, and the return team only blocks near the returner
     // (setting up the wall), so the gunners can get down the field to make him fair catch it.
     const play = s.play
@@ -67,15 +71,16 @@ export function startBlocks(s: GameState): void {
     if (!canBlock(s, b)) continue
     let best: Player | null = null
     let bestD = ENGAGE_DIST
-    // Your assigned man first; anyone else only if he runs right into you.
-    const mine = b.ai.target >= 0 ? s.players[b.ai.target] : null
+    // Your assigned man first; anyone else only if he runs right into you. (A human's click reaches a
+    // little further: whoever's in front of him.)
+    const mine = b.ai.target >= 0 && !b.human ? s.players[b.ai.target] : null
     if (mine && mine.team !== b.team && canBeBlocked(mine) && hypot2(mine.x - b.x, mine.z - b.z) < ENGAGE_DIST) {
       b.engaged = mine.id
       mine.engaged = b.id
       b.engageT = mine.engageT = 0
       continue
     }
-    bestD = mine ? 0.75 : ENGAGE_DIST
+    bestD = b.human ? HUMAN_BLOCK_REACH : mine ? 0.75 : ENGAGE_DIST
     for (const d of s.players) {
       if (d.team === b.team || !canBeBlocked(d)) continue
       // Don't block a defender standing behind you (no blocks in the back).
@@ -84,6 +89,7 @@ export function startBlocks(s: GameState): void {
       const fx = Math.sin(b.yaw)
       const fz = Math.cos(b.yaw)
       if ((d.x - b.x) * fx + (d.z - b.z) * fz < -0.3 && b.ai.role !== 'passPro') continue
+      if (b.human && (d.x - b.x) * fx + (d.z - b.z) * fz < 0.2 * dd) continue
       bestD = dd
       best = d
     }
@@ -91,6 +97,7 @@ export function startBlocks(s: GameState): void {
       b.engaged = best.id
       best.engaged = b.id
       b.engageT = best.engageT = 0
+      b.blockT = 0
     }
   }
 }

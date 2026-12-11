@@ -312,6 +312,7 @@ export class InputManager {
     const cy = Math.cos(my)
     inp.moveX = f * sy - r * cy
     inp.moveZ = f * cy + r * sy
+    inp.freeLook = this.moveYaw !== null
     inp.sprint = this.down.has('sprint') || this.touchSprint
     inp.action = this.down.has('action')
     inp.action2 = this.down.has('action2')

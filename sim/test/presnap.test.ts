@@ -28,7 +28,9 @@ describe('pre-snap life', () => {
           if (!p.onField || p.team !== 1 || p.human || s.phase !== 'presnap') continue
           const st = start.get(p.id)!
           maxOff = Math.max(maxOff, Math.hypot(p.x - st.x, p.z - st.z))
-          expect((p.z - play.losZ) * play.dir).toBeGreaterThan(0.8)
+          // (Read the play live: a false start lines everyone up again with a new play.)
+          const pl = s.play!
+          expect((p.z - pl.losZ) * pl.dir).toBeGreaterThan(0.8)
         }
       }
       if (maxOff > 1) moved++

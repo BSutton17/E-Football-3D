@@ -82,7 +82,9 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     const humanQb = !kickPlay && hq && hq.ai.tag === 'QB' && hq.team === s.sit.possession
     const delay = !!humanQb && s.phaseT > PRESNAP_HUMAN_MAX && !inputs[hq!.id]?.hike
     // A human defender (or receiver) who's ready: a short countdown, then the snap.
-    if (!humanQb && !kickPlay && hq && hq.onField && inputs[hq.id]?.hike && !s.readyCountdown && s.timer > READY_COUNTDOWN) {
+    // Ready: the hike key, or a click (the mouse is locked to the view for everyone but the QB, D50).
+    const ready = !!inputs[hq?.id ?? -1]?.hike || !!inputs[hq?.id ?? -1]?.click
+    if (!humanQb && !kickPlay && hq && hq.onField && ready && !s.readyCountdown && s.timer > READY_COUNTDOWN) {
       s.readyCountdown = true
       s.timer = READY_COUNTDOWN
     }
@@ -432,7 +434,7 @@ export function finishPlay(s: GameState): void {
   // Turnovers (interceptions): the other team takes over where the return ended.
   if (play.turnover) {
     const ndir = (-dir) as 1 | -1
-    let yl = relYard(play.endZ, ndir)
+    let yl = clamp(Math.round(relYard(play.endZ, ndir)), 0, 99)
     if (yl <= 0) yl = 20 // touchback
     flip(s, yl)
     s.sit.ballX = clamp(play.endX, FIELD.HASH_LEFT, FIELD.HASH_RIGHT)

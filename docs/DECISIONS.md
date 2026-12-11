@@ -934,3 +934,81 @@ usually farther than that, so 55% of free-aim balls went to nobody, and nobody p
 
 On computer throws perturbed the same way, most of the remaining near misses were broken up by a
 defender.
+
+## D50: Click is the action (ready, block, tackle), dive on E, slower backpedal and shuffle, free look opens the hips (user requests)
+
+**Click to ready.** On desktop every position but QB has the mouse locked, so a click is the Ready
+signal before the snap. Enter still works too. The prompt reads "Click or Enter: Ready".
+
+**Click to block.** A human on offense no longer starts a block by walking into a man.
+- A click opens a 0.45 s block attempt that takes whoever is roughly in front of him within 1.7 yd
+  (`HUMAN_BLOCK_REACH` in `engage.ts`).
+- On a phone the action button reads BLOCK on blocking plays.
+- It also works when blocking for a kick returner, which humans couldn't do before.
+- On defense a click near the ball carrier (3.2 yd) is a diving tackle. Otherwise a click on defense
+  does nothing unless the ball is in the air (intercept; double-click swats).
+
+**Dive on E, free look on Q.** The user asked for dive on E, but E was free look (D44).
+- **Chosen:** swap the two. Q, the old dive key, sits next to E.
+- **Rejected:** E meaning both, depending on the situation. Divers and route runners are the same
+  people at the same moment.
+- Saved bindings still on the old defaults are migrated (keybinds v4). Custom bindings are left alone.
+  Both are rebindable in Settings.
+
+**Backpedal and shuffle are slower than running forward** (`facingSpeedMult` in `human.ts`). The limit
+depends on the angle between the body's facing and the run direction:
+
+| Running | Speed |
+|---|---|
+| Within ~45° of facing | 100% |
+| Side-on (shuffle) | 70% |
+| Straight back (backpedal) | 62% |
+
+DB backpedal speed is commonly put at 60–70% of sprint speed.
+- **Humans only.** Computer players already face the way they run. The exceptions (the QB's drop, a
+  zone defender squared to the QB at low speed) would get stuck slow without logic to open their hips.
+
+**Free look now turns the hips.** With free look on (Q on desktop, the LOOK toggle on a phone), the
+body turns to the run direction at the normal turn rate while the camera keeps looking where you
+aim. So in coverage you backpedal, then hit free look, and your hips come around. You run at full speed
+while still watching the QB. Every man or zone defender (linebackers too) gets free look now, not only
+CBs and safeties.
+
+**Tests:** `sim/test/controls-d50.test.ts` checks:
+- the backpedal is slower and free look lets you run at full speed;
+- the three braking modes (D46);
+- a human blocks only after a click.
+
+## D51: Kickoff landing spots, the real kicker on kickoffs, interception spot (user feedback)
+
+**Where kickoffs land.** The user's numbers, as `KICKOFF_LANDING` in `kicks.ts`:
+- 20% in the end zone (a big leg adds a few);
+- 1% outside the landing zone (short of the 20, or out of bounds);
+- 55% between the goal line and the 10;
+- 24% between the 10 and the 20.
+
+Measured over 400 kickoffs from the 35: 23% in the end zone, 51.5% at 0–10, 24% at 10–20, 1.5% outside.
+
+**Bug: a defender was kicking off.** Kickoffs fill from the defensive unit, but the kicker is listed with
+the offense, so the "K" slot fell back to any defender (kick power 30). Slots can now name their unit,
+and the real kicker kicks off.
+
+**"An interception put us in a kickoff": not reproduced.** I tracked every interception in 14 games: 8
+computer games and 6 with a bot human QB throwing free-aim balls, 20 interceptions in all. Each one ended
+in a first down for the intercepting team at the end of the return. A kickoff after an interception is
+correct in three cases:
+- a pick-six, after the try;
+- an interception on a two-point try;
+- one on the last play of the half.
+
+Found on the way: the spot after an interception wasn't rounded, so the ball could sit on a fractional
+yard line. It is now rounded. A regression test checks that an interception not returned for a score
+gives the other team first down, with no kickoff.
+
+**Test changes, honestly:**
+- **`presnap.test.ts`** checked the line of scrimmage of the play it started with. After a false start
+  that play is replaced, so the check was against the old line. It now reads the current play.
+- **The screen test in `game-lab.test.ts`** averaged 80 plays over 2 seeds. Per-seed averages swing
+  ±1.5 yd, and the new kickoffs changed which situations those seeds hit. Over 16 seeds the screen
+  averages about 1.9 yd now and about 2.1 before, so nothing changed. The test now uses 6 seeds (240
+  plays) and checks its stated goal, "gains yards on average, not loses them" (> 0.5 yd).

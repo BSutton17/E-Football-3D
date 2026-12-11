@@ -161,6 +161,7 @@ export function resetForPlay(p: Player): void {
   p.tracking = false
   p.charge = 0
   p.handsT = 0
+  p.blockT = 0
   p.swatT = 0
   p.rushCd = 0
   p.sprinting = false

@@ -51,20 +51,26 @@ interface Slot {
   tag: string
   x: number
   z: number
+  /** Take him from this unit instead (the kicker, listed with the offense, kicks off with the defense). */
+  unit?: Unit
 }
+
+/** Where kickoffs come down (D51): shares of all kicks. The rest (24%) land between the 10 and the 20. */
+export const KICKOFF_LANDING = { endZone: 0.2, outside: 0.01, inside10: 0.55, legShift: 0.3 }
 
 /** Pick players for slots. The human takes `humanTag` (returner or gunner, D23) and no other slot. */
 function fill(s: GameState, team: TeamId, unit: Unit, slots: Slot[], dirFace: 1 | -1, humanTag = ''): void {
   const used = new Set<number>()
   for (const sl of slots) {
     let p: Player | undefined
-    if (sl.tag === humanTag) p = s.players.find((q) => q.human && q.team === team && q.unit === unit)
+    const u = sl.unit ?? unit
+    if (sl.tag === humanTag) p = s.players.find((q) => q.human && q.team === team && q.unit === u)
     for (const pos of sl.pos) {
       if (p) break
-      p = s.players.filter((q) => q.team === team && q.unit === unit && !q.human && !used.has(q.id) && q.pos === pos).sort((a, b) => (a.stamina < 35 ? 1 : 0) - (b.stamina < 35 ? 1 : 0) || a.id - b.id)[0]
+      p = s.players.filter((q) => q.team === team && q.unit === u && !q.human && !used.has(q.id) && q.pos === pos).sort((a, b) => (a.stamina < 35 ? 1 : 0) - (b.stamina < 35 ? 1 : 0) || a.id - b.id)[0]
       if (p) break
     }
-    if (!p) p = s.players.find((q) => q.team === team && q.unit === unit && !q.human && !used.has(q.id))
+    if (!p) p = s.players.find((q) => q.team === team && q.unit === u && !q.human && !used.has(q.id))
     if (!p) continue
     used.add(p.id)
     p.onField = true
@@ -137,7 +143,8 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
   } else {
     // Kickoff (dynamic) and onside kick (traditional onside alignment: everyone near the ball).
     const onside = kind === 'onside'
-    const kickers: Slot[] = [{ pos: ['K'], tag: 'K', x: bx, z: Z(5) }]
+    // The kicker is listed with the offense; before this fix a defender kicked off (kick power 30).
+    const kickers: Slot[] = [{ pos: ['K'], tag: 'K', x: bx, z: Z(5), unit: 'O' }]
     const cov: Pos[][] = [['CB'], ['S'], ['LB'], ['CB'], ['S'], ['LB'], ['CB'], ['LB'], ['S'], ['CB']]
     for (let i = 0; i < 10; i++) {
       const x = 4 + (i < 5 ? i : i + 1) * ((FIELD.WIDTH - 8) / 10)
@@ -230,10 +237,26 @@ function kick(s: GameState, k: Player): void {
     target = { x: from.x + gauss(rng) * 4, y: 0, z: from.z + dir * range(rng, 10.5, 13) }
     T = 0.9
   } else {
-    // Kickoff: into the landing zone, near the goal line; a big leg puts some in the end zone.
+    // Kickoff (D51, the user's numbers): 20% into the end zone, 1% outside the landing zone (short of
+    // the 20 or out of bounds), and of the rest most between the goal line and the 10 rather than
+    // the 10 and the 20. A big leg shifts a few more into the end zone.
     const toGoal = 100 - yl
-    const land = toGoal - (6 + gauss(rng) * 5 - (pw - 0.8) * 15)
-    target = { x: FIELD.CENTER_X + gauss(rng) * 7, y: 0, z: from.z + dir * land }
+    const K = KICKOFF_LANDING
+    const ez = clamp(K.endZone + (pw - 0.8) * K.legShift, 0.05, 0.5)
+    const r = range(rng, 0, 1)
+    let recvYl: number // the receiving team's yard line where it lands (negative = in the end zone)
+    let x = FIELD.CENTER_X + gauss(rng) * 7
+    if (r < ez) recvYl = -range(rng, 0.5, 8)
+    else if (r < ez + K.outside) {
+      // A miss: short of the landing zone, or hooked out of bounds.
+      if (chance(rng, 0.5)) recvYl = range(rng, 21.5, 27)
+      else {
+        recvYl = range(rng, 3, 15)
+        x = chance(rng, 0.5) ? -2 : FIELD.WIDTH + 2
+      }
+    } else if (range(rng, 0, 1) < K.inside10 / (1 - K.endZone - K.outside)) recvYl = range(rng, 0.5, 10)
+    else recvYl = range(rng, 10, 19.5)
+    target = { x, y: 0, z: from.z + dir * (toGoal - recvYl) }
     T = 3.8 + gauss(rng) * 0.25
   }
   let v = solveLaunch(from.x, from.y, from.z, target.x, target.y, target.z, T)
@@ -680,7 +703,14 @@ function humanKickTick(s: GameState, p: Player, input: PlayerInput, dt: number):
   p.ai.dvx = input.moveX * 6
   p.ai.dvz = input.moveZ * 6
   const hasBall = b.state === 'held' && b.carrier === p.id
-  const dive = input.dive || (input.click && b.state !== 'air' && !hasBall)
+  // Click (D50): block for your returner, or dive at theirs when he's in reach. E is a plain dive.
+  p.blockT = Math.max(0, p.blockT - dt)
+  const c = carrierOf(s)
+  let dive = input.dive
+  if (input.click && b.state !== 'air' && !hasBall && c) {
+    if (c.team === p.team) p.blockT = 0.45
+    else if (hypot2(c.x - p.x, c.z - p.z) < 3.2) dive = true
+  }
   if (p.engaged < 0) applyHumanMovement(p, dive === input.dive ? input : { ...input, dive }, dt)
   else {
     p.lookYaw = input.lookYaw

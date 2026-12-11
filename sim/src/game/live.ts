@@ -111,6 +111,10 @@ function throwAway(s: GameState, p: Player, rng: RngState): void {
 /** A click opens the hands for this long: catching is forgiving on purpose (the user's call). */
 const HANDS_WINDOW = 0.8
 const SWAT_WINDOW = 0.6
+/** A click on offense looks for a man to block for this long (D50). */
+const BLOCK_WINDOW = 0.45
+/** A click on defense dives at the carrier when he's this close (yd). */
+const TACKLE_DIVE_REACH = 3.2
 
 function humanTick(s: GameState, p: Player, input: PlayerInput, dt: number, rng: RngState): void {
   const play = s.play!
@@ -120,6 +124,7 @@ function humanTick(s: GameState, p: Player, input: PlayerInput, dt: number, rng:
   const inAir = ball.state === 'air'
   p.handsT = Math.max(0, p.handsT - dt)
   p.swatT = Math.max(0, p.swatT - dt)
+  p.blockT = Math.max(0, p.blockT - dt)
   p.rushCd = Math.max(0, p.rushCd - dt)
   // For blocks, the human's push direction is his movement input.
   const v = 6
@@ -143,7 +148,9 @@ function humanTick(s: GameState, p: Player, input: PlayerInput, dt: number, rng:
       return
     }
   }
-  // The click: hands (ball in the air), double-click: swat (defense), otherwise a dive.
+  // The click (D50): hands (ball in the air), double-click: swat (defense). Otherwise, on offense it's a
+  // block (the man in front of you), on defense a diving tackle when the carrier is in reach. A plain
+  // dive is its own key (E).
   let dive = input.dive
   if (!canThrow && (input.click || input.dblClick)) {
     if (inAir && !hasBall) {
@@ -151,7 +158,13 @@ function humanTick(s: GameState, p: Player, input: PlayerInput, dt: number, rng:
         p.swatT = SWAT_WINDOW
         p.handsT = 0
       } else p.handsT = HANDS_WINDOW
-    } else if (input.click && !frozen) dive = true
+    } else if (input.click && !frozen && !hasBall) {
+      if (p.team === s.sit.possession) p.blockT = BLOCK_WINDOW
+      else {
+        const c = carrierOf(s)
+        if (c && c.team !== p.team && hypot2(c.x - p.x, c.z - p.z) < TACKLE_DIVE_REACH) dive = true
+      }
+    }
   }
   if (!frozen) applyHumanMovement(p, dive === input.dive ? input : { ...input, dive }, dt)
   else {

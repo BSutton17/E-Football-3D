@@ -52,7 +52,7 @@ export const DEFAULT_KEYBINDS: Keybinds = {
   right: ['KeyD', 'ArrowRight'],
   sprint: ['ShiftLeft', ''],
   jump: ['Space', ''],
-  dive: ['KeyQ', ''],
+  dive: ['KeyE', ''],
   jukeLeft: ['KeyZ', ''],
   jukeRight: ['KeyC', ''],
   stiffArm: ['KeyF', ''],
@@ -72,7 +72,7 @@ export const DEFAULT_KEYBINDS: Keybinds = {
   minimap: ['KeyM', ''],
   pause: ['Escape', 'KeyP'],
   timeout: ['KeyO', ''],
-  freeLook: ['KeyE', ''],
+  freeLook: ['KeyQ', ''],
 }
 
 export interface Settings {
@@ -133,7 +133,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const KEY = 'efb3d.settings.v1'
 /** Bumped when the default controls change in a way old saved bindings would fight (click-to-throw). */
-const KEYBINDS_VERSION = 3
+const KEYBINDS_VERSION = 4
 let current: Settings = load()
 const listeners = new Set<() => void>()
 
@@ -151,6 +151,11 @@ function load(): Settings {
       if (keybinds.action2[1] === 'KeyE') keybinds.action2 = [keybinds.action2[0], '']
       const used = (Object.keys(keybinds) as ActionId[]).some((id) => id !== 'freeLook' && keybinds[id].includes('KeyE'))
       keybinds.freeLook = used ? ['', ''] : ['KeyE', '']
+    }
+    // v4: dive moved to E and free look to Q (the user's call, D50) — only if they're still the defaults.
+    if (version < 4 && !fresh && keybinds.dive[0] === 'KeyQ' && keybinds.freeLook[0] === 'KeyE') {
+      keybinds.dive = ['KeyE', keybinds.dive[1]]
+      keybinds.freeLook = ['KeyQ', keybinds.freeLook[1]]
     }
     return { ...DEFAULT_SETTINGS, ...parsed, keybinds }
   } catch {

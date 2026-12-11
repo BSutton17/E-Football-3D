@@ -196,21 +196,30 @@ function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
   if (kick && !offense && ball.state !== 'held') {
     return [{ id: 'action', label: 'CATCH', cls: 'b-action' }, sprint, { id: 'jump', label: 'JUMP', cls: 'b-jump' }]
   }
-  // A teammate is returning it: block for him.
-  if (kick && ball.state === 'held' && ball.carrier >= 0 && s.players[ball.carrier]?.team === p.team) return [sprint]
+  // A teammate is returning it: block for him (tap BLOCK with a man in front of you, D50).
+  if (kick && ball.state === 'held' && ball.carrier >= 0 && s.players[ball.carrier]?.team === p.team) return [{ id: 'action', label: 'BLOCK', cls: 'b-action' }, sprint]
   // Free look toggle (D44) for route runners and cover men.
   const look: TouchButton = { id: 'freeLook', label: 'LOOK', cls: 'b-look' }
   if (offense) {
-    return [{ id: 'action', label: 'HANDS', cls: 'b-action' }, sprint, { id: 'jump', label: 'JUMP', cls: 'b-jump' }, { id: 'dive', label: 'DIVE', cls: 'b-dive' }, ...(p.ai.role === 'route' ? [look] : [])]
+    return [{ id: 'action', label: blockingNow(s, p) ? 'BLOCK' : 'HANDS', cls: 'b-action' }, sprint, { id: 'jump', label: 'JUMP', cls: 'b-jump' }, { id: 'dive', label: 'DIVE', cls: 'b-dive' }, ...(p.ai.role === 'route' ? [look] : [])]
   }
   return [
-    ...((p.pos === 'CB' || p.pos === 'S') && (p.ai.role === 'man' || p.ai.role === 'zone') ? [look] : []),
+    ...(p.ai.role === 'man' || p.ai.role === 'zone' ? [look] : []),
     { id: 'action', label: ball.state === 'air' ? 'PICK' : 'TACKLE', cls: 'b-action' },
     { id: 'action2', label: 'SWAT', cls: 'b-swat' },
     sprint,
     { id: 'jump', label: 'JUMP', cls: 'b-jump' },
     { id: 'dive', label: 'DIVE', cls: 'b-dive' },
   ]
+}
+
+/** On offense with a block to make (D50): a blocking assignment, or a teammate has the ball. */
+function blockingNow(s: GameState, p: Player): boolean {
+  if (s.ball.state === 'air') return false
+  const r = p.ai.role
+  if (r === 'passPro' || r === 'runBlock' || r === 'screenBlock') return true
+  const c = s.ball.state === 'held' ? s.players[s.ball.carrier] : null
+  return !!c && c.team === p.team && c.id !== p.id && (c.ai.tag !== 'QB' || !!s.play?.scramble)
 }
 
 export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => void }) {
@@ -380,7 +389,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
     if (touch) input.touchSprint = true
   }
   // Receivers on a route and DBs in coverage (D23): until someone has the ball after the throw.
-  const covering = !!me && me.team !== s.sit.possession && (me.pos === 'CB' || me.pos === 'S') && (me.ai.role === 'man' || me.ai.role === 'zone')
+  const covering = !!me && me.team !== s.sit.possession && (me.ai.role === 'man' || me.ai.role === 'zone')
   const runningRoute = !!me && me.ai.role === 'route' && me.team === s.sit.possession
   const carrierNow = s.ball.state === 'held' ? s.players[s.ball.carrier] : null
   const routing = s.phase === 'live' && !!me && (runningRoute || covering) &&
@@ -456,8 +465,8 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
               Ready
             </button>
           ) : (
-            // Desktop: the mouse is the view, so Ready is a key, not a button (D44).
-            <div className="ready-key">{codeLabel(kb.hike[0])}: Ready</div>
+            // Desktop: the mouse is the view, so Ready is a click (or a key), not a button (D44, D50).
+            <div className="ready-key">Click or {codeLabel(kb.hike[0])}: Ready</div>
           )}
           {!touch && <span className="ready-hint">Mouse: look around{me.team !== off ? ' · WASD to move' : ''}</span>}
         </div>
@@ -500,8 +509,10 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
             : me.engaged >= 0 && me.team !== off
               ? `Click: power · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])}: swim · double-tap: spin`
               : me.team === off
-                ? `Click: catch / dive · ${codeLabel(kb.sprint[0])} sprint · ${codeLabel(kb.back[0])} brake (+${codeLabel(kb.sprint[0])}: hard) · ${codeLabel(kb.freeLook[0])}: free look · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])} juke (double-tap spin) · ${codeLabel(kb.stiffArm[0])} stiff arm`
-                : `Run into the carrier to tackle · click: intercept / dive · double-click: swat · ${codeLabel(kb.back[0])} brake (+${codeLabel(kb.sprint[0])}: hard) · ${codeLabel(kb.freeLook[0])}: free look`}
+                ? blockingNow(s, me)
+                  ? `Click: block the man in front of you · ${codeLabel(kb.sprint[0])} sprint · ${codeLabel(kb.dive[0])} dive · ${codeLabel(kb.back[0])} brake`
+                  : `Click: catch · ${codeLabel(kb.dive[0])} dive · ${codeLabel(kb.sprint[0])} sprint · ${codeLabel(kb.back[0])} brake (+${codeLabel(kb.sprint[0])}: hard) · ${codeLabel(kb.freeLook[0])}: free look (hips turn, eyes stay) · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])} juke · ${codeLabel(kb.stiffArm[0])} stiff arm`
+                : `Run into the carrier or click near him to tackle · click: intercept · double-click: swat · ${codeLabel(kb.dive[0])} dive · ${codeLabel(kb.back[0])} backpedal · ${codeLabel(kb.freeLook[0])}: free look (open your hips)`}
         </div>
       )}
       {touch && !paused && !calling && s.phase !== 'over' && <TouchControls buttons={buttonsFor(s, me)} onPause={() => setPaused(true)} />}

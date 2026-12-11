@@ -38,12 +38,15 @@ export interface PlayerInput {
   passLob: boolean
   /** The player's Auto-hands setting: raise hands automatically for a catchable ball. */
   autoHands: boolean
-  /** The primary button was pressed this tick (an edge): throw (QB), hands / intercept, or dive. */
+  /** The primary button was pressed this tick (an edge): throw (QB), hands / intercept, block (offense),
+   *  tackle (defense, near the carrier), and Ready before the snap (D50). */
   click: boolean
   /** A double-click this tick: swat the ball (defense) when it's in the air. */
   dblClick: boolean
   /** The QB's throw power from the power bar, 0..1. */
   power: number
+  /** Free look is on (D50): the camera looks one way while the hips turn to where he runs. */
+  freeLook?: boolean
 }
 
 export function neutralInput(lookYaw = 0): PlayerInput {
@@ -176,6 +179,8 @@ export interface Player {
   handsT: number
   /** Seconds left in a human defender's swat window (double-click). */
   swatT: number
+  /** Seconds left in a human's block attempt (click on offense, D50): blocks only start while it's open. */
+  blockT: number
   /** Cooldown before a human lineman can try another pass-rush move. */
   rushCd: number
   ai: AiState
