@@ -166,7 +166,12 @@ function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
   const offense = p.team === s.sit.possession
   const sprint: TouchButton = { id: 'sprint', label: 'SPRINT', cls: 'b-sprint' }
   if (s.phase === 'presnap') {
-    if (p.ai.tag === 'QB' && offense) return [{ id: 'hike', label: 'HIKE', cls: 'b-hike' }]
+    if (p.ai.tag === 'QB' && offense) {
+      // The receivers' numbers too: double-tap a back's or tight end's to keep him in to block (D74).
+      const n = s.play && !s.play.special ? s.play.receivers.length : 0
+      const nums = [1, 2, 3, 4, 5].slice(0, n).map((i) => ({ id: ('pass' + i) as TouchButton['id'], label: String(i), cls: 'b-p' + i + ' b-q' + i }))
+      return [{ id: 'hike', label: 'HIKE', cls: 'b-hike' }, ...nums]
+    }
     // Defenders can move before the snap, sprinting too (D67).
     return !offense && s.play && !s.play.special ? [sprint] : []
   }
@@ -447,7 +452,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
       </div>
       {s.phase === 'presnap' && me?.ai.tag === 'QB' && me.team === off && !special && (
         <div className="callout">
-          {touch ? 'Tap HIKE · double-tap: hard count' : `Click or ${codeLabel(kb.hike[0])}: hike · double-click: hard count · mouse: look · ${codeLabel(kb.powerUp[0])}/${codeLabel(kb.powerDown[0])} or wheel: power`}
+          {touch ? "Tap HIKE · double-tap: hard count · double-tap a back's or TE's number: keep him in to block" : `Click or ${codeLabel(kb.hike[0])}: hike · double-click: hard count · mouse: look · ${codeLabel(kb.powerUp[0])}/${codeLabel(kb.powerDown[0])} or wheel: power · double-tap a back's or TE's pass key: keep him in to block`}
           {crowdPressure(s) > 0 && me.team === 1 && <span className="crowd-note">The road crowd is roaring: the hard count won't work</span>}
         </div>
       )}

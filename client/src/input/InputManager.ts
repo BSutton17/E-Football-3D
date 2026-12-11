@@ -37,6 +37,8 @@ export class InputManager {
   private passStart: number[] = [0, 0, 0, 0, 0]
   private passOut = 0
   private passLob = false
+  private keepOut = 0
+  private lastPassUp = [0, 0, 0, 0, 0]
   private clickEdge = false
   private dblEdge = false
   private lastClick = -1e9
@@ -272,9 +274,15 @@ export class InputManager {
     this.down.delete(a)
     const pi = PASS_ACTIONS.indexOf(a)
     if (pi >= 0 && this.passStart[pi] > 0) {
+      const now = performance.now()
       this.passOut = pi + 1
-      this.passLob = performance.now() - this.passStart[pi] >= LOB_HOLD_MS
+      this.passLob = now - this.passStart[pi] >= LOB_HOLD_MS
       this.passStart[pi] = 0
+      // A double-tap (D74): before the snap, keep that back or tight end in to block.
+      if (now - this.lastPassUp[pi] <= getSettings().doubleTapMs) {
+        this.keepOut = pi + 1
+        this.lastPassUp[pi] = 0
+      } else this.lastPassUp[pi] = now
     }
   }
 
@@ -304,6 +312,7 @@ export class InputManager {
       this.edges.clear()
       this.juke = this.spin = 0
       this.passOut = 0
+      this.keepOut = 0
       this.clickEdge = this.dblEdge = false
       return inp
     }
@@ -338,6 +347,7 @@ export class InputManager {
     inp.spin = this.spin
     inp.passTarget = this.passOut
     inp.passLob = this.passLob
+    inp.keepIn = this.keepOut
     inp.autoHands = getSettings().autoHands
     inp.click = this.clickEdge
     inp.dblClick = this.dblEdge
@@ -347,6 +357,7 @@ export class InputManager {
     this.juke = 0
     this.spin = 0
     this.passOut = 0
+    this.keepOut = 0
     this.clickEdge = this.dblEdge = false
     return inp
   }

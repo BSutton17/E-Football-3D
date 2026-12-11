@@ -1717,3 +1717,30 @@ trick the defense. This means run plays should also have the arrow to make it lo
 **Test:** pa-fake.test.ts: on PA Shot the tailback meshes with the QB, who still has the ball, on more
 than 85% of plays. The marker itself was checked in the browser (dev log: "RB #32 at 1.08 s", then
 "QB #7 at 2.03 s"; screenshots).
+
+## D74: The QB keeps a back or tight end in to block (user request)
+
+**The request:** "As QB, you should be able to tell your RB or TE to block by double tapping their
+number."
+
+**What I did:**
+- **Before the snap,** a double-tap of a pass slot's key (the window is the double-tap setting already
+  used for the hard count and spins) toggles that receiver between his route and "stay in and block".
+  On a phone the slot numbers show next to HIKE before the snap, laid out in their own block so they
+  don't cover HIKE or the power meter.
+- **Only running backs, fullbacks and tight ends,** and only on pass and play-action calls (on a run
+  or a screen everyone already has a job). Double-tapping a wide receiver does nothing.
+- **Double-tap again** to send him back out: his route is saved and put back exactly as it was.
+- A kept-in man pass-protects like any blocking back. His icon turns into a grey "BLK" badge, and a
+  message says "#88 Gesicki: stay in and block" (or "run your route").
+- A man defender whose man stays in already turns into a "green dog" and rushes (the existing
+  coverage rule), so keeping a man in buys a blocker but also brings a rusher.
+- **Before the snap only.** After the snap a single tap of a number throws the ball. Waiting to see
+  whether a second tap is coming would delay every throw, so I rejected that.
+
+**Rejected:** a separate "block" button per receiver (too many buttons on a phone), and holding the
+number key (it clashes with holding a pass key to aim).
+
+**Test:** keep-in.test.ts. A kept-in tight end becomes a pass protector and stays behind the line
+after the snap. Toggling again restores his route. A wide receiver can't be kept in. Browser
+screenshots (desktop and phone) show the BLK badge over the tight end and the message.

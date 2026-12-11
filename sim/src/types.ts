@@ -36,6 +36,9 @@ export interface PlayerInput {
   passTarget: number
   /** For icon passes: true = lob (touch), false = bullet. */
   passLob: boolean
+  /** Double-tap of a receiver's slot (1..5) before the snap: keep a back or tight end in to block, or
+   *  send him back out on his route (D74). 0 = none. */
+  keepIn: number
   /** The player's Auto-hands setting: raise hands automatically for a catchable ball. */
   autoHands: boolean
   /** The primary button was pressed this tick (an edge): throw (QB), hands / intercept, block (offense),
@@ -52,7 +55,7 @@ export interface PlayerInput {
 export function neutralInput(lookYaw = 0): PlayerInput {
   return {
     moveX: 0, moveZ: 0, lookYaw, lookPitch: 0, sprint: false, action: false, action2: false,
-    jump: false, dive: false, juke: 0, spin: 0, stiffArm: false, hike: false, hardCount: false, passTarget: 0, passLob: false,
+    jump: false, dive: false, juke: 0, spin: 0, stiffArm: false, hike: false, hardCount: false, passTarget: 0, passLob: false, keepIn: 0,
     autoHands: true, click: false, dblClick: false, power: 0.8,
   }
 }
@@ -311,6 +314,9 @@ export interface PlayState {
   tackler?: number
   /** Where a forward pass was thrown from, for the intentional-grounding call when it falls (D71). */
   throwFrom?: { x: number; z: number; inBox: boolean; pressured: boolean; receivers: { x: number; z: number }[] } | null
+  /** Backs and tight ends the human QB kept in to block (D74): their route, to restore on a second
+   *  double-tap. */
+  keptIn?: Record<number, { routeName: string; route: { x: number; z: number }[]; ready: number; label: string }>
   /** The human's answer to "accept or decline the penalty" (unset: not asked yet / the coach decides). */
   penaltyChoice?: 'accept' | 'decline'
 }

@@ -16,12 +16,13 @@ import type { Inputs } from '../step'
 import { coachCall, chooseDefense, chooseOffense, fourthDown, offerDefense, offerOffense } from '../ai/coach'
 import { DEF_BY_ID } from '../plays/defense'
 import { PLAY_BY_ID } from '../plays/playbook'
-import { attackDir, humanPlayer, setupPlay } from './setup'
+import { attackDir, humanPlayer, setupPlay, toggleKeepIn } from './setup'
 import { carryBall, snap, stepLive } from './live'
 import { setupKick, snapKick, stepKickLive } from './kicks'
 import { choosableFoul, enforceAfterPlay, foulName, preSnapFoul } from './penalties'
 import { hardCount, presnapLife } from './presnap'
 import { askDecision, humanDecides } from './decisions'
+import { tagOf } from '../teams/apply'
 import { afterWhistle } from './afterplay'
 
 const DEAD_TIME = 2.6
@@ -92,6 +93,13 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     if (!humanQb && !kickPlay && hq && hq.onField && ready && !s.readyCountdown && s.timer > READY_COUNTDOWN) {
       s.readyCountdown = true
       s.timer = READY_COUNTDOWN
+    }
+    // Double-tap a back's or tight end's number: keep him in to block, or send him back out (D74).
+    const keep = humanQb ? inputs[hq.id]?.keepIn ?? 0 : 0
+    if (keep > 0) {
+      const r = s.players[s.play?.receivers[keep - 1] ?? -1]
+      const done = toggleKeepIn(s, keep)
+      if (done && r) emit(s, 'message', r.id, -1, done === 'in' ? `${tagOf(r)}: stay in and block` : `${tagOf(r)}: run your route`)
     }
     // The hard count (double-tap hike): blitzers may show themselves; someone may jump.
     if (humanQb && s.play && inputs[hq.id]?.hardCount && (s.play.hardCounts ?? 0) < 2) {

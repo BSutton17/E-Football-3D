@@ -26,7 +26,7 @@ Ticked when it's built and verified, with its decision number.
 - [x] Intentional grounding: generous "receiver in the area": D71
 - [x] Computer defenders react to a QB scramble: D72
 - [x] Play action and runs: the carrier arrow moves to the back, then back to the QB on play action: D73
-- [ ] QB: double-tap a back's or tight end's number to keep him in to block
+- [x] QB: double-tap a back's or tight end's number to keep him in to block: D74
 - [ ] Receiver: click to call for the ball (50/75/95% by how open he is, 0.75 s between calls), told
       apart from a jam by context
 - [ ] DB: click to fight through a block

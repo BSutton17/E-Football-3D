@@ -33,11 +33,11 @@ function iconLabels(): string[] {
   })
 }
 
-function numberTexture(n: number | string): THREE.Texture {
+function numberTexture(n: number | string, fill = '#f2c81d'): THREE.Texture {
   const c = document.createElement('canvas')
   c.width = c.height = 64
   const g = c.getContext('2d')!
-  g.fillStyle = '#f2c81d'
+  g.fillStyle = fill
   g.beginPath()
   g.arc(32, 32, 28, 0, Math.PI * 2)
   g.fill()
@@ -69,6 +69,13 @@ export function PlayAids({ runner }: { runner: GameRunner }) {
       sp.renderOrder = 5
       return sp
     })
+    // A back or tight end kept in to block (D74): a grey "BLK" in place of his number.
+    const blk = [1, 2, 3, 4, 5].map(() => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberTexture('BLK', '#9a9a9a'), depthTest: false, transparent: true }))
+      sp.scale.set(0.9, 0.9, 1)
+      sp.renderOrder = 5
+      return sp
+    })
     const arcGeo = new THREE.BufferGeometry()
     arcGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ARC_N * 3), 3))
     const arc = new THREE.Line(arcGeo, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75 }))
@@ -76,17 +83,18 @@ export function PlayAids({ runner }: { runner: GameRunner }) {
     // Your route: a wide yellow band with an arrowhead (thin lines were hard to see, D23).
     const route = new Ribbon(ROUTE_N, '#f2c81d', 0.85)
     const group = new THREE.Group()
-    group.add(los, first, arc, route.mesh, ...icons)
-    return { group, los, first, icons, arc, route, labels: '1|2|3|4|5' }
+    group.add(los, first, arc, route.mesh, ...icons, ...blk)
+    return { group, los, first, icons, blk, arc, route, labels: '1|2|3|4|5' }
   }, [])
 
   useFrame(() => {
     const s = runner.state
-    const { los, first, icons, arc, route } = objs
+    const { los, first, icons, blk, arc, route } = objs
     const play = s.play
     const showLines = s.mode === 'game' && !!play && (s.phase === 'presnap' || s.phase === 'live' || s.phase === 'huddle')
     los.visible = first.visible = false
     for (const ic of icons) ic.visible = false
+    for (const ic of blk) ic.visible = false
     arc.visible = false
     route.hide()
     if (!showLines || !play) return
@@ -115,8 +123,9 @@ export function PlayAids({ runner }: { runner: GameRunner }) {
       play.receivers.forEach((id, i) => {
         const r = s.players[id]
         if (!r || !r.onField || i >= icons.length) return
-        icons[i].visible = true
-        icons[i].position.set(r.x, r.y + 2.75, r.z)
+        const ic = play.keptIn?.[id] ? blk[i] : icons[i]
+        ic.visible = true
+        ic.position.set(r.x, r.y + 2.75, r.z)
       })
     }
     // Your route, while it matters.

@@ -350,6 +350,36 @@ export function setupPlay(s: GameState): void {
 }
 
 /**
+ * The human QB's double-tap before the snap (D74): keep a back or tight end in to pass-protect, or send
+ * him back out on his route. Returns what happened, for the message ('' = not allowed).
+ */
+export function toggleKeepIn(s: GameState, slot: number): '' | 'in' | 'out' {
+  const play = s.play
+  if (!play || play.special || s.phase !== 'presnap') return ''
+  const call = PLAY_BY_ID[play.call.offense]
+  if (!call || call.kind === 'run' || call.kind === 'screen') return ''
+  const p = s.players[play.receivers[slot - 1] ?? -1]
+  if (!p || !p.onField || !(p.pos === 'RB' || p.pos === 'FB' || p.pos === 'TE')) return ''
+  play.keptIn ??= {}
+  const saved = play.keptIn[p.id]
+  if (saved) {
+    p.ai.role = 'route'
+    p.ai.routeName = saved.routeName
+    p.ai.route = saved.route
+    p.ai.ready = saved.ready
+    p.ai.label = saved.label
+    delete play.keptIn[p.id]
+    return 'out'
+  }
+  if (p.ai.role !== 'route') return ''
+  play.keptIn[p.id] = { routeName: p.ai.routeName, route: p.ai.route, ready: p.ai.ready, label: p.ai.label }
+  p.ai.role = 'passPro'
+  p.ai.route = []
+  p.ai.label = 'Stay in: pass protect'
+  return 'in'
+}
+
+/**
  * Pair man defenders with eligible receivers by minimum total cost (position fit + distance). Brute
  * force over permutations is fine at ≤ 6×6. Extra defenders become spies/robbers; extra receivers go
  * uncovered by man (zone players and the robber help). Ported idea: E-Football-Two `pairMan`.
