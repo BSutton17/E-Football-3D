@@ -41,7 +41,7 @@ export const ROUTE_DEF: Record<string, readonly RoutePoint[]> = {
 }
 
 /** Routes that stop at the last waypoint and settle (face the QB). Everything else keeps running. */
-export const SETTLE_ROUTES = new Set(['curl', 'comeback', 'hitch', 'check_down', 'flat', 'return', 'slip', 'tunnel', 'bubble', 'block', 'flare', 'swing', 'out', 'quick_out', 'drag', 'dig', 'texas', 'angle', 'delay', 'cross'])
+export const SETTLE_ROUTES = new Set(['curl', 'comeback', 'hitch', 'check_down', 'flat', 'return', 'slip', 'tunnel', 'bubble', 'block', 'flare', 'swing', 'out', 'quick_out', 'texas', 'angle', 'delay'])
 
 /** Routes the QB throws early (quick game) vs. late (deep). Seconds after the snap a route is "ready". */
 export const ROUTE_READY: Record<string, number> = {

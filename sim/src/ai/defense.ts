@@ -251,7 +251,7 @@ function playBallInAir(s: GameState, d: Player): void {
   d.lookYaw = Math.atan2(ball.x - d.x, ball.z - d.z)
   const dist = hypot2(arr.x - d.x, arr.z - d.z)
   const tGet = Math.max(0, dist - 0.8) / Math.max(3, topSpeed(d.r.speed))
-  if (tGet < arr.t + 0.35) {
+  if (tGet < arr.t + 0.12) {
     // I can get there: play the ball. Ball hawks (good hands, in front) try to catch it; otherwise swat.
     const intended = ball.intended >= 0 ? s.players[ball.intended] : null
     const ahead = !intended || hypot2(arr.x - d.x, arr.z - d.z) < hypot2(arr.x - intended.x, arr.z - intended.z) - 1.2

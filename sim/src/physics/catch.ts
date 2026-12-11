@@ -208,8 +208,11 @@ export function resolveContact(b: Ball, c: Contact, players: Player[], rng: RngS
   if (p.catchIntent === 'swat') {
     // Swatting needs eyes and timing too; a defender with his back turned flails.
     const skill = 0.55 + 0.45 * (clamp(p.r.coverage, 0, 99) / 99)
-    const q = (p.tracking ? 1 : 0.45) * (c.stretch < 0.8 ? 1 : 0.7) * skill
-    if (q > 0.45 + gauss(rng) * 0.15) {
+    // Reaching around a receiver who has the better position (closer to the ball) rarely works cleanly.
+    const rec = b.intended >= 0 ? players[b.intended] : null
+    const behindHim = !!rec && rec.team !== p.team && hypot2(rec.x - c.x, rec.z - c.z) + 0.3 < hypot2(p.x - c.x, p.z - c.z)
+    const q = (p.tracking ? 1 : 0.45) * (c.stretch < 0.8 ? 1 : 0.7) * skill * (behindHim ? 0.6 : 1)
+    if (q > 0.57 + gauss(rng) * 0.16) {
       deflect(b, c, true, rng)
       return 'swatted'
     }

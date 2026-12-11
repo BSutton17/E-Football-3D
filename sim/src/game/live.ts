@@ -353,6 +353,9 @@ function updateBall(s: GameState, dt: number, rng: RngState): void {
       play.carrier = p.id
       p.handsUp = false
       p.catchIntent = 'none'
+      // Securing the ball costs a step: the catch isn't made at full stride.
+      p.vx *= 0.72
+      p.vz *= 0.72
       if (p.team === s.sit.possession) {
         play.catcher = p.id
         s.stats.passComp[p.team]++

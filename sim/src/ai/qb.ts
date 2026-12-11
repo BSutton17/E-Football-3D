@@ -4,7 +4,7 @@
 // E-Football-Two lesson 10: the QB must read the same thing the outcome is decided on. Here the outcome
 // is the real ball flight, so the read SIMULATES THE ACTUAL THROW (same solver, same arm) and asks
 // whether any defender can get to the arrival point (or the ball's path) before the ball does.
-import { BODY } from '../constants'
+import { BODY, FIELD } from '../constants'
 import { clamp, hypot2 } from '../math'
 import { CATCH_HEIGHT, armSpeed, ballAt, releasePoint, solveLeadThrow } from '../physics/ball'
 import { topSpeed } from '../ratings'
@@ -181,6 +181,8 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
     // Out of range (or a moon ball): not a real option.
     const pe = predictReceiver(r, plan.T)
     if (hypot2(pe.x - qb.x, pe.z - qb.z) > 30 + qb.r.throwPower * 0.25 || plan.T > 2.9) continue
+    // Never lead a receiver out of bounds (or out the back of the end zone).
+    if (pe.x < 0.9 || pe.x > FIELD.WIDTH - 0.9 || pe.z < 0.5 || pe.z > FIELD.LENGTH - 0.5) continue
     // What he THINKS the window is: a misread that holds for ~0.6 s, bigger for low awareness and
     // with a rusher in his face. This is where interceptions come from (a throw into a window that
     // wasn't there), not from a dice roll at the catch.
@@ -188,7 +190,8 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
     const seen = plan.margin + hashGauss(play.noise, r.id, Math.floor(t / 0.6)) * misread * (pressure < 3 ? 1.6 : 1)
     const pOpen = 1 / (1 + Math.exp(-(seen + 0.33) / 0.09))
     const depth = (pe.z - play.losZ) * dir
-    const value = pOpen * (Math.max(1, depth + 2) + (depth >= s.sit.distance ? 4 : 0))
+    // A human receiver gets a slight edge (the user's request: don't force it, but favor him).
+    const value = pOpen * (Math.max(1, depth + 2) + (depth >= s.sit.distance ? 4 : 0)) * (r.human ? 1.15 : 1)
     if (value > bestValue) {
       bestValue = value
       bestPlan = plan

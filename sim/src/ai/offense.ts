@@ -2,7 +2,9 @@
 // blocking (zone steps, pullers, lead blocks), stalk blocks, the screen release, and the back's path to
 // the handoff. Ported in spirit from E-Football-Two systems/movement.js (getPassBlockTarget,
 // assignRunBlockers, getRunBlockTarget, getStalkBlockTarget).
+import { FIELD } from '../constants'
 import { clamp, hypot2 } from '../math'
+import { maxSpeed } from '../physics/locomotion'
 import { predictArrival } from '../physics/ball'
 import { cutRetention } from './routeRunning'
 import type { GameState, Player } from '../types'
@@ -250,29 +252,77 @@ export function thinkRoute(s: GameState, p: Player, dt: number): void {
       const last = route[route.length - 1]
       return steerTo(p, last.x, last.z - play.dir * 0.6, false)
     }
+    // Keep going the way the route ends, but never out of bounds: near the sideline, turn upfield.
     const a = route[route.length - 2] ?? { x: p.x, z: play.losZ }
     const b = route[route.length - 1]
     const d = hypot2(b.x - a.x, b.z - a.z) || 1
-    return steerTo(p, p.x + ((b.x - a.x) / d) * 5, p.z + ((b.z - a.z) / d) * 5, true, 9)
+    let ux = (b.x - a.x) / d
+    let uz = (b.z - a.z) / d
+    if ((p.x < 4 && ux < 0) || (p.x > FIELD.WIDTH - 4 && ux > 0)) {
+      ux = 0
+      uz = play.dir
+    }
+    const tx = Math.max(2, Math.min(FIELD.WIDTH - 2, p.x + ux * 5))
+    return steerTo(p, tx, p.z + uz * 5, true, 9)
   }
   const w = route[p.ai.wp]
+  const prev = p.ai.wp > 0 ? route[p.ai.wp - 1] : { x: p.ai.memX || p.x, z: p.ai.memZ || p.z }
+  const next = route[p.ai.wp + 1]
   const d = hypot2(w.x - p.x, w.z - p.z)
-  // Cut when close enough (sharper route runners cut closer to the point and keep more speed).
-  const thresh = 2.2 - (p.r.routeRunning / 99) * 1.8
-  if (d < Math.max(0.35, thresh) && p.ai.wp < route.length - 1) {
+  // The incoming leg's direction: a waypoint is done once he's level with it along that leg (a bump
+  // off the line doesn't send him back to touch the exact spot, which looked like a wrong route).
+  const segL = hypot2(w.x - prev.x, w.z - prev.z) || 1
+  const sx = (w.x - prev.x) / segL
+  const sz = (w.z - prev.z) / segL
+  const past = (p.x - w.x) * sx + (p.z - w.z) * sz
+  const thresh = 1.4 - (p.r.routeRunning / 99) * 1.0
+  if (d < Math.max(0.35, thresh) || past > -0.2) {
     p.ai.wp++
-    const keep = cutRetention(p.r.routeRunning)
-    p.vx *= keep
-    p.vz *= keep
-  } else if (d < 0.35) {
-    p.ai.wp++
+    if (next) {
+      const keep = cutRetention(p.r.routeRunning)
+      p.vx *= keep
+      p.vz *= keep
+    }
+    return thinkRouteAgain(s, p, dt)
   }
-  steerTo(p, w.x, w.z, true, 12)
-  void dt
+  // Sink the hips before a sharp break: slow down over the last couple of yards (better route runners
+  // keep more speed), then aim a little into the next leg so the cut is one smooth turn.
+  let v = maxSpeed(p, true)
+  let tx = w.x
+  let tz = w.z
+  if (next) {
+    const nL = hypot2(next.x - w.x, next.z - w.z) || 1
+    const nx = (next.x - w.x) / nL
+    const nz = (next.z - w.z) / nL
+    const cosT = sx * nx + sz * nz
+    const sharp = clamp((1 - cosT) / 1.5, 0, 1) // 0 straight … 1 = a 120°+ comeback
+    const corner = v * (1 - sharp * (0.62 - (p.r.routeRunning / 99) * 0.3))
+    const brake = 2.2
+    if (d < brake) v = corner + (v - corner) * (d / brake)
+    if (d < 1.2) {
+      tx = w.x + nx * (1.2 - d)
+      tz = w.z + nz * (1.2 - d)
+    }
+  }
+  const dx = tx - p.x
+  const dz = tz - p.z
+  const L = hypot2(dx, dz) || 1
+  p.ai.dvx = (dx / L) * v
+  p.ai.dvz = (dz / L) * v
+  p.ai.sprint = true
+}
+
+/** After reaching a waypoint, steer for the next one in the same tick. */
+function thinkRouteAgain(s: GameState, p: Player, dt: number): void {
+  if (p.ai.flag === 8) return
+  p.ai.flag = 8
+  thinkRoute(s, p, dt)
+  if (p.ai.flag === 8) p.ai.flag = 0
 }
 
 function settleRoute(name: string): boolean {
-  return ['curl', 'comeback', 'hitch', 'check_down', 'flat', 'return', 'slip', 'tunnel', 'bubble', 'flare', 'swing', 'out', 'quick_out', 'drag', 'dig', 'texas', 'angle', 'delay', 'cross'].includes(name)
+  // Crossers (drag, dig, cross) keep running across the field; these sit down in the open window.
+  return ['curl', 'comeback', 'hitch', 'check_down', 'flat', 'return', 'slip', 'tunnel', 'bubble', 'flare', 'swing', 'out', 'quick_out', 'texas', 'angle', 'delay'].includes(name)
 }
 
 /** Ball in the air: go get it if it's coming my way (or anyone's near me). */
