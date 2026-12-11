@@ -11,7 +11,7 @@ export function applyHumanMovement(p: Player, input: PlayerInput, dt: number, fr
   p.lookYaw = input.lookYaw
   p.lookPitch = clamp(input.lookPitch, -1.45, 1.45)
   if (frozen) {
-    locomote(p, 0, 0, false, dt)
+    locomote(p, 0, 0, false, dt, true)
     p.sprinting = false
     p.yaw = turnToward(p.yaw, p.lookYaw, 10 * dt)
     return
@@ -30,7 +30,8 @@ export function applyHumanMovement(p: Player, input: PlayerInput, dt: number, fr
   if (input.stiffArm) startStiffArm(p)
   if (input.dive) startDive(p, m > 0.1 ? Math.atan2(mx, mz) : p.lookYaw)
   else if (input.jump) startJump(p)
-  locomote(p, mx * v, mz * v, p.sprinting, dt)
+  // Shift is held for a hard stop too (sprint + back = dig in), not only while there's room to sprint.
+  locomote(p, mx * v, mz * v, input.sprint, dt, true)
   // The body turns toward where the player looks (you can backpedal or shuffle while facing forward).
   faceToward(p, p.lookYaw, dt)
 }

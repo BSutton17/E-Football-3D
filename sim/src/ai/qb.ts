@@ -5,7 +5,7 @@
 // is the real ball flight, so the read SIMULATES THE ACTUAL THROW (same solver, same arm) and asks
 // whether any defender can get to the arrival point (or the ball's path) before the ball does.
 import { BODY, FIELD } from '../constants'
-import { clamp, hypot2 } from '../math'
+import { clamp, hypot2, wrapAngle } from '../math'
 import { CATCH_HEIGHT, armSpeed, ballAt, releasePoint, solveLeadThrow } from '../physics/ball'
 import { topSpeed } from '../ratings'
 import { hashGauss } from '../rng'
@@ -116,6 +116,13 @@ export function rushArrival(s: GameState, qb: Player): number {
   return best
 }
 
+/** Point the QB's eyes at a receiver, kept within ~80° of straight downfield. */
+export function lookAtRead(qb: Player, r: Player, dir: 1 | -1): void {
+  const down = dir === 1 ? 0 : Math.PI
+  const want = Math.atan2(r.x - qb.x, r.z - qb.z)
+  qb.lookYaw = down + clamp(wrapAngle(want - down), -1.4, 1.4)
+}
+
 export type QbDecision = { kind: 'none' } | { kind: 'throw'; plan: ThrowPlan } | { kind: 'scramble' } | { kind: 'throwAway' }
 
 /** The computer QB's movement + decision for this tick (the caller executes a throw). */
@@ -185,12 +192,14 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
   let bestValue = -1
   let bestOpen = 0
   let clock = 0.55
+  let eyes: Player | null = null
   for (const r of receivers) {
     // Not open yet (route still developing)? Glance at the next one; come back to it later.
     if (t < r.ai.ready) continue
     const readyAt = Math.max(r.ai.ready, clock)
     if (t < readyAt) break
     clock = readyAt + readTime
+    eyes = r
     const deep = (r.ai.route.length ? (r.ai.route[r.ai.route.length - 1].z - play.losZ) * dir : 0) > 16
     let plan = planThrow(s, qb, r, false)
     if (deep && hypot2(r.x - qb.x, r.z - qb.z) > 14) {
@@ -217,6 +226,8 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
       bestOpen = pOpen
     }
   }
+  // Eyes (and shoulders, see live.ts) on the current read, never turned back toward his own goal.
+  if (eyes) lookAtRead(qb, eyes, dir)
   // A free rusher on the way: the hot read. Take what's there sooner (and a smart QB senses it sooner).
   // Some plays he's locked on his read and never feels the free man coming (more often for a low-
   // awareness QB): that's where most sacks come from. Decided once per play from its noise seed.

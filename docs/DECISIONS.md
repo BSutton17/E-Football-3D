@@ -797,3 +797,140 @@ right. It now agrees with the first-person view and the play art.
 **Fixed: the view kept the last play's facing.** The reset key was built from the snap time and the line
 of scrimmage. After an incompletion the next play lines up on the same spot, so the view wasn't reset.
 It now uses the play's own seed, so every play starts facing the line.
+
+## D45: Holding called half as often (user feedback)
+
+`HOLD_CHANCE` in `sim/src/physics/engage.ts` went from 0.035/0.02 (pass/run) to 0.0175/0.01. The chance
+applies each time a blocker is beaten. Measured over 1,200 computer plays (4 seeds): holding was called
+on 8.75% of plays (about 11 a game) before and 3.5% (about 4.5 a game) after. The NFL calls roughly 2–3
+offensive holds a game per team, so this is close.
+
+## D46: Deceleration: coast, brake, hard brake (user request)
+
+The request: "players should not stop on a dime. Holding S decelerates (good for comeback routes), and
+Shift + S decelerates faster but costs stamina."
+
+**Before:** any slow-down used one braking rate of 13–22 yd/s² (about 2 g), so a player at full speed
+stopped in about half a second.
+
+**Now:** there are four modes, chosen in `brakeModeFor` (`sim/src/physics/locomotion.ts`). The rates are
+in `sim/src/ratings.ts` and scale with the acceleration rating.
+
+| Mode | When (human) | Rate | Full speed to a stop |
+|---|---|---|---|
+| coast | no input, or easing from a sprint to a jog | 4–6 yd/s² | ~1.6–2.4 s |
+| brake | pulling back (S) | 7–11 | ~0.9–1.35 s |
+| cut | input 45–110° off the run direction | 11–17 | (sheds speed in a cut) |
+| hard | pulling back with sprint held (Shift+S) | 11–17, plus 12 stamina %/s | ~0.55–0.85 s |
+
+- **Why these numbers:** sports-science stop tests put athletes' average horizontal braking at about
+  5–10 m/s², which is 5.5–11 yd/s², with the best a little beyond.
+- **Cuts:** they keep the stronger rate so a hard cut at full speed still costs speed (an existing test
+  checks this). They don't cost stamina.
+- **Rejected: one slower rate for everything.** Cuts would have become wide arcs.
+- **Rejected: coasting for the computer players.** They always mean their stops, so they brake. They dig
+  in (hard) only when sprinting and reversing.
+- **Phone:** pulling the stick back is S. With the SPRINT toggle on, that is a hard stop.
+- **Fixed with it:** a human defender pre-snap could now slide past the neutral-zone limit (the old
+  limit assumed instant stops). He now stops asking to move a stopping distance early, with a hard clamp
+  at 0.6 yd.
+- **Effect on the computer game** (6 games): 3.50 rush yd/carry against 2.92 before; 71.8% completions
+  and 8.10 yd/att against 71.6% and 7.65.
+
+## D47: The computer QB drops back facing downfield and turns to throw (user feedback)
+
+The user: "The AI QB is just turned around."
+
+**The cause:** every computer player turned to face the way he was moving. On a drop the QB moves
+backwards, so he turned his back to the defense.
+
+**Now** (`stepLive` in `sim/src/game/live.ts` and `lookAtRead` in `sim/src/ai/qb.ts`):
+- A QB holding the ball faces his eyes' direction (`lookYaw`).
+- During the drop his eyes are straight downfield, so he backpedals.
+- In the pocket his eyes move to each read in his progression, kept within 80° of downfield.
+- In the throw wind-up he turns square to the target.
+
+**Rendering** (`client/src/render/Players.tsx`):
+- On the drop the QB stays tall: little lean, no shoulder swing.
+- Set in the pocket, he bounces lightly on his feet.
+- The throw loads the shoulders away from the target and rotates through, with the front foot stepping
+  at the target. The follow-through finishes across the body.
+- The ball comes up from the chest to behind the right ear during the wind-up (`Ball.tsx`).
+
+**Measured** (2 computer games): before, the QB faced away from downfield on 84.5% of the ticks he held
+the ball, and he faced the target on 0% of throw ticks. Now the numbers are 1.6% and 91%.
+
+## D48: Return blocking that blocks, and NFL-length punts (user feedback)
+
+The user: "During kickoffs, the receiving team will literally turn around to run to the ball carrier
+instead of blocking the kicking team."
+
+**The cause:** each blocker aimed for the point halfway between his man and the returner. With the
+returner 20–30 yd behind, that point was behind the blocker, so he turned and ran back.
+
+**Now** (`blockForReturn` in `sim/src/game/kicks.ts`, tuning in `RETURN_BLOCK`):
+- **Once the returner has the ball,** each blocker attacks his man. He meets him 0.8–2.5 yd on the
+  returner's side of where the man is.
+- **Choosing a man:** a tackler who has already run past the blocker is a poor choice (an extra cost of
+  10 in the pick), unless there's nobody else.
+- **Facing:** a blocker faces his man within 14 yd when closing or shuffling. On a long run back he
+  faces the way he runs.
+- **Before a punt comes down,** blockers run with the coverage and set up a wall at most 10 yd in front
+  of the catch. They may only engage within 14 yd of the returner (`PUNT_WALL_DIST` in `engage.ts`), so
+  the jams end at the kick.
+
+**Measured** (5 games, kickoff returns): blockers had their backs to the kicking team on 75.6% of
+unengaged ticks before and 11.4% after. Kickoff returns averaged 7.9 yd from the catch before and
+10.6–11.8 after.
+
+**Punt distance bug, found on the way:** the punt distance was measured from the punter, 15 yd behind
+the line, so gross punts averaged about 32 yd. It is now measured from the line of scrimmage, at 36 + 12
+× power (± 4.5) yd. A sample of punts from the 25 now averages about 43 yd gross; the NFL averages
+about 47.
+
+**Punt returns** (40 punts from the 25):
+
+| | Average return | Fair catches |
+|---|---|---|
+| Before | 5.0 yd | 15 of 40 |
+| Longer punts with attacking blockers | 17.2 yd | 0 |
+| With the wall and no downfield blocks | 9.8 yd | 7 of 40 |
+
+The NFL averages about 9–10 yd a punt return with a fair catch on 25–30% of punts.
+`RETURN_BLOCK.fairCatchRoom` (7 yd, was 4.5) is the threat distance at which the returner calls a fair
+catch.
+
+## D49: Receivers fight for imperfect balls (user feedback)
+
+The user: "Even if the ball is not a perfect ball, receivers should still try to work their way to catch
+the ball … they should not just give up."
+
+**The main cause was the human QB's free-aim throws.** The ball was assigned to the receiver standing
+within 6 yd of where it would come down at the moment of release. A receiver running onto a lead pass is
+usually farther than that, so 55% of free-aim balls went to nobody, and nobody played them.
+
+**The ball now goes to the receiver who can get to its path first** (`catchPoint` in
+`sim/src/ai/offense.ts`):
+- A receiver who can get there in time beats one who can't.
+- Among those, the one who gets his hands on it first wins.
+- Past 1.2 s late, it's nobody's ball.
+
+**When a receiver can't reach the planned catch spot** (`playTheBall`, tuning in `BALL_HAWK`):
+- He goes to the earliest point on the ball's path, at a catchable height (0.15–2.85 yd), that he can
+  still reach in time. That means coming back for an underthrow or changing direction.
+- If there's no such point, he runs flat out for the point he'd miss by the least. He lays out (dives)
+  when it's within reach in the last half second.
+- He jumps for a high ball at the last moment.
+- **A good ball** (he gets to the planned spot in time) is played exactly as before. Rethinking every
+  ball also cut off good lead throws: yards per attempt halved in the first try, so that version was
+  rejected.
+
+**Measured** with a bot QB throwing free-aim with ±7° aim and ±15% distance error (4 games):
+
+| | Balls assigned to nobody | Caught |
+|---|---|---|
+| Before | 54.6% | 31% |
+| After | 0% | 47% |
+
+On computer throws perturbed the same way, most of the remaining near misses were broken up by a
+defender.

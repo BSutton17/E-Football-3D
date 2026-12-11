@@ -500,8 +500,8 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
             : me.engaged >= 0 && me.team !== off
               ? `Click: power · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])}: swim · double-tap: spin`
               : me.team === off
-                ? `Click: catch / dive · ${codeLabel(kb.sprint[0])} sprint · ${codeLabel(kb.freeLook[0])}: free look · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])} juke (double-tap spin) · ${codeLabel(kb.stiffArm[0])} stiff arm`
-                : `Run into the carrier to tackle · click: intercept / dive · double-click: swat · ${codeLabel(kb.freeLook[0])}: free look`}
+                ? `Click: catch / dive · ${codeLabel(kb.sprint[0])} sprint · ${codeLabel(kb.back[0])} brake (+${codeLabel(kb.sprint[0])}: hard) · ${codeLabel(kb.freeLook[0])}: free look · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])} juke (double-tap spin) · ${codeLabel(kb.stiffArm[0])} stiff arm`
+                : `Run into the carrier to tackle · click: intercept / dive · double-click: swat · ${codeLabel(kb.back[0])} brake (+${codeLabel(kb.sprint[0])}: hard) · ${codeLabel(kb.freeLook[0])}: free look`}
         </div>
       )}
       {touch && !paused && !calling && s.phase !== 'over' && <TouchControls buttons={buttonsFor(s, me)} onPause={() => setPaused(true)} />}

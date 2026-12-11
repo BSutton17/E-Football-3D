@@ -7,10 +7,19 @@ import { clamp, hypot2 } from '../math'
 import { random, type RngState } from '../rng'
 import type { GameState, Player, TeamId } from '../types'
 
+/**
+ * Holding (tunable): the chance a beaten blocker grabs instead of letting go, which draws a flag.
+ * Halved from 0.035 / 0.02 at the user's request (was ~11 flags a game, D45).
+ */
+export const HOLD_CHANCE = { pass: 0.0175, run: 0.01 }
+
 export const ENGAGE_DIST = 1.0
 const SEP = 0.95
 
 /** Can this offensive player block right now? */
+/** How close to the returner (yd) the return team may block while a punt is in the air. */
+export const PUNT_WALL_DIST = 14
+
 export function canBlock(s: GameState, p: Player): boolean {
   if (!p.onField || p.downT > 0 || p.shedT > 0 || p.engaged >= 0) return false
   if (s.ball.state === 'held' && s.ball.carrier === p.id) return false
@@ -18,7 +27,17 @@ export function canBlock(s: GameState, p: Player): boolean {
   if (r === 'passPro' || r === 'runBlock' || r === 'screenBlock') return true
   // Special teams: whoever's turn it is to block (see blockingTeam) — the kicker's protection before
   // the kick, the return team after it. Not the man with the ball, and not a returner going for it.
-  if (r === 'special') return !p.ai.tag.startsWith('RET') && !p.human
+  if (r === 'special') {
+    if (p.ai.tag.startsWith('RET') || p.human) return false
+    // A punt in the air: the jams end at the kick, and the return team only blocks near the returner
+    // (setting up the wall), so the gunners can get down the field to make him fair catch it.
+    const play = s.play
+    if (play?.special === 'punt' && play.kickT >= 0 && s.ball.state === 'air' && p.team !== s.sit.possession) {
+      const ret = s.players.find((q) => q.onField && q.team === p.team && q.ai.tag === 'RET')
+      return !!ret && hypot2(ret.x - p.x, ret.z - p.z) < PUNT_WALL_DIST
+    }
+    return true
+  }
   // Receivers block once a teammate has the ball past the line (or on a run).
   const c = s.ball.state === 'held' ? s.players[s.ball.carrier] : null
   return !!c && c.team === p.team && r !== 'qb' && (s.play?.isRun || s.play?.catcher === c.id || c.ai.role === 'screenTarget')
@@ -158,7 +177,7 @@ export function updateBlocks(s: GameState, dt: number, rng: RngState, humanMove:
     }
     if (won || random(rng) < lambda * dt) {
       // Beaten: some blockers grab instead of letting go (holding). The flag flies; the defender stays held.
-      if (!play.special && play.flags.every((f) => f.kind !== 'hold') && random(rng) < (pass ? 0.035 : 0.02)) {
+      if (!play.special && play.flags.every((f) => f.kind !== 'hold') && random(rng) < (pass ? HOLD_CHANCE.pass : HOLD_CHANCE.run)) {
         play.flags.push({ kind: 'hold', team: b.team, spotZ: b.z, by: b.id })
         s.events.push({ seq: ++s.eventSeq, tick: s.tick, kind: 'penalty', a: b.id, b: b.team, text: 'FLAG' })
         continue

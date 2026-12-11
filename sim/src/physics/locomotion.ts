@@ -9,7 +9,7 @@
 //   • jukes, spins, stiff arms, jumps and dives are short, rating-gated moves.
 import { BODY, FIELD, GRAVITY } from '../constants'
 import { clamp, hypot2, turnToward, wrapAngle, yawOf } from '../math'
-import { accelK, brakeAccel, jogRecovery, lateralAccel, sprintDrain, topSpeed } from '../ratings'
+import { HARD_BRAKE_DRAIN, accelK, brakeAccel, coastDecel, hardBrakeAccel, jogRecovery, lateralAccel, sprintDrain, topSpeed } from '../ratings'
 import type { MoveKind, Player } from '../types'
 
 /** Fraction of top speed a player runs at without the sprint button. */
@@ -33,12 +33,34 @@ export function isAirborne(p: Player): boolean {
   return p.y > 0.001 || p.move === 'jump' || p.move === 'dive'
 }
 
+/** How a player sheds speed this tick (D46). A cut plants as hard as a hard stop (that's what makes a
+ *  sharp cut at full speed cost speed) but doesn't drain stamina. */
+export type BrakeMode = 'coast' | 'brake' | 'cut' | 'hard'
+
+/**
+ * How a player is slowing down, from what he asks for. A human who lets go eases down (coast), one
+ * who pulls back plants (brake) and with sprint held digs in (hard, costs stamina); a cut is a brake;
+ * easing off from a sprint to a jog is a coast. A computer player always means it: brake, cut, or hard
+ * when he's sprinting and reverses.
+ */
+export function brakeModeFor(p: Player, dvx: number, dvz: number, sprint: boolean, human: boolean): BrakeMode {
+  const s = hypot2(p.vx, p.vz)
+  const d = hypot2(dvx, dvz)
+  const cos = s > 0.01 && d > 0.01 ? (p.vx * dvx + p.vz * dvz) / (s * d) : 1
+  if (!human) return cos < -0.3 ? (sprint ? 'hard' : 'brake') : cos > 0.7 || d < 0.1 ? 'brake' : 'cut'
+  if (d < 0.1 * maxSpeed(p, false)) return 'coast'
+  if (cos < -0.3) return sprint ? 'hard' : 'brake'
+  return cos > 0.7 ? 'coast' : 'cut'
+}
+
 /**
  * Steer the player's velocity toward (dvx, dvz) for one tick, within his physical limits.
- * The desired vector's length is the desired speed (it is capped at what he can run).
+ * The desired vector's length is the desired speed (it is capped at what he can run). `human` picks
+ * the braking from his input (brakeModeFor); computer players brake as they mean to.
  */
-export function locomote(p: Player, dvx: number, dvz: number, sprint: boolean, dt: number): void {
+export function locomote(p: Player, dvx: number, dvz: number, sprint: boolean, dt: number, human = false): void {
   if (p.downT > 0 || isAirborne(p)) return
+  const mode = brakeModeFor(p, dvx, dvz, sprint, human)
   const vTop = maxSpeed(p, sprint)
   let dLen = hypot2(dvx, dvz)
   if (dLen > vTop) {
@@ -47,7 +69,7 @@ export function locomote(p: Player, dvx: number, dvz: number, sprint: boolean, d
     dLen = vTop
   }
   const k = accelK(p.r.acceleration)
-  const brake = brakeAccel(p.r.acceleration)
+  const brake = mode === 'hard' || mode === 'cut' ? hardBrakeAccel(p.r.acceleration) : mode === 'brake' ? brakeAccel(p.r.acceleration) : coastDecel(p.r.acceleration)
   let latA = lateralAccel(p.r.agility)
   // During a juke or spin the feet commit to the burst: the sideways velocity carries for the move.
   if (p.move === 'juke') latA *= 0.3
@@ -80,6 +102,8 @@ export function locomote(p: Player, dvx: number, dvz: number, sprint: boolean, d
       s2 = Math.min(along, s + gain)
     } else {
       s2 = Math.max(along, s - brake * dt)
+      // Digging in costs legs.
+      if (mode === 'hard' && s2 < s) p.stamina = Math.max(0, p.stamina - HARD_BRAKE_DRAIN * dt)
     }
     if (s2 < 0) s2 = 0
     const p2 = clamp(perp, -latA * dt, latA * dt)

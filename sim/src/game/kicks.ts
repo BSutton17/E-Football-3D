@@ -209,11 +209,13 @@ function kick(s: GameState, k: Player): void {
   let T: number
   const yl = relYard(from.z, dir)
   if (play.special === 'punt') {
-    const room = 100 - yl
-    let dist = 38 + pw * 10 + gauss(rng) * 4.5
+    // Gross distance is measured from the line of scrimmage, like the NFL's (≈ 45–48 yd average), not
+    // from the punter 15 yd behind it.
+    const room = 100 - relYard(play.losZ, dir)
+    let dist = 36 + pw * 12 + gauss(rng) * 4.5
     // Near midfield the punter aims to pin them inside the 10 instead of booming a touchback.
     if (dist > room - 6) dist = room - 8 + gauss(rng) * 4
-    target = { x: clamp(from.x + gauss(rng) * 5, 6, FIELD.WIDTH - 6), y: 0, z: from.z + dir * dist }
+    target = { x: clamp(from.x + gauss(rng) * 5, 6, FIELD.WIDTH - 6), y: 0, z: play.losZ + dir * dist }
     T = 3.7 + pw * 0.9 + gauss(rng) * 0.25
   } else if (play.special === 'fg' || play.special === 'xp') {
     const endLine = dir === 1 ? FIELD.LENGTH : 0
@@ -399,7 +401,7 @@ function returner(s: GameState, p: Player): void {
         if (!q.onField || q.team === p.team || q.downT > 0) continue
         threat = Math.min(threat, hypot2(q.x - arr.x, q.z - arr.z) - topSpeed(q.r.speed) * arr.t)
       }
-      if (threat < 4.5) {
+      if (threat < RETURN_BLOCK.fairCatchRoom) {
         play.fairCatch = true
         emit(s, 'message', p.id, -1, 'Fair catch signal')
       }
@@ -410,28 +412,58 @@ function returner(s: GameState, p: Player): void {
   steerTo(p, arr.x, arr.z, true, 1)
 }
 
-/** Return blocking: get between the nearest unblocked tackler and the returner. */
+/**
+ * Return blocking: pick the most dangerous tackler nobody has, and go AT him, meeting him a yard or two
+ * on the returner's side of where he is (the blocker stays between them by attacking, not by running
+ * back to the returner). A tackler who's already past him is someone else's problem unless there's
+ * nobody else. The blocker faces his man (see stepKickLive).
+ */
+export const RETURN_BLOCK = { meet: 0.18, meetMin: 0.8, meetMax: 2.5, pastPenalty: 10, faceWithin: 14, wall: 10, backpedalMax: 4.5, fairCatchRoom: 7 }
 function blockForReturn(s: GameState, p: Player, r: Player): void {
   if (p.engaged >= 0) return
   let best: Player | null = null
   let bestD = Infinity
   const taken = new Set<number>()
   for (const q of s.players) if (q.onField && q.team === p.team && q.id !== p.id && q.ai.target >= 0) taken.add(q.ai.target)
+  const myR = hypot2(p.x - r.x, p.z - r.z)
   for (const d of s.players) {
     if (!d.onField || d.team === p.team || d.downT > 0 || d.engaged >= 0) continue
-    const dd = hypot2(d.x - p.x, d.z - p.z) * 0.6 + hypot2(d.x - r.x, d.z - r.z) * 0.4 + (taken.has(d.id) ? 6 : 0)
+    const dr = hypot2(d.x - r.x, d.z - r.z)
+    const past = dr < myR - 2 ? RETURN_BLOCK.pastPenalty : 0
+    const dd = hypot2(d.x - p.x, d.z - p.z) * 0.6 + dr * 0.4 + (taken.has(d.id) ? 6 : 0) + past
     if (dd < bestD) {
       bestD = dd
       best = d
     }
   }
-  if (!best) return steerTo(p, r.x, r.z + s.play!.dir * -5, true)
+  if (!best) {
+    p.ai.target = -1
+    return steerTo(p, r.x, r.z + s.play!.dir * -5, true)
+  }
   p.ai.target = best.id
-  const ex = best.x - r.x
-  const ez = best.z - r.z
+  const ex = r.x - best.x
+  const ez = r.z - best.z
   const e = hypot2(ex, ez) || 1
-  const k = Math.max(0.5, Math.min(e - 0.9, e * 0.5)) / e
-  steerTo(p, r.x + ex * k, r.z + ez * k, true, 3)
+  if (carrierOf(s) !== r) {
+    // The ball isn't caught yet (a punt in the air): run with the coverage and set up the wall between
+    // him and the catch, no more than ~10 yd in front of it. (Engaging far downfield is how you get a
+    // block in the back, and it leaves the returner nobody in front of him.)
+    const k = Math.max(0.5, Math.min(e - 0.9, e * 0.5, RETURN_BLOCK.wall)) / e
+    return steerTo(p, r.x - ex * k, r.z - ez * k, true, 3)
+  }
+  // The return is on: go and hit him.
+  const m = clamp(e * RETURN_BLOCK.meet, RETURN_BLOCK.meetMin, RETURN_BLOCK.meetMax) / e
+  steerTo(p, best.x + ex * m, best.z + ez * m, true, 3)
+}
+
+/** A receiving-team player blocking for a return (has a man, isn't the returner or carrier). */
+function returnBlocker(s: GameState, p: Player): boolean {
+  const play = s.play!
+  if (p.team === s.sit.possession || play.kickT < 0 || p.ai.target < 0) return false
+  if (play.special === 'fg' || play.special === 'xp') return false
+  if (carrierOf(s) === p || p.ai.tag === 'RET' || p.ai.tag === 'RET2') return false
+  const m = s.players[p.ai.target]
+  return !!m && m.onField && m.team !== p.team
 }
 
 /** The ball during a kick play. */
@@ -602,7 +634,14 @@ export function stepKickLive(s: GameState, inputs: Inputs, dt: number): void {
     if (!p.onField || p.engaged >= 0 || p.downT > 0 || (p.human && p.id === s.humanId)) continue
     locomote(p, p.ai.dvx, p.ai.dvz, p.ai.sprint, dt)
     p.sprinting = p.ai.sprint
+    // A return blocker squares up to his man (shuffles and backpedals rather than turning his back).
+    const man = returnBlocker(s, p) ? s.players[p.ai.target] : null
+    const manD = man ? hypot2(man.x - p.x, man.z - p.z) : Infinity
     if (p.tracking && s.ball.state === 'air') faceToward(p, p.lookYaw, dt)
+    else if (man && manD < RETURN_BLOCK.faceWithin && (hypot2(p.vx, p.vz) < RETURN_BLOCK.backpedalMax || p.vx * (man.x - p.x) + p.vz * (man.z - p.z) > 0)) {
+      // Square to him when closing or shuffling; a long run back is run facing the way he goes.
+      faceToward(p, Math.atan2(man.x - p.x, man.z - p.z), dt * 1.5)
+    }
     else if (hypot2(p.vx, p.vz) > 0.6) faceVelocity(p, dt)
     if (!p.tracking) p.lookYaw = p.yaw
   }

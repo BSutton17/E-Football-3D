@@ -481,10 +481,19 @@ function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
   }
   if (carrying) {
     if (p.ai.tag === 'QB' && !s.play?.scramble && p.ai.role === 'qb') {
-      // Ball at the chest, both hands, eyes downfield.
+      // Ball at the chest, both hands, eyes downfield. On the drop he stays tall and backpedals on
+      // quick, short steps; set in the pocket he bounces lightly on his toes.
       tgt[F.tL] = tgt[F.tR] = 0.95
       tgt[F.elL] = tgt[F.elR] = 1.55
       tgt[F.abL] = tgt[F.abR] = -0.12
+      tgt[F.twist] = 0
+      if (back) tgt[F.lean] = 0.1
+      else if (speed < 0.6) {
+        const hop = Math.max(0, Math.sin(t * 9 + p.id))
+        tgt[F.kL] = 0.3 + hop * 0.15
+        tgt[F.kR] = 0.3 + (0.15 - hop * 0.15)
+        tgt[F.lean] = 0.12
+      }
     } else {
       // Tucked high and tight under the right arm.
       tgt[F.tR] = 0.35
@@ -501,6 +510,12 @@ function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
     tgt[F.tL] = 1.35
     tgt[F.elL] = 0.3
     tgt[F.lean] = 0.05 + u * 0.25
+    // Shoulders load away from the target, then rotate through; the front (left) foot steps at it.
+    tgt[F.twist] = -0.45 + u * 0.75
+    tgt[F.aL] = 0.15 + u * 0.3
+    tgt[F.aR] = -0.15 - u * 0.15
+    tgt[F.kL] = 0.25
+    tgt[F.kR] = 0.35
   }
   if (b.state === 'air' && b.thrower === p.id && b.airT < 0.15) follow[i] = 0.35
   if (follow[i] > 0) {
@@ -509,6 +524,9 @@ function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
     tgt[F.elR] = 0.25
     tgt[F.abR] = -0.45
     tgt[F.lean] = 0.32
+    tgt[F.twist] = 0.35
+    tgt[F.aL] = 0.45
+    tgt[F.aR] = -0.35
   }
   if (p.move === 'stiff') {
     tgt[F.tL] = 1.55

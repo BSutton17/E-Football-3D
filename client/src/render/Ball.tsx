@@ -53,6 +53,17 @@ export function Ball({ runner }: { runner: GameRunner }) {
     sh.visible = show && b.y > 0.2
     const p = runner.ballPos(tmp)
     m.position.set(p.x, p.y, p.z)
+    if (b.state === 'held' && b.carrier >= 0 && s.players[b.carrier].move === 'throw') {
+      // The wind-up: the ball comes up from the chest to behind the right ear (matches the arm in
+      // Players.tsx; the sim releases it from the release point either way).
+      const c = s.players[b.carrier]
+      const u = Math.min(1, c.moveT / 0.3)
+      const fx = Math.sin(c.yaw)
+      const fz = Math.cos(c.yaw)
+      m.position.x += (-fz * 0.3 - fx * 0.4) * u
+      m.position.z += (fx * 0.3 - fz * 0.4) * u
+      m.position.y += 0.6 * u
+    }
     if (b.state === 'air' || b.state === 'snap') {
       // Point the nose along the flight, spinning about it (a spiral; wobbly throws wobble).
       const sp = Math.hypot(b.vx, b.vy, b.vz)

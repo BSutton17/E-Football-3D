@@ -9,6 +9,7 @@ import { FIELD, RULES, relYard } from '../constants'
 import { emit } from '../events'
 import { clamp } from '../math'
 import { faceToward, integrate, locomote, tickMoves } from '../physics/locomotion'
+import { brakeAccel } from '../ratings'
 import { random } from '../rng'
 import type { GameState, PlayCall, PlayerInput, TeamId } from '../types'
 import type { Inputs } from '../step'
@@ -136,13 +137,22 @@ function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
         mx = inp.moveX * sp
         mz = inp.moveZ * sp
         // Depth on the defense's side of the ball; never closer than the neutral zone allows.
-        const depth = (p.z + mz * dt - s.play.losZ) * s.play.dir
+        // (He can't stop on a dime either, D46: stop asking to go forward a stopping distance early.)
+        const vIn = Math.max(0, -p.vz * s.play.dir)
+        const depth = (p.z + mz * dt - s.play.losZ) * s.play.dir - (vIn * vIn) / (2 * brakeAccel(p.r.acceleration))
         if (depth < 0.8 && mz * s.play.dir < 0) mz = 0
       }
     }
     // Computer defenders before the snap walk, shift and talk (presnapLife already moved them).
     if (!(p.team === lifeTeam && !p.human)) locomote(p, mx, mz, false, dt)
     integrate(p, dt, true)
+    if (p.human && p.id === s.humanId && s.phase === 'presnap' && s.play && p.team !== s.sit.possession && s.play.special === '') {
+      // Never into the neutral zone.
+      if ((p.z - s.play.losZ) * s.play.dir < 0.6) {
+        p.z = s.play.losZ + s.play.dir * 0.6
+        if (p.vz * s.play.dir < 0) p.vz = 0
+      }
+    }
     p.stamina = Math.min(100, p.stamina + 3 * dt)
   }
 }

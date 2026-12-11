@@ -4,8 +4,8 @@
 // assignRunBlockers, getRunBlockTarget, getStalkBlockTarget).
 import { FIELD } from '../constants'
 import { clamp, hypot2 } from '../math'
-import { maxSpeed } from '../physics/locomotion'
-import { predictArrival } from '../physics/ball'
+import { maxSpeed, startDive, startJump } from '../physics/locomotion'
+import { ballAt, predictArrival } from '../physics/ball'
 import { cutRetention } from './routeRunning'
 import type { GameState, Player } from '../types'
 import { carrierOf, free, sinceSnap, stand, steerTo } from './common'
@@ -345,6 +345,51 @@ function settleRoute(name: string): boolean {
   return ['curl', 'comeback', 'hitch', 'check_down', 'flat', 'return', 'slip', 'tunnel', 'bubble', 'flare', 'swing', 'out', 'quick_out', 'texas', 'angle', 'delay'].includes(name)
 }
 
+/** Tuning for playing a pass in the air (the user: "they should not just give up"). */
+export const BALL_HAWK = {
+  /** Highest ball he can catch on the run (with a jump); lowest he can scoop / dive under. */
+  highY: 2.85, standY: 2.25, lowY: 0.15,
+  /** Seconds to turn a full-speed run around (scaled by how far he has to turn). */
+  turnT: 0.45,
+  /** Dive when the ball is this close in time and he can't get there on his feet. */
+  diveT: 0.5, diveMax: 4.4,
+  /** How late (s) on the planned catch point still counts as "on time" (the estimate is rough). */
+  slack: 0.15,
+  /** Only lay out for a ball he'd miss on his feet by at least this much (s). */
+  diveLate: 0.12,
+}
+
+/** How long a player needs to get his hands to (x, z) from here, at full speed (rough, for planning). */
+export function timeToReach(p: Player, x: number, z: number): number {
+  const dx = x - p.x
+  const dz = z - p.z
+  const raw = hypot2(dx, dz)
+  const d = Math.max(0, raw - 0.6)
+  const v = maxSpeed(p, true)
+  const s = hypot2(p.vx, p.vz)
+  const cos = s > 0.5 && raw > 0.01 ? (p.vx * dx + p.vz * dz) / (s * raw) : 1
+  return d / (v * 0.92) + (1 - cos) * 0.5 * (s / v) * BALL_HAWK.turnT + 0.05
+}
+
+/**
+ * Where to play the ball: the EARLIEST point on its path, at a catchable height, that he can get to
+ * in time (attack the ball, come back for an underthrow). If there's none, the point he misses by the
+ * least: he keeps running for it and lays out at the end.
+ */
+export function catchPoint(ball: GameState['ball'], p: Player): { x: number; z: number; y: number; t: number; late: number } | null {
+  let fallback: { x: number; z: number; y: number; t: number; late: number } | null = null
+  for (let t = 1 / 30; t <= 4; t += 1 / 30) {
+    const q = ballAt(ball.x, ball.y, ball.z, ball.vx, ball.vy, ball.vz, t)
+    if (q.y < 0) break
+    if (q.y > BALL_HAWK.highY || q.y < BALL_HAWK.lowY) continue
+    const late = timeToReach(p, q.x, q.z) - t
+    const pt = { x: q.x, z: q.z, y: q.y, t, late }
+    if (late <= 0) return pt
+    if (!fallback || late < fallback.late) fallback = pt
+  }
+  return fallback
+}
+
 /** Ball in the air: go get it if it's coming my way (or anyone's near me). */
 export function playTheBall(s: GameState, p: Player): void {
   const ball = s.ball
@@ -358,12 +403,35 @@ export function playTheBall(s: GameState, p: Player): void {
     // Keep running the route (it may still be a decoy).
     return steerTo(p, p.x + p.vx * 0.3, p.z + p.vz * 0.3, true)
   }
-  // React to the throw after a beat, then track it and get under it.
+  // React to the throw after a beat, then track it and work to it: change direction, come back to it,
+  // or keep running and lay out. Never just stop and watch it go by.
   p.tracking = ball.airT > 0.12
   p.lookYaw = Math.atan2(ball.x - p.x, ball.z - p.z)
   p.catchIntent = 'catch'
-  p.handsUp = arr.t < 0.4 || d < 1.2
-  steerTo(p, arr.x, arr.z, true, 8)
+  // A good ball (he gets to where it comes down in time): run through the catch as thrown. Only a
+  // ball he can't get to that way is worth rethinking.
+  const onTime = timeToReach(p, arr.x, arr.z) - arr.t < BALL_HAWK.slack
+  const cp = ball.airT > 0.12 && !onTime ? catchPoint(ball, p) : null
+  if (!cp) {
+    p.handsUp = arr.t < 0.4 || d < 1.2
+    return steerTo(p, arr.x, arr.z, true, 8)
+  }
+  const cd = hypot2(cp.x - p.x, cp.z - p.z)
+  p.handsUp = cp.t < 0.4 || cd < 1.2
+  if (cp.late > 0) {
+    // Can't get there on his feet: full speed at it, and dive when it's close enough to reach.
+    const sp = Math.max(hypot2(p.vx, p.vz), 3.5) + 1.6
+    if (cp.late > BALL_HAWK.diveLate && cp.t < BALL_HAWK.diveT && cd < BALL_HAWK.diveMax && cd - 1.0 <= sp * cp.t + 0.3 && cp.y < 1.9) {
+      startDive(p, Math.atan2(cp.x - p.x, cp.z - p.z))
+      return
+    }
+    const ux = (cp.x - p.x) / (cd || 1)
+    const uz = (cp.z - p.z) / (cd || 1)
+    return steerTo(p, p.x + ux * 10, p.z + uz * 10, true)
+  }
+  // A high ball: go up for it at the last moment.
+  if (cp.y > BALL_HAWK.standY && cp.t < 0.22 && cd < 1.3) startJump(p)
+  steerTo(p, cp.x, cp.z, true, 8)
 }
 
 /** After a teammate catches it, block the nearest defender to him. */

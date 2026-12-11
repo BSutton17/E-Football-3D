@@ -21,8 +21,8 @@ import type { Inputs } from '../step'
 import { thinkCarrier } from '../ai/carrier'
 import { carrierOf, sinceSnap, stand, steerTo } from '../ai/common'
 import { thinkDefender } from '../ai/defense'
-import { thinkPassPro, thinkRoute, thinkRunBlock, thinkRunnerPreHandoff, thinkScreenBlock } from '../ai/offense'
-import { planThrow, pressureOn, thinkQb, type ThrowPlan } from '../ai/qb'
+import { catchPoint, thinkPassPro, thinkRoute, thinkRunBlock, thinkRunnerPreHandoff, thinkScreenBlock } from '../ai/offense'
+import { lookAtRead, planThrow, pressureOn, thinkQb, type ThrowPlan } from '../ai/qb'
 import { FORMATIONS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
 
@@ -64,20 +64,21 @@ export function executeThrow(s: GameState, qb: Player, plan: { vx: number; vy: n
 /** A human QB's free-aim throw: in the look direction, harder the longer the button was held. */
 function freeAimThrow(s: GameState, qb: Player, rng: RngState): void {
   const v = freeAimVelocity(qb.r.throwPower, qb.charge, qb.lookYaw, qb.lookPitch)
-  // Intended receiver (for the computer receivers to play the ball): closest to where it's coming down.
+  // Intended receiver (for the computer receivers to play the ball): whoever can get to it soonest
+  // (a receiver running onto a lead ball is often well away from where it comes down at the release).
   const from = releasePoint(qb)
   const probe = { ...s.ball, x: from.x, y: from.y, z: from.z, vx: v.vx, vy: v.vy, vz: v.vz }
-  const arr = predictArrival(probe)
   let target = -1
-  if (arr) {
-    let best = 6
-    for (const id of s.play!.receivers) {
-      const r = s.players[id]
-      const d = hypot2(r.x - arr.x, r.z - arr.z)
-      if (d < best) {
-        best = d
-        target = id
-      }
+  // Score: a receiver who can get there beats one who can't, and the first to get his hands on it wins.
+  let best = 1.2 // seconds late: past that it's nobody's ball
+  for (const id of s.play!.receivers) {
+    const r = s.players[id]
+    if (!r || !r.onField || r.downT > 0) continue
+    const cp = catchPoint(probe, r)
+    const score = cp ? (cp.late <= 0 ? cp.t - 10 : cp.late) : Infinity
+    if (score < best) {
+      best = score
+      target = id
     }
   }
   executeThrow(s, qb, v, target, rng)
@@ -215,6 +216,9 @@ function brain(s: GameState, p: Player, dt: number, rng: RngState): void {
       // Mid-throw: the arm comes through, then the ball is out (re-aimed at release, like a real QB).
       if (p.move === 'throw') {
         stand(p)
+        // Set the feet and turn the shoulders to the target through the wind-up.
+        const tr = s.players[p.ai.target]
+        if (p.ai.flag !== -2 && tr && tr.onField) lookAtRead(p, tr, play.dir)
         if (p.moveT >= throwWindup(p)) {
           endMove(p)
           if (p.ai.flag === -2) return throwAway(s, p, rng)
@@ -523,7 +527,11 @@ export function stepLive(s: GameState, inputs: Inputs, dt: number): void {
     locomote(p, p.ai.dvx, p.ai.dvz, p.ai.sprint, dt)
     p.sprinting = p.ai.sprint
     const facesQb = (p.ai.role === 'man' || p.ai.role === 'zone') && s.ball.state !== 'air' && !carrierOf(s)
-    if (facesQb && hypot2(p.vx, p.vz) < 6) faceToward(p, p.lookYaw, dt)
+    // A dropping / setting / throwing QB keeps his eyes and shoulders downfield (he backpedals or
+    // shuffles, never turns his back to the defense).
+    const pocketQb = p.ai.role === 'qb' && (s.ball.state === 'snap' || (s.ball.state === 'held' && s.ball.carrier === p.id))
+    if (pocketQb) faceToward(p, p.lookYaw, dt * 1.6)
+    else if (facesQb && hypot2(p.vx, p.vz) < 6) faceToward(p, p.lookYaw, dt)
     else if (p.tracking && s.ball.state === 'air') {
       // Run with the body, eyes over the shoulder; square up to the ball only for the last moment.
       const arr = predictArrival(s.ball)
@@ -531,7 +539,7 @@ export function stepLive(s: GameState, inputs: Inputs, dt: number): void {
       else faceVelocity(p, dt)
     }
     else faceVelocity(p, dt)
-    if (!p.tracking && !facesQb) p.lookYaw = p.yaw
+    if (!p.tracking && !facesQb && !pocketQb) p.lookYaw = p.yaw
   }
   startBlocks(s)
   updateBlocks(s, dt, rng, (d) => humanRushMove(inputs[d.id]))

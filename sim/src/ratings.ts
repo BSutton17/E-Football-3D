@@ -78,8 +78,18 @@ export const topSpeed = (speed: number) => 4.0 + r01(speed) * 5.5
  */
 export const accelK = (acceleration: number) => 1.1 + r01(acceleration) * 0.9
 
-/** How hard a player can brake, yd/s². */
-export const brakeAccel = (acceleration: number) => 13 + r01(acceleration) * 9
+/**
+ * Deceleration (D46: "players should not stop on a dime"), yd/s². Sports-science stop tests put
+ * athletes' average horizontal braking around 5–10 m/s² (≈ 5.5–11 yd/s²), the best a bit past that.
+ *   coast: let off the stick / keys — he eases down over ~1.5 s;
+ *   brake: plant and stop (S, or a cut) — about a second from full speed;
+ *   hard:  sprint + S — dig in and stop in ~0.6 s, at a cost in stamina (hardBrakeDrain).
+ */
+export const coastDecel = (acceleration: number) => 4 + r01(acceleration) * 2
+export const brakeAccel = (acceleration: number) => 7 + r01(acceleration) * 4
+export const hardBrakeAccel = (acceleration: number) => 11 + r01(acceleration) * 6
+/** Stamina lost per second of hard braking, in % of the bar (a full hard stop ≈ 6–8%). */
+export const HARD_BRAKE_DRAIN = 12
 
 /** Sideways (turning) acceleration a player's feet can produce, yd/s². Limits sharp cuts at speed. */
 export const lateralAccel = (agility: number) => 14 + r01(agility) * 12

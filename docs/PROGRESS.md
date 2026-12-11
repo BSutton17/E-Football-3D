@@ -11,6 +11,57 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-11 (late evening): Holding, deceleration, the computer QB, return blocking, receivers
+
+**Built** (details and numbers are in DECISIONS D45–D49):
+- **Holding** is called half as often: 3.5% of plays, against 8.75% before (D45).
+- **Deceleration** (D46):
+  - Letting go of the keys now coasts to a stop over about 2 s.
+  - S brakes (about 1 s).
+  - Shift+S is a hard stop (about 0.6 s) that costs stamina.
+  - Cuts still shed speed sharply.
+  - On a phone, pulling the stick back is S, and with SPRINT on it's a hard stop.
+  - The keys hint shows "S brake (+Shift: hard)".
+- **The computer QB** (D47):
+  - He drops back facing downfield, his eyes and shoulders follow his reads, and he squares up to the
+    target to throw.
+  - New animation: a tall drop, a pocket bounce, a shoulder load and turn-through with a step to the
+    target, and the ball up by the ear.
+- **Return blocking** (D48):
+  - After the catch, blockers go and hit the coverage men instead of turning to run back to the
+    returner.
+  - On punts they set up a wall before the catch and don't block downfield, so gunners still arrive and
+    fair catches happen.
+  - Also fixed: punts were measured from the punter, 15 yd deep, and are now about 43 yd gross (were
+    about 32).
+- **Receivers** (D49):
+  - Your free-aim throws now go to whoever can reach the ball first. Before, 55% of them were assigned to
+    nobody, so nobody played them.
+  - A receiver who can't make the planned spot comes back to the ball, changes direction, or runs and
+    dives. He jumps for high balls.
+
+**Checked:**
+- `npx tsc` passes for sim and client.
+- `npx vitest run`: 124 of 124 pass. Two tests failed along the way: net punt distance (punt returns got
+  longer) and the human pre-snap neutral zone (slower stops). Both were fixed in the code, not by
+  loosening the tests.
+- `npm run build` succeeds.
+- Each change was measured with throwaway sim scripts (numbers in DECISIONS), then the scripts were
+  deleted.
+- Screenshots (`scripts/drive-qbdrop.mjs`, side camera, desktop 1280×720 and phone 844×390), which I
+  looked at:
+  - the QB in profile facing downfield on the drop, ball at the chest;
+  - square to his target in the wind-up;
+  - the phone layout is unchanged.
+
+**Not checked or unfinished:**
+- I have no screenshot of the kickoff return blocking. In the run I captured, the human was the returner
+  and stood still, so the play ended at once. That fix is backed only by the sim numbers.
+- The braking feel hasn't been tried by hand in a browser: headless can't do pointer lock, so it is
+  only unit-tested and measured. The coast may feel floaty. The rates are in `sim/src/ratings.ts`
+  (`coastDecel`, `brakeAccel`, `hardBrakeAccel`, `HARD_BRAKE_DRAIN`).
+- Kickoff returns average about 11 yd from the catch. That is still short of the NFL's.
+
 ## 2026-12-11 (evening): Throw ×2, busier pre-snap defense, controls, Madden-style art
 
 **What was built:**
