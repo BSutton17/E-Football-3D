@@ -1,0 +1,224 @@
+// The computer QB: drop, read the progression, throw on time, check down under pressure, scramble when
+// the pocket collapses, or eat the sack.
+//
+// E-Football-Two lesson 10: the QB must read the same thing the outcome is decided on. Here the outcome
+// is the real ball flight, so the read SIMULATES THE ACTUAL THROW (same solver, same arm) and asks
+// whether any defender can get to the arrival point (or the ball's path) before the ball does.
+import { BODY } from '../constants'
+import { clamp, hypot2 } from '../math'
+import { CATCH_HEIGHT, armSpeed, ballAt, releasePoint, solveLeadThrow } from '../physics/ball'
+import { topSpeed } from '../ratings'
+import type { GameState, Player } from '../types'
+import { reactionTime, sinceSnap, steerTo } from './common'
+import { PLAY_BY_ID } from '../plays/playbook'
+import { FORMATIONS } from '../plays/formations'
+
+export interface ThrowPlan {
+  target: Player
+  vx: number
+  vy: number
+  vz: number
+  T: number
+  /** Seconds the nearest defender is late to the ball (positive = open). */
+  margin: number
+  lob: boolean
+}
+
+/** Predict where a receiver will be in t seconds: along his remaining route if he has one. */
+export function predictReceiver(r: Player, t: number): { x: number; z: number } {
+  const v = Math.max(2, hypot2(r.vx, r.vz))
+  const sp = Math.max(v, topSpeed(r.r.speed) * 0.92)
+  const route = r.ai.route
+  if (r.ai.role === 'route' || r.ai.role === 'screenTarget') {
+    let x = r.x
+    let z = r.z
+    let left = sp * t
+    for (let i = r.ai.wp; i < route.length && left > 0; i++) {
+      const w = route[i]
+      const d = hypot2(w.x - x, w.z - z)
+      if (d >= left) {
+        return { x: x + ((w.x - x) / d) * left, z: z + ((w.z - z) / d) * left }
+      }
+      left -= d
+      x = w.x
+      z = w.z
+    }
+    // Past the end: settle routes stop; others keep going the same way.
+    if (route.length >= 2 && left > 0 && r.ai.flag !== 9) {
+      const a = route[route.length - 2]
+      const b = route[route.length - 1]
+      const d = hypot2(b.x - a.x, b.z - a.z) || 1
+      const settles = isSettle(r)
+      if (!settles) return { x: x + ((b.x - a.x) / d) * left, z: z + ((b.z - a.z) / d) * left }
+    }
+    return { x, z }
+  }
+  return { x: r.x + r.vx * t, z: r.z + r.vz * t }
+}
+
+function isSettle(r: Player): boolean {
+  return ['curl', 'comeback', 'hitch', 'check_down', 'flat', 'return', 'slip', 'tunnel', 'bubble', 'flare', 'swing', 'out', 'quick_out', 'drag', 'dig', 'texas', 'angle', 'delay', 'cross'].includes(r.ai.routeName)
+}
+
+/**
+ * Plan a throw to `r` and measure the window: for each defender, how early or late can he get his
+ * hands to the ball's path? Returns the plan with margin (s) = min over defenders of (his arrival −
+ * the ball's arrival). Positive = open.
+ */
+export function planThrow(s: GameState, qb: Player, r: Player, lob: boolean): ThrowPlan {
+  const from = releasePoint(qb)
+  const plan = solveLeadThrow(from, (t) => predictReceiver(r, t), lob, armSpeed(qb.r.throwPower), CATCH_HEIGHT)
+  let margin = 3
+  const defenders = s.players.filter((p) => p.onField && p.team !== qb.team && p.downT <= 0)
+  // Sample the flight: the window is tightest near the catch, but a defender in the lane matters too.
+  for (const f of [0.35, 0.6, 0.8, 0.92, 1.0]) {
+    const t = plan.T * f
+    const b = ballAt(from.x, from.y, from.z, plan.vx, plan.vy, plan.vz, t)
+    if (b.y > BODY.SHOULDER + BODY.ARM + 0.9) continue // over everyone's hands (a jump adds ~0.8)
+    for (const d of defenders) {
+      if (d.engaged >= 0 && f < 0.6) continue
+      const reach = BODY.ARM + 0.35
+      const dist = Math.max(0, hypot2(d.x - b.x, d.z - b.z) - reach)
+      const tDef = dist / Math.max(3, topSpeed(d.r.speed)) + reactionTime(d.r.awareness)
+      margin = Math.min(margin, tDef - t)
+    }
+  }
+  return { target: r, vx: plan.vx, vy: plan.vy, vz: plan.vz, T: plan.T, margin, lob }
+}
+
+/** Distance from the QB to the nearest free rusher. */
+export function pressureOn(s: GameState, qb: Player): number {
+  let best = 99
+  for (const d of s.players) {
+    if (!d.onField || d.team === qb.team || d.downT > 0 || d.engaged >= 0) continue
+    best = Math.min(best, hypot2(d.x - qb.x, d.z - qb.z))
+  }
+  return best
+}
+
+export type QbDecision = { kind: 'none' } | { kind: 'throw'; plan: ThrowPlan } | { kind: 'scramble' } | { kind: 'throwAway' }
+
+/** The computer QB's movement + decision for this tick (the caller executes a throw). */
+export function thinkQb(s: GameState, qb: Player): QbDecision {
+  const play = s.play!
+  const call = PLAY_BY_ID[play.call.offense]
+  const t = sinceSnap(s)
+  const dir = play.dir
+  const f = FORMATIONS[call.formation]
+  const startZ = play.losZ - dir * f.qbDepth
+  // Runs: open up and meet the back at the mesh point (under centre: step back to ~3 yd).
+  if (call.kind === 'run') {
+    const side = Math.sign(call.run!.hole * play.call.mirror) || 1
+    const meshZ = f.underCenter ? play.losZ - dir * 3.0 : startZ
+    steerTo(qb, s.sit.ballX + side * 0.5, meshZ, true, 8)
+    qb.lookYaw = Math.atan2(side, 0)
+    return { kind: 'none' }
+  }
+  // Dropback (play action fakes toward the back first).
+  const dropZ = startZ - dir * call.drop
+  const fake = call.kind === 'pa' && t < 0.55
+  if (fake) steerTo(qb, s.sit.ballX + 0.8, startZ - dir * 1.2, false)
+  else if ((qb.z - dropZ) * dir > 0.3) steerTo(qb, qb.x, dropZ, true)
+  else {
+    // In the pocket: step up away from edge pressure, slide from interior pressure.
+    let px = 0
+    let pz = 0
+    for (const d of s.players) {
+      if (!d.onField || d.team === qb.team || d.downT > 0) continue
+      const dd = hypot2(d.x - qb.x, d.z - qb.z)
+      if (dd < 4.5 && d.engaged < 0) {
+        px -= (d.x - qb.x) / (dd * dd + 0.5)
+        pz -= (d.z - qb.z) / (dd * dd + 0.5)
+      }
+    }
+    steerTo(qb, qb.x + clamp(px * 5, -2.5, 2.5), qb.z + clamp(pz * 5, -2, 2) + dir * 0.3, false)
+  }
+  qb.lookYaw = dir === 1 ? 0 : Math.PI
+
+  if (play.passThrown || (qb.z - play.losZ) * dir > 0) return { kind: 'none' }
+  const pressure = pressureOn(s, qb)
+  const receivers = play.receivers.map((id) => s.players[id]).filter((r) => r && r.onField && r.downT <= 0)
+
+  // Screens: throw once the target is set and has room (blockers in front take care of the rest).
+  if (call.kind === 'screen' && call.screen) {
+    const r = receivers.find((x) => x.ai.role === 'screenTarget')
+    if (r && t >= r.ai.ready) {
+      const plan = planThrow(s, qb, r, true)
+      if (plan.margin > -0.15 || t > r.ai.ready + 0.8 || pressure < 1.8) return { kind: 'throw', plan }
+    }
+    if (pressure < 1.4) {
+      const r2 = receivers.find((x) => x.ai.role === 'screenTarget')
+      if (r2) return { kind: 'throw', plan: planThrow(s, qb, r2, true) }
+    }
+    return { kind: 'none' }
+  }
+  if (fake || t < 0.55) return { kind: 'none' }
+
+  // Progression: each read gets ~0.45–0.7 s (awareness) before the eyes move on.
+  const readTime = 0.75 - (qb.r.awareness / 99) * 0.3
+  // Each read is valued as (chance it's open) × (yards it gains, more past the sticks). The QB takes a
+  // throw when the value beats what he's waiting for, which drops as the play ages and the rush comes.
+  let bestPlan: ThrowPlan | null = null
+  let bestValue = -1
+  let bestOpen = 0
+  let clock = 0.55
+  for (const r of receivers) {
+    // Not open yet (route still developing)? Glance at the next one; come back to it later.
+    if (t < r.ai.ready) continue
+    const readyAt = Math.max(r.ai.ready, clock)
+    if (t < readyAt) break
+    clock = readyAt + readTime
+    const deep = (r.ai.route.length ? (r.ai.route[r.ai.route.length - 1].z - play.losZ) * dir : 0) > 16
+    let plan = planThrow(s, qb, r, false)
+    if (deep && hypot2(r.x - qb.x, r.z - qb.z) > 14) {
+      const lob = planThrow(s, qb, r, true)
+      if (lob.margin > plan.margin) plan = lob
+    }
+    // Out of range (or a moon ball): not a real option.
+    const pe = predictReceiver(r, plan.T)
+    if (hypot2(pe.x - qb.x, pe.z - qb.z) > 30 + qb.r.throwPower * 0.25 || plan.T > 2.9) continue
+    const pOpen = 1 / (1 + Math.exp(-(plan.margin + 0.33) / 0.09))
+    const depth = (pe.z - play.losZ) * dir
+    const value = pOpen * (Math.max(1, depth + 2) + (depth >= s.sit.distance ? 4 : 0))
+    if (value > bestValue) {
+      bestValue = value
+      bestPlan = plan
+      bestOpen = pOpen
+    }
+  }
+  const want = Math.max(1.2, 10 - 3 * Math.max(0, t - 1.0)) * (pressure < 2.5 ? 0.5 : 1)
+  if (bestPlan && bestValue >= want && bestOpen > 0.3) return { kind: 'throw', plan: bestPlan }
+  // Under real pressure: best available if it's not suicidal; else a mobile QB with a lane takes off;
+  // a smart one throws it away; others hang on (and may take the sack).
+  const lane = scrambleLane(s, qb)
+  if (pressure < 1.7 && t > 1.2) {
+    if (bestPlan && bestPlan.margin > -0.6) return { kind: 'throw', plan: bestPlan }
+    if (lane && qb.r.speed >= 78) return { kind: 'scramble' }
+    if (qb.r.awareness >= 60) return { kind: 'throwAway' }
+  }
+  if (t > 3.4) {
+    if (bestPlan && bestPlan.margin > -0.6) return { kind: 'throw', plan: bestPlan }
+    if (lane && qb.r.speed >= 78) return { kind: 'scramble' }
+    return { kind: 'throwAway' }
+  }
+  return { kind: 'none' }
+}
+
+/** Is there running room in front of the QB (nobody free within 4 yd of the spot 5 yd ahead)? */
+function scrambleLane(s: GameState, qb: Player): boolean {
+  const play = s.play!
+  for (const side of [0, -4, 4]) {
+    const px = qb.x + side
+    const pz = play.losZ + play.dir * 1.5
+    let ok = true
+    for (const d of s.players) {
+      if (!d.onField || d.team === qb.team || d.downT > 0 || d.engaged >= 0) continue
+      if (hypot2(d.x - px, d.z - pz) < 4) {
+        ok = false
+        break
+      }
+    }
+    if (ok) return true
+  }
+  return false
+}

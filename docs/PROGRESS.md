@@ -11,7 +11,7 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
-## 2026-12-10 ~20:15: M1 field, stadium and running in first person, done
+## 2026-12-10 ~19:45: M1 field, stadium and running in first person, done
 
 - **What was built:**
   - **Sim:** constants (real NFL field, hashes at 23.58/29.75), ratings (E-Football-Two's set + agility,
@@ -39,7 +39,7 @@ This is the first thing the user reads when they come back, so be specific and h
   simple), real touch dragging, and frame rate on a real phone. The JS bundle is 1.2 MB (330 KB gzip),
   mostly three.js; code-splitting can come later.
 
-## 2026-12-10 ~19:35: M0 scaffold, done
+## 2026-12-10 ~19:33: M0 scaffold, done
 
 - **What was built:** npm workspaces (`sim`, `client`, `server` placeholder), TypeScript strict, Vitest,
   Vite 8 + React 19 + React Three Fiber 9 + drei 10, the seeded RNG (`sim/src/rng.ts`, mulberry32 ported

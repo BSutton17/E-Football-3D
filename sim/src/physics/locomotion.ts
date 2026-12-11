@@ -142,7 +142,7 @@ export function faceVelocity(p: Player, dt: number): void {
 // ── Moves ────────────────────────────────────────────────────────────────────────────────────────
 
 const MOVE_TIME: Record<MoveKind, number> = {
-  none: 0, juke: 0.32, spin: 0.55, stiff: 0.6, jump: 0, dive: 0, tackle: 0.35, stumble: 0.5,
+  none: 0, juke: 0.32, spin: 0.55, stiff: 0.6, jump: 0, dive: 0, tackle: 0.35, stumble: 0.5, throw: 0.6,
 }
 const MOVE_COOLDOWN: Partial<Record<MoveKind, number>> = { juke: 0.55, spin: 0.9, stiff: 0.8, tackle: 0.6 }
 

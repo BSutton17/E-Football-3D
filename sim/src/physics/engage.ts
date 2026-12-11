@@ -1,0 +1,151 @@
+// Blocking engagements. A blocker who gets his body on a defender locks up with him; the pair then moves
+// as one, pushed by whoever is winning (strength + technique ratings), until the defender sheds the
+// block. Shedding is a random event with a rate λ that grows with the defender's edge in ratings and
+// shrinks with each helper (double teams). Ported idea: E-Football-Two systems/blocking.js, but the
+// pocket here moves physically rather than by a scripted timer.
+import { clamp, hypot2 } from '../math'
+import { random, type RngState } from '../rng'
+import type { GameState, Player } from '../types'
+
+export const ENGAGE_DIST = 1.0
+const SEP = 0.95
+
+/** Can this offensive player block right now? */
+export function canBlock(s: GameState, p: Player): boolean {
+  if (!p.onField || p.downT > 0 || p.shedT > 0 || p.engaged >= 0) return false
+  if (s.ball.state === 'held' && s.ball.carrier === p.id) return false
+  const r = p.ai.role
+  if (r === 'passPro' || r === 'runBlock' || r === 'screenBlock') return true
+  // Receivers block once a teammate has the ball past the line (or on a run).
+  const c = s.ball.state === 'held' ? s.players[s.ball.carrier] : null
+  return !!c && c.team === p.team && r !== 'qb' && (s.play?.isRun || s.play?.catcher === c.id || c.ai.role === 'screenTarget')
+}
+
+function canBeBlocked(d: Player): boolean {
+  return d.onField && d.downT <= 0 && d.shedT <= 0 && d.engaged < 0 && d.y < 0.2
+}
+
+/** Start new engagements between blockers and defenders whose bodies meet. */
+export function startBlocks(s: GameState): void {
+  const play = s.play
+  if (!play) return
+  for (const b of s.players) {
+    if (b.team !== s.sit.possession) continue
+    if (!canBlock(s, b)) continue
+    let best: Player | null = null
+    let bestD = ENGAGE_DIST
+    // Your assigned man first; anyone else only if he runs right into you.
+    const mine = b.ai.target >= 0 ? s.players[b.ai.target] : null
+    if (mine && mine.team !== b.team && canBeBlocked(mine) && hypot2(mine.x - b.x, mine.z - b.z) < ENGAGE_DIST) {
+      b.engaged = mine.id
+      mine.engaged = b.id
+      b.engageT = mine.engageT = 0
+      continue
+    }
+    bestD = mine ? 0.75 : ENGAGE_DIST
+    for (const d of s.players) {
+      if (d.team === b.team || !canBeBlocked(d)) continue
+      // Don't block a defender standing behind you (no blocks in the back).
+      const dd = hypot2(d.x - b.x, d.z - b.z)
+      if (dd >= bestD) continue
+      const fx = Math.sin(b.yaw)
+      const fz = Math.cos(b.yaw)
+      if ((d.x - b.x) * fx + (d.z - b.z) * fz < -0.3 && b.ai.role !== 'passPro') continue
+      bestD = dd
+      best = d
+    }
+    if (best) {
+      b.engaged = best.id
+      best.engaged = b.id
+      b.engageT = best.engageT = 0
+    }
+  }
+}
+
+function blockSkill(b: Player, pass: boolean): number {
+  return b.r.strength * 0.45 + (pass ? b.r.passBlock : b.r.runBlock) * 0.55
+}
+
+function defSkill(d: Player, pass: boolean): number {
+  return d.r.strength * 0.45 + (pass ? d.r.passRush : Math.max(d.r.tackling, d.r.passRush * 0.8)) * 0.55
+}
+
+export function release(s: GameState, b: Player, shedT = 0): void {
+  const d = b.engaged >= 0 ? s.players[b.engaged] : null
+  b.engaged = -1
+  if (d) {
+    d.engaged = -1
+    d.shedT = shedT
+  }
+}
+
+/**
+ * Move every engaged pair and roll for sheds. Each pair moves in the direction the defender wants to go
+ * (his brain's desired velocity) at a speed set by who's winning, and the blocker stays square in front.
+ * `humanShed` is set while a human defender holds the action button (fighting the block).
+ */
+export function updateBlocks(s: GameState, dt: number, rng: RngState, humanShed: (d: Player) => boolean): void {
+  const play = s.play
+  if (!play) return
+  const pass = !play.isRun && !(s.ball.state === 'held' && s.players[s.ball.carrier]?.ai.tag !== 'QB')
+  const carrier = s.ball.state === 'held' ? s.players[s.ball.carrier] : null
+  for (const b of s.players) {
+    if (b.engaged < 0 || b.team !== s.sit.possession) continue
+    const d = s.players[b.engaged]
+    if (!d || d.team === b.team) continue
+    if (!d.onField || d.downT > 0 || b.downT > 0) {
+      release(s, b)
+      continue
+    }
+    b.engageT += dt
+    d.engageT = b.engageT
+    // Helpers: other blockers on him (double team).
+    let help = 0
+    for (const h of s.players) {
+      if (h === b || !h.onField || h.team !== b.team || h.engaged >= 0 || h.downT > 0) continue
+      if ((h.ai.role === 'passPro' || h.ai.role === 'runBlock') && h.ai.target === d.id && hypot2(h.x - d.x, h.z - d.z) < 1.4) help++
+    }
+    const bs = blockSkill(b, pass) * (1 + 0.55 * help)
+    const ds = defSkill(d, pass) * (d.ai.role === 'blitz' ? 0.95 : 1)
+    const edge = ds / Math.max(20, bs)
+    // Shed rate: about one shed every 3 s for an even pass-rush match; run defenders shed faster when
+    // the ball carrier comes near (they're reading him and fighting to the ball).
+    let lambda = (pass ? 0.32 : 0.28) * edge * edge
+    if (carrier && carrier.team === b.team && hypot2(carrier.x - d.x, carrier.z - d.z) < 2.2) lambda *= 1.7
+    if (help) lambda *= 0.5
+    if (d.human && humanShed(d)) lambda *= 2.2
+    if (random(rng) < lambda * dt) {
+      // Shed: the defender slips off to one side.
+      const side = (b.x - d.x) * play.dir >= 0 ? -1 : 1
+      d.x += side * 0.35
+      release(s, b, 0.7)
+      b.vx *= 0.5
+      b.vz *= 0.5
+      continue
+    }
+    // Push: along the defender's desired direction; positive = defender gaining ground.
+    const want = hypot2(d.ai.dvx, d.ai.dvz)
+    const ux = want > 0.1 ? d.ai.dvx / want : 0
+    const uz = want > 0.1 ? d.ai.dvz / want : 0
+    // Pass: the rush gains slowly (the pocket shrinks). Run: blockers have the first step and drive.
+    const push = clamp((edge - 1) * 3 + (pass ? 0.55 : -0.5), -1.6, 2.2)
+    // The blocker steers the fight sideways (run blocks wash defenders out of the hole).
+    const bwx = b.ai.dvx
+    const bwz = b.ai.dvz
+    const lat = (bwx * uz - bwz * ux) * 0.12
+    const vx = ux * push + uz * lat
+    const vz = uz * push - ux * lat
+    d.vx = d.vx * 0.7 + vx * 0.3
+    d.vz = d.vz * 0.7 + vz * 0.3
+    // Keep the blocker square in front of him (between him and where he's going).
+    const tx = d.x + (ux || (b.x - d.x)) * SEP
+    const tz = d.z + (uz || (b.z - d.z)) * SEP
+    b.vx = (tx - b.x) * 6 + d.vx
+    b.vz = (tz - b.z) * 6 + d.vz
+    const sp = hypot2(b.vx, b.vz)
+    if (sp > 5) {
+      b.vx *= 5 / sp
+      b.vz *= 5 / sp
+    }
+  }
+}

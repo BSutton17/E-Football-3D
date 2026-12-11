@@ -5,8 +5,8 @@ import type { AiState, Ball, GameState, GameStats, Player, TeamId, Unit } from '
 
 export function blankAi(): AiState {
   return {
-    label: '', role: 'idle', route: [], wp: 0, routeName: '', zoneX: 0, zoneZ: 0, zoneKind: '', target: -1,
-    laneX: 0, t: 0, react: 0, flag: 0,
+    label: '', role: 'idle', tag: '', route: [], wp: 0, routeName: '', ready: 99, zoneX: 0, zoneZ: 0, zoneKind: '',
+    target: -1, laneX: 0, t: 0, react: 0, flag: 0, memX: 0, memZ: 0, memVx: 0, memVz: 0, dvx: 0, dvz: 0, sprint: false,
   }
 }
 
@@ -15,14 +15,14 @@ export function makePlayer(id: number, team: TeamId, unit: Unit, pos: Pos, num: 
     id, team, unit, pos, num, r: defaultRatings(pos), mass: MASS_LB[pos], onField: false,
     x: FIELD.CENTER_X, z: 60, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, lookYaw: 0, lookPitch: 0,
     stamina: 100, sprinting: false, move: 'none', moveT: 0, moveDir: 0, moveCd: 0, downT: 0,
-    handsUp: false, engaged: -1, engageT: 0, shedT: 0, human: false, charge: 0, ai: blankAi(),
+    handsUp: false, catchIntent: 'none', tracking: false, engaged: -1, engageT: 0, shedT: 0, human: false, charge: 0, ai: blankAi(),
   }
 }
 
 export function makeBall(): Ball {
   return {
     state: 'dead', carrier: -1, x: FIELD.CENTER_X, y: BALL.RADIUS, z: 60, vx: 0, vy: 0, vz: 0, thrower: -1,
-    forwardPass: false, airT: 0, touchedBy: -1, spin: 0, wobble: 0, intended: -1,
+    forwardPass: false, airT: 0, touchedBy: -1, touchAt: 0, batted: false, spin: 0, wobble: 0, intended: -1,
   }
 }
 
@@ -41,6 +41,7 @@ export function baseState(seed: number): GameState {
       ballX: FIELD.CENTER_X, score: [0, 0],
     },
     humanId: -1, human: null, play: null, nextCall: null, events: [], eventSeq: 0, stats: emptyStats(),
+    timer: 0, awaitingCall: '', over: false, quarterLen: 300, clockRuns: false, firstPossession: 0, recentCalls: [[], []],
     strict: false,
   }
 }

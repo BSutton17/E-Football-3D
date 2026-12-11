@@ -32,39 +32,54 @@ export interface PlayerInput {
   passTarget: number
   /** For icon passes: true = lob (touch), false = bullet. */
   passLob: boolean
+  /** The player's Auto-hands setting: raise hands automatically for a catchable ball. */
+  autoHands: boolean
 }
 
 export function neutralInput(lookYaw = 0): PlayerInput {
   return {
     moveX: 0, moveZ: 0, lookYaw, lookPitch: 0, sprint: false, action: false, action2: false,
     jump: false, dive: false, juke: 0, spin: 0, stiffArm: false, hike: false, passTarget: 0, passLob: false,
+    autoHands: true,
   }
 }
 
-export type MoveKind = 'none' | 'juke' | 'spin' | 'stiff' | 'jump' | 'dive' | 'tackle' | 'stumble'
+export type MoveKind = 'none' | 'juke' | 'spin' | 'stiff' | 'jump' | 'dive' | 'tackle' | 'stumble' | 'throw'
 
 /** Per-play scratch memory for the computer brain controlling a player (also used for assignments). */
 export interface AiState {
   /** Short assignment label shown on the HUD for a human ("Route: Slant", "Zone: Deep third"). */
   label: string
   role: Role
+  /** Formation/defensive role tag: X, Z, SL, SR, Y, Y2, RB, FB, QB, OL0..OL4, DE_L, MIKE, CB_L, … */
+  tag: string
   /** Route waypoints (absolute x,z) and the index of the next one. */
   route: { x: number; z: number }[]
   wp: number
   routeName: string
-  /** Where a zone defender anchors (absolute). */
+  /** Seconds after the snap this receiver is a target (route developed). */
+  ready: number
+  /** Zone landmark (absolute) and its id. */
   zoneX: number
   zoneZ: number
   zoneKind: string
   /** Man-coverage or blocking target player id, −1 none. */
   target: number
-  /** Gap/landmark for runs and rushes (absolute x offset or lane). */
+  /** Run lane / gap aim (absolute x). */
   laneX: number
-  /** Timers. */
+  /** Generic timers and flags for the brain. */
   t: number
   react: number
-  /** Generic flag storage for a brain. */
   flag: number
+  /** What the brain last SAW of its key (a delayed snapshot: reaction lag). */
+  memX: number
+  memZ: number
+  memVx: number
+  memVz: number
+  /** The brain's output for this tick: desired velocity and sprint. */
+  dvx: number
+  dvz: number
+  sprint: boolean
 }
 
 export type Role =
@@ -115,6 +130,10 @@ export interface Player {
   downT: number
   /** Reaching for the ball with his hands. */
   handsUp: boolean
+  /** What he'll do if the ball reaches his hands: try to catch it, knock it down, or nothing. */
+  catchIntent: 'none' | 'catch' | 'swat'
+  /** Looking at the ball in the air (eyes on it). Humans: from the camera; computer: after reading the throw. */
+  tracking: boolean
   /** Id of the opponent this player is locked in a block with, −1 none. */
   engaged: number
   engageT: number
@@ -126,7 +145,7 @@ export interface Player {
   ai: AiState
 }
 
-export type BallState = 'held' | 'air' | 'loose' | 'dead'
+export type BallState = 'held' | 'snap' | 'air' | 'loose' | 'dead'
 
 export interface Ball {
   state: BallState
@@ -144,8 +163,11 @@ export interface Ball {
   forwardPass: boolean
   /** Seconds in the air. */
   airT: number
-  /** Last player whose hands touched it in the air (tips). */
+  /** Last player whose hands touched it in the air (tips), and when (airT). */
   touchedBy: number
+  touchAt: number
+  /** Knocked down by a defender: it falls to the ground and can't be caught. */
+  batted: boolean
   /** Visual spiral angle. */
   spin: number
   /** How wobbly the throw is, 0..1 (visual + a little drag). */
@@ -154,7 +176,7 @@ export interface Ball {
   intended: number
 }
 
-export type Phase = 'free' | 'presnap' | 'live' | 'dead' | 'over'
+export type Phase = 'free' | 'huddle' | 'presnap' | 'live' | 'dead' | 'over'
 
 export interface GameEvent {
   seq: number
@@ -173,6 +195,8 @@ export interface GameEvent {
 export interface PlayCall {
   offense: string
   defense: string
+  /** +1 = as drawn, −1 = flipped left/right. */
+  mirror: 1 | -1
 }
 
 /** Facts about the current/last play, used by rules, the HUD and stats. */
@@ -197,6 +221,21 @@ export interface PlayState {
   carrier: number
   handedOff: boolean
   sackT: number
+  /** Where the play ended (absolute), the reason text for the HUD. */
+  endZ: number
+  endX: number
+  reason: string
+  /** Time the ball was thrown (s after snap), −1 not thrown. */
+  throwT: number
+  /** The pass target / receiver who caught it. */
+  catcher: number
+  firstDown: boolean
+  turnover: boolean
+  /** Tacklers who have hit the carrier recently (break chances fall with each, BREAK_BASE), and when. */
+  tacklers: number
+  lastHitT: number
+  /** The QB pulled it down and ran (counts as a rush). */
+  scramble: boolean
 }
 
 export interface Situation {
@@ -214,6 +253,12 @@ export interface Situation {
 }
 
 export interface HumanSetup {
+  /** Called the offense / defense this game (QB and Mike call plays, D13). */
+  callsOffense: boolean
+  callsDefense: boolean
+  /** Sitting out (tired); returns when rested. */
+  benchedOff: boolean
+  benchedDef: boolean
   /** Team the human plays for. */
   team: TeamId
   offPos: Pos
@@ -254,6 +299,20 @@ export interface GameState {
   events: GameEvent[]
   eventSeq: number
   stats: GameStats
+  /** Seconds left before the next phase change (dead-ball pause, huddle, pre-snap). */
+  timer: number
+  /** Waiting for a human play call: 'offense' | 'defense' | ''. */
+  awaitingCall: '' | 'offense' | 'defense'
+  /** The final whistle has blown. */
+  over: boolean
+  /** Length of a quarter (s). */
+  quarterLen: number
+  /** The clock keeps running between plays (an in-bounds play ended). */
+  clockRuns: boolean
+  /** Who got the ball first (the other team receives after halftime). */
+  firstPossession: TeamId
+  /** Each team's last few offensive calls (the coach avoids repeats). */
+  recentCalls: [string[], string[]]
   /** Dev/test switch: computer players' exceptions throw (always on in tests). */
   strict: boolean
 }

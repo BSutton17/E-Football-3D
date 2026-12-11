@@ -1,0 +1,31 @@
+// The headless computer-vs-computer lab (M3 acceptance): plays end, nothing hangs, and the numbers look
+// like football. Ranges are deliberately wide (it's 200 plays): the point is to catch a broken system
+// (no passes, no runs, 40% sacks), not to pin the tuning.
+import { describe, expect, it } from 'vitest'
+import { runPlays, summarize } from './lab'
+
+describe('computer vs computer lab', () => {
+  for (const seed of [1, 2]) {
+    it(`seed ${seed}: 200 plays end on their own and the numbers look like football`, () => {
+      const { rows, s } = runPlays(seed, 200)
+      const sum = summarize(rows)
+      if (process.env.LAB) {
+        console.log(JSON.stringify(sum), 'score', s.sit.score)
+        const byPlay: Record<string, number[]> = {}
+        for (const r of rows) (byPlay[r.off] ??= []).push(r.yards)
+        for (const [k, v] of Object.entries(byPlay)) console.log(k.padEnd(12), v.length, (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1))
+      }
+      expect(rows.length).toBe(200)
+      expect(sum.ypp).toBeGreaterThan(3)
+      expect(sum.ypp).toBeLessThan(9)
+      expect(sum.runYpc).toBeGreaterThan(1.5)
+      expect(sum.runYpc).toBeLessThan(7)
+      expect(sum.compPct).toBeGreaterThan(45)
+      expect(sum.compPct).toBeLessThan(80)
+      expect(sum.sackPct).toBeGreaterThan(1)
+      expect(sum.sackPct).toBeLessThan(15)
+      expect(sum.passAtt).toBeGreaterThan(50)
+      expect(sum.runs).toBeGreaterThan(40)
+    }, 120000)
+  }
+})

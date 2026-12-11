@@ -1,0 +1,319 @@
+// Offensive computer players (other than the QB and the ball carrier): routes, pass protection, run
+// blocking (zone steps, pullers, lead blocks), stalk blocks, the screen release, and the back's path to
+// the handoff. Ported in spirit from E-Football-Two systems/movement.js (getPassBlockTarget,
+// assignRunBlockers, getRunBlockTarget, getStalkBlockTarget).
+import { hypot2 } from '../math'
+import { predictArrival } from '../physics/ball'
+import { cutRetention } from './routeRunning'
+import type { GameState, Player } from '../types'
+import { carrierOf, free, sinceSnap, stand, steerTo } from './common'
+import { PLAY_BY_ID } from '../plays/playbook'
+
+/** Defenders who are coming after the QB (crossed or crossing the line). */
+function rushers(s: GameState, team: number): Player[] {
+  const play = s.play!
+  return s.players.filter((d) => d.onField && d.team !== team && d.downT <= 0 && (d.ai.role === 'rush' || d.ai.role === 'blitz' || (d.z - play.losZ) * play.dir < 2.5))
+}
+
+/**
+ * The protection call, made for the whole line at once (every 0.3 s): rushers are matched to blockers by
+ * lateral position, the most dangerous (closest to the QB) first, so the tackle takes the end and the
+ * guard takes the tackle. Spare blockers double the nearest rusher. Backs and tight ends only take a
+ * rusher nobody else can.
+ */
+function assignProtection(s: GameState, team: number, qb: Player): void {
+  const blockers = s.players.filter((p) => p.onField && p.team === team && p.ai.role === 'passPro' && p.downT <= 0)
+  const rs = rushers(s, team).sort((a, b) => hypot2(a.x - qb.x, a.z - qb.z) - hypot2(b.x - qb.x, b.z - qb.z))
+  const free = new Set(blockers.map((b) => b.id))
+  const cost = (b: Player, r: Player) => Math.abs(b.x - r.x) + 0.4 * Math.abs(b.z - r.z) + (b.ai.tag.startsWith('OL') ? 0 : 2.5) + (b.engaged === r.id ? -3 : 0)
+  for (const r of rs) {
+    let best: Player | null = null
+    let bc = 7.5
+    for (const b of blockers) {
+      if (!free.has(b.id)) continue
+      const c = cost(b, r)
+      if (c < bc) {
+        bc = c
+        best = b
+      }
+    }
+    if (best) {
+      best.ai.target = r.id
+      free.delete(best.id)
+    }
+  }
+  // Spares: help on the closest rusher to them (a double team), or hold the pocket.
+  for (const b of blockers) {
+    if (!free.has(b.id)) continue
+    let best = -1
+    let bd = 4
+    for (const r of rs) {
+      const d = Math.abs(r.x - b.x)
+      if (d < bd) {
+        bd = d
+        best = r.id
+      }
+    }
+    b.ai.target = best
+  }
+  for (const b of blockers) b.ai.t = 0.3
+}
+
+/** Pass protection: take the assigned rusher and stay between him and the QB. */
+export function thinkPassPro(s: GameState, p: Player): void {
+  const play = s.play!
+  const qb = s.players.find((q) => q.onField && q.team === p.team && q.ai.tag === 'QB')
+  if (!qb) return stand(p)
+  if (p.engaged >= 0) return
+  p.ai.t -= 1 / 60
+  if (p.ai.t <= 0 || (p.ai.target >= 0 && (!s.players[p.ai.target].onField || s.players[p.ai.target].downT > 0))) assignProtection(s, p.team, qb)
+  const t = p.ai.target >= 0 ? s.players[p.ai.target] : null
+  if (!t) {
+    // Nobody to block: hold the pocket's shape.
+    steerTo(p, p.x, play.losZ - play.dir * 1.6, false)
+    return
+  }
+  // Set point: on the line from the QB to the rusher, ~1 yd in front of the rusher.
+  const dx = t.x - qb.x
+  const dz = t.z - qb.z
+  const d = hypot2(dx, dz) || 1
+  const k = Math.max(1.6, d - 1.0) / d
+  steerTo(p, qb.x + dx * k, qb.z + dz * k, false, 5)
+  // Pass pro shouldn't drift downfield (ineligible man downfield).
+  if ((p.z - play.losZ) * play.dir > 0.5) p.ai.dvz = -play.dir * 2
+}
+
+/**
+ * The run-blocking call for everyone at once: defenders in the box, most dangerous to the hole first,
+ * each get the blocker who can reach him best (linemen take the front, the lead blocker and climbing
+ * linemen take linebackers). Receivers take the nearest defensive backs. One box defender is usually
+ * left over: the back reads him.
+ */
+function assignRunBlocks(s: GameState, team: number, holeX: number): void {
+  const play = s.play!
+  const blockers = s.players.filter((p) => p.onField && p.team === team && p.ai.role === 'runBlock' && p.downT <= 0)
+  const defs = s.players.filter((d) => d.onField && d.team !== team && d.downT <= 0)
+  const threat = (d: Player) => Math.abs(d.x - holeX) + Math.max(0, (d.z - play.losZ) * play.dir) * 0.6
+  defs.sort((a, b) => threat(a) - threat(b))
+  const free = new Set(blockers.map((b) => b.id))
+  const isLine = (b: Player) => b.ai.tag.startsWith('OL') || b.pos === 'TE'
+  for (const d of defs) {
+    const depth = (d.z - play.losZ) * play.dir
+    let best: Player | null = null
+    let bc = 9
+    for (const b of blockers) {
+      if (!free.has(b.id)) continue
+      const wide = !isLine(b) && b.ai.flag !== 2 // receivers
+      if (wide && Math.abs(d.x - b.x) > 9) continue
+      let c = Math.abs(d.x - b.x) + Math.abs(depth) * 0.25
+      if (b.ai.flag === 1 || b.ai.flag === 2) c = Math.abs(d.x - holeX) * 0.6 + (depth > 2 ? 0 : 3) // pullers/lead: second level at the hole
+      if (b.engaged === d.id) c -= 4
+      else if (b.ai.target === d.id) c -= 2.5 // stick with your man
+      if (c < bc) {
+        bc = c
+        best = b
+      }
+    }
+    if (best) {
+      best.ai.target = d.id
+      free.delete(best.id)
+    }
+  }
+  for (const b of blockers) {
+    if (free.has(b.id)) b.ai.target = -1
+    b.ai.t = 0.45
+  }
+}
+
+/** Run blocking: zone/gap/pull/lead. The target is chosen near the play's hole, then driven. */
+export function thinkRunBlock(s: GameState, p: Player): void {
+  const play = s.play!
+  const call = PLAY_BY_ID[play.call.offense]
+  if (p.engaged >= 0) return
+  const dir = play.dir
+  const t = sinceSnap(s)
+  const holeX = s.sit.ballX + (call.run?.hole ?? 0) * play.call.mirror
+  const carrier = carrierOf(s)
+  // Pullers: run flat behind the line to the hole, then up through it.
+  if (p.ai.flag === 1 && t < 1.3) {
+    const behind = play.losZ - dir * 1.4
+    if (Math.abs(p.x - holeX) > 1.2) return steerTo(p, holeX, behind, true)
+    return steerTo(p, holeX, play.losZ + dir * 2, true)
+  }
+  p.ai.t -= 1 / 60
+  const tgt = p.ai.target >= 0 ? s.players[p.ai.target] : null
+  if (p.ai.t <= 0 || (tgt && (!tgt.onField || tgt.downT > 0))) assignRunBlocks(s, p.team, holeX)
+  const target = p.ai.target >= 0 ? s.players[p.ai.target] : null
+  if (!target) {
+    // Climb to the second level.
+    return steerTo(p, p.x, play.losZ + dir * 5, true)
+  }
+  // Get between the defender and the ball carrier (or the hole), then into him.
+  const bx = carrier ? carrier.x : holeX
+  const bz = carrier ? carrier.z : play.losZ - dir * 3
+  const ex = target.x - bx
+  const ez = target.z - bz
+  const e = hypot2(ex, ez) || 1
+  steerTo(p, target.x - (ex / e) * 0.9, target.z - (ez / e) * 0.9, true, 6)
+}
+
+/** Screen blockers: sell pass for ~1.6 s, let the rusher go, then release in front of the target. */
+export function thinkScreenBlock(s: GameState, p: Player): void {
+  const play = s.play!
+  const call = PLAY_BY_ID[play.call.offense]
+  const t = sinceSnap(s)
+  const target = s.players.find((q) => q.onField && q.team === p.team && q.ai.role === 'screenTarget')
+  const isTackle = p.ai.tag === 'OL0' || p.ai.tag === 'OL4'
+  const rbScreen = call.screen?.target === 'RB'
+  const sellTime = p.ai.tag.startsWith('OL') ? 1.15 : 0.5
+  if (t < sellTime || (rbScreen && isTackle)) {
+    if (p.ai.tag.startsWith('OL') || p.pos === 'TE' || p.pos === 'RB') {
+      p.ai.role = 'passPro'
+      thinkPassPro(s, p)
+      p.ai.role = 'screenBlock'
+      return
+    }
+  }
+  if (p.engaged >= 0 && t >= sellTime && p.ai.flag !== 7) {
+    // Release: let him go.
+    const d = s.players[p.engaged]
+    p.engaged = -1
+    if (d) d.engaged = -1
+    p.shedT = 0.8
+    p.ai.flag = 7
+  }
+  if (!target) return stand(p)
+  const carrier = carrierOf(s)
+  const focus = carrier && carrier.team === p.team ? carrier : target
+  // Flat / alley / peel: pick the nearest defender to the focus who isn't already being blocked.
+  const taken = new Set<number>()
+  for (const q of s.players) if (q.onField && q.team === p.team && q.id !== p.id && q.ai.role === 'screenBlock' && q.ai.target >= 0) taken.add(q.ai.target)
+  let best: Player | null = null
+  let bestD = Infinity
+  for (const d of s.players) {
+    if (!d.onField || d.team === p.team || d.downT > 0) continue
+    // Only defenders in front of the catcher (the rushers we let go are behind him: leave them).
+    if ((d.z - focus.z) * play.dir < -0.5) continue
+    const dd = hypot2(d.x - focus.x, d.z - focus.z) + (taken.has(d.id) ? 8 : 0)
+    if (dd < bestD) {
+      bestD = dd
+      best = d
+    }
+  }
+  if (!best) return steerTo(p, focus.x, focus.z + play.dir * 4, true)
+  p.ai.target = best.id
+  // Position between that defender and the focus, leaning downfield.
+  const ex = best.x - focus.x
+  const ez = best.z - focus.z
+  const e = hypot2(ex, ez) || 1
+  const k = Math.min(e - 0.8, Math.max(1.5, e * 0.5)) / e
+  steerTo(p, focus.x + ex * k, focus.z + ez * k, true, 6)
+}
+
+/** Route running (and catching the ball / blocking after a teammate catches it). */
+export function thinkRoute(s: GameState, p: Player, dt: number): void {
+  const play = s.play!
+  const ball = s.ball
+  const carrier = carrierOf(s)
+  // A teammate has the ball: block for him.
+  const qbInPocket = carrier && carrier.ai.tag === 'QB' && (carrier.z - play.losZ) * play.dir < 0 && carrier.ai.role === 'qb'
+  if (carrier && carrier.team === p.team && carrier.id !== p.id && !qbInPocket) {
+    p.handsUp = false
+    p.catchIntent = 'none'
+    return blockFor(s, p, carrier)
+  }
+  if (ball.state === 'air' && !ball.batted) return playTheBall(s, p)
+  p.handsUp = false
+  p.catchIntent = 'none'
+  const route = p.ai.route
+  if (p.ai.wp >= route.length) {
+    // End of route: settle routes sit down and work back toward the QB; others keep running.
+    if (p.ai.flag === 9 || settleRoute(p.ai.routeName)) {
+      p.ai.flag = 9
+      const qb = s.players.find((q) => q.onField && q.team === p.team && q.ai.tag === 'QB')
+      if (qb) p.lookYaw = Math.atan2(qb.x - p.x, qb.z - p.z)
+      const last = route[route.length - 1]
+      return steerTo(p, last.x, last.z - play.dir * 0.6, false)
+    }
+    const a = route[route.length - 2] ?? { x: p.x, z: play.losZ }
+    const b = route[route.length - 1]
+    const d = hypot2(b.x - a.x, b.z - a.z) || 1
+    return steerTo(p, p.x + ((b.x - a.x) / d) * 5, p.z + ((b.z - a.z) / d) * 5, true, 9)
+  }
+  const w = route[p.ai.wp]
+  const d = hypot2(w.x - p.x, w.z - p.z)
+  // Cut when close enough (sharper route runners cut closer to the point and keep more speed).
+  const thresh = 2.2 - (p.r.routeRunning / 99) * 1.8
+  if (d < Math.max(0.35, thresh) && p.ai.wp < route.length - 1) {
+    p.ai.wp++
+    const keep = cutRetention(p.r.routeRunning)
+    p.vx *= keep
+    p.vz *= keep
+  } else if (d < 0.35) {
+    p.ai.wp++
+  }
+  steerTo(p, w.x, w.z, true, 12)
+  void dt
+}
+
+function settleRoute(name: string): boolean {
+  return ['curl', 'comeback', 'hitch', 'check_down', 'flat', 'return', 'slip', 'tunnel', 'bubble', 'flare', 'swing', 'out', 'quick_out', 'drag', 'dig', 'texas', 'angle', 'delay', 'cross'].includes(name)
+}
+
+/** Ball in the air: go get it if it's coming my way (or anyone's near me). */
+export function playTheBall(s: GameState, p: Player): void {
+  const ball = s.ball
+  const arr = predictArrival(ball)
+  if (!arr) return
+  const d = hypot2(arr.x - p.x, arr.z - p.z)
+  const mine = ball.intended === p.id || d < 4
+  if (!mine) {
+    p.handsUp = false
+    p.catchIntent = 'none'
+    // Keep running the route (it may still be a decoy).
+    return steerTo(p, p.x + p.vx * 0.3, p.z + p.vz * 0.3, true)
+  }
+  // React to the throw after a beat, then track it and get under it.
+  p.tracking = ball.airT > 0.12
+  p.lookYaw = Math.atan2(ball.x - p.x, ball.z - p.z)
+  p.catchIntent = 'catch'
+  p.handsUp = arr.t < 0.4 || d < 1.2
+  steerTo(p, arr.x, arr.z, true, 8)
+}
+
+/** After a teammate catches it, block the nearest defender to him. */
+export function blockFor(s: GameState, p: Player, carrier: Player): void {
+  let best: Player | null = null
+  let bestD = Infinity
+  for (const d of s.players) {
+    if (!free(d) || d.team === p.team) continue
+    const dd = hypot2(d.x - carrier.x, d.z - carrier.z)
+    if (dd < bestD && hypot2(d.x - p.x, d.z - p.z) < 10) {
+      bestD = dd
+      best = d
+    }
+  }
+  if (!best) return steerTo(p, carrier.x + (carrier.x > p.x ? -3 : 3), carrier.z + s.play!.dir * 5, true)
+  const ex = best.x - carrier.x
+  const ez = best.z - carrier.z
+  const e = hypot2(ex, ez) || 1
+  steerTo(p, best.x - (ex / e) * 0.8, best.z - (ez / e) * 0.8, true, 6)
+}
+
+/** The back before the handoff: get to the mesh point (draw: pass-set first). */
+export function thinkRunnerPreHandoff(s: GameState, p: Player, qb: Player): void {
+  const play = s.play!
+  const call = PLAY_BY_ID[play.call.offense]
+  const t = sinceSnap(s)
+  const dir = play.dir
+  const holeX = s.sit.ballX + (call.run?.hole ?? 0) * play.call.mirror
+  if (call.run?.scheme === 'draw' && t < 0.45) return steerTo(p, p.x, p.z, false)
+  if (call.run?.scheme === 'counter' && t < 0.35) return steerTo(p, p.x - Math.sign(holeX - s.sit.ballX) * 2, p.z, true)
+  // Mesh: aim at the QB's side toward the hole, then on toward the hole.
+  const side = Math.sign(holeX - qb.x) || 1
+  const mx = qb.x + side * 0.7
+  const mz = qb.z + dir * 0.2
+  const d = hypot2(mx - p.x, mz - p.z)
+  if (d > 0.8) return steerTo(p, mx, mz, true, 10)
+  steerTo(p, holeX, play.losZ + dir * 2, true)
+}

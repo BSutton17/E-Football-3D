@@ -1,0 +1,503 @@
+// One tick of a live play: the snap, every player's brain (or the human's input), movement, blocks,
+// bodies bumping, the ball (carried, snapped, flying, caught or knocked away), handoffs, tackles and the
+// whistle (tackle, out of bounds, touchdown, safety, incomplete). Scoring, downs and the clock are in
+// flow.ts, which reads `s.play.result`.
+import { BALL, BODY, FIELD, GRAVITY, relYard } from '../constants'
+import { emit } from '../events'
+import { applyHumanMovement } from '../human'
+import { clamp, hypot2 } from '../math'
+import { applyThrowError, armSpeed, launchBall, predictArrival, releasePoint, throwErrorSd, flyBall } from '../physics/ball'
+import { findContact, looksAt, resolveContact } from '../physics/catch'
+import { startBlocks, updateBlocks, release } from '../physics/engage'
+import { endMove, faceToward, faceVelocity, integrate, locomote, tickMoves, tickStamina } from '../physics/locomotion'
+import { inTackleRange, resolveTackle } from '../physics/tackle'
+import { chance, type RngState } from '../rng'
+import type { GameState, Player, PlayerInput } from '../types'
+import { neutralInput } from '../types'
+import type { Inputs } from '../step'
+import { thinkCarrier } from '../ai/carrier'
+import { carrierOf, sinceSnap, stand, steerTo } from '../ai/common'
+import { thinkDefender } from '../ai/defense'
+import { thinkPassPro, thinkRoute, thinkRunBlock, thinkRunnerPreHandoff, thinkScreenBlock } from '../ai/offense'
+import { planThrow, pressureOn, thinkQb, type ThrowPlan } from '../ai/qb'
+import { FORMATIONS } from '../plays/formations'
+import { PLAY_BY_ID } from '../plays/playbook'
+
+/** Snap the ball (called by flow.ts when the play starts). */
+export function snap(s: GameState): void {
+  const play = s.play!
+  const qb = s.players.find((p) => p.onField && p.team === s.sit.possession && p.ai.tag === 'QB')
+  play.snapT = s.time
+  s.ball.state = 'snap'
+  s.ball.carrier = qb ? qb.id : -1
+  s.ball.y = 0.3
+  emit(s, 'snap')
+}
+
+function qbOf(s: GameState): Player | undefined {
+  return s.players.find((p) => p.onField && p.team === s.sit.possession && p.ai.tag === 'QB')
+}
+
+/** Throw a planned pass with the passer's error. */
+export function executeThrow(s: GameState, qb: Player, plan: { vx: number; vy: number; vz: number }, target: number, rng: RngState): void {
+  const play = s.play!
+  const pressure = clamp(1 - (pressureOn(s, qb) - 1) / 3, 0, 1)
+  const sd = throwErrorSd(qb.r.accuracy, pressure, hypot2(qb.vx, qb.vz))
+  const v = applyThrowError(plan, sd, rng)
+  qb.lookYaw = Math.atan2(v.vx, v.vz)
+  launchBall(s.ball, qb, v, sd * 6, target)
+  s.ball.forwardPass = (qb.z - play.losZ) * play.dir <= 0.05
+  play.passThrown = true
+  play.throwT = sinceSnap(s)
+  play.catcher = target
+  s.stats.passAtt[qb.team]++
+  emit(s, 'throw', qb.id, target)
+}
+
+/** A human QB's free-aim throw: in the look direction, harder the longer the button was held. */
+function freeAimThrow(s: GameState, qb: Player, rng: RngState): void {
+  const sp = armSpeed(qb.r.throwPower) * (0.38 + 0.62 * clamp(qb.charge, 0, 1))
+  const pitch = clamp(qb.lookPitch + 0.05, -0.3, 1.0)
+  const v = { vx: Math.sin(qb.lookYaw) * Math.cos(pitch) * sp, vy: Math.sin(pitch) * sp, vz: Math.cos(qb.lookYaw) * Math.cos(pitch) * sp }
+  // Intended receiver (for the computer receivers to play the ball): closest to where it's coming down.
+  const from = releasePoint(qb)
+  const probe = { ...s.ball, x: from.x, y: from.y, z: from.z, vx: v.vx, vy: v.vy, vz: v.vz }
+  const arr = predictArrival(probe)
+  let target = -1
+  if (arr) {
+    let best = 6
+    for (const id of s.play!.receivers) {
+      const r = s.players[id]
+      const d = hypot2(r.x - arr.x, r.z - arr.z)
+      if (d < best) {
+        best = d
+        target = id
+      }
+    }
+  }
+  executeThrow(s, qb, v, target, rng)
+  qb.charge = 0
+}
+
+/** Seconds from deciding to throw to the ball leaving the hand (quicker with a better QB). */
+export function throwWindup(qb: Player): number {
+  return 0.34 - (qb.r.awareness / 99) * 0.1
+}
+
+/** Out of bounds past the line, nowhere near anyone: an incompletion instead of a sack. */
+function throwAway(s: GameState, p: Player, rng: RngState): void {
+  const play = s.play!
+  const side = p.x < FIELD.CENTER_X ? -1 : 1
+  const tx = side < 0 ? -3 : FIELD.WIDTH + 3
+  const tz = play.losZ + play.dir * 8
+  const from = releasePoint(p)
+  const T = 0.9
+  const k = (1 - Math.exp(-BALL.DRAG * T)) / BALL.DRAG
+  const g = GRAVITY / BALL.DRAG
+  const v = { vx: (tx - from.x) / k, vz: (tz - from.z) / k, vy: (1.2 - from.y + g * T) / k - g }
+  executeThrow(s, p, v, -1, rng)
+  emit(s, 'message', p.id, -1, 'Thrown away')
+}
+
+// ── Human intents ────────────────────────────────────────────────────────────────────────────────
+
+function humanTick(s: GameState, p: Player, input: PlayerInput, dt: number, rng: RngState): void {
+  const play = s.play!
+  const ball = s.ball
+  const hasBall = ball.state === 'held' && ball.carrier === p.id
+  const frozen = p.engaged >= 0
+  // For blocks, the human's push direction is his movement input.
+  const v = 6
+  p.ai.dvx = input.moveX * v
+  p.ai.dvz = input.moveZ * v
+  if (!frozen) applyHumanMovement(p, input, dt)
+  else {
+    p.lookYaw = input.lookYaw
+    p.lookPitch = input.lookPitch
+  }
+  // QB: icon passes and free aim.
+  const canThrow = hasBall && p.ai.tag === 'QB' && !play.passThrown && (p.z - play.losZ) * play.dir <= 0 && !play.handedOff
+  if (canThrow) {
+    if (input.passTarget > 0) {
+      const id = play.receivers[input.passTarget - 1]
+      const r = id !== undefined ? s.players[id] : null
+      if (r && r.onField) {
+        const plan: ThrowPlan = planThrow(s, p, r, input.passLob)
+        executeThrow(s, p, plan, r.id, rng)
+        p.charge = 0
+        return
+      }
+    }
+    if (input.action) p.charge = Math.min(1, p.charge + dt / 0.85)
+    else if (p.charge > 0.05) {
+      freeAimThrow(s, p, rng)
+      return
+    }
+  } else p.charge = 0
+  // Hands: catch (offense) or play the ball (defense: action = intercept, action2 = swat).
+  p.tracking = ball.state === 'air' && looksAt(p, ball.x, ball.y, ball.z, 0.55)
+  if (ball.state === 'air' && !hasBall) {
+    const arr = predictArrival(ball)
+    const near = !!arr && hypot2(arr.x - p.x, arr.z - p.z) < 3.2 && arr.t < 0.9
+    if (p.team === s.sit.possession) {
+      p.catchIntent = input.action || (input.autoHands && near) ? 'catch' : 'none'
+      p.handsUp = input.action || (input.autoHands && near)
+    } else {
+      p.catchIntent = input.action ? 'catch' : input.action2 || (input.autoHands && near) ? 'swat' : 'none'
+      p.handsUp = input.action || input.action2 || (input.autoHands && near)
+    }
+  } else {
+    p.catchIntent = 'none'
+    p.handsUp = false
+  }
+}
+
+// ── Brains ───────────────────────────────────────────────────────────────────────────────────────
+
+function holeX(s: GameState): number | null {
+  const call = PLAY_BY_ID[s.play!.call.offense]
+  if (!call.run) return null
+  return s.sit.ballX + call.run.hole * s.play!.call.mirror
+}
+
+function brain(s: GameState, p: Player, dt: number, rng: RngState): void {
+  const play = s.play!
+  const ball = s.ball
+  const c = carrierOf(s)
+  if (p.team !== s.sit.possession) return thinkDefender(s, p)
+  if (c === p && p.ai.role !== 'qb') {
+    const behind = (p.z - play.losZ) * play.dir < 0.5
+    return thinkCarrier(s, p, dt, rng, behind ? holeX(s) : null)
+  }
+  // Interception return: the offense chases the ball.
+  if (c && c.team !== p.team) return steerTo(p, c.x, c.z, true, 10)
+  switch (p.ai.role) {
+    case 'qb': {
+      if (ball.state === 'snap') return stand(p)
+      if (!(ball.state === 'held' && ball.carrier === p.id)) {
+        // After the ball's gone: carry out the fake / drift.
+        return steerTo(p, p.x - Math.sign(p.vx || 1) * 2, p.z - play.dir * 1, false)
+      }
+      // Mid-throw: the arm comes through, then the ball is out (re-aimed at release, like a real QB).
+      if (p.move === 'throw') {
+        stand(p)
+        if (p.moveT >= throwWindup(p)) {
+          endMove(p)
+          if (p.ai.flag === -2) return throwAway(s, p, rng)
+          const r = s.players[p.ai.target]
+          if (r && r.onField) {
+            const plan = planThrow(s, p, r, p.ai.flag === 1)
+            executeThrow(s, p, plan, r.id, rng)
+          }
+        }
+        return
+      }
+      const d = thinkQb(s, p)
+      if (d.kind === 'throw') {
+        p.move = 'throw'
+        p.moveT = 0
+        p.ai.target = d.plan.target.id
+        p.ai.flag = d.plan.lob ? 1 : 0
+      } else if (d.kind === 'throwAway') {
+        p.move = 'throw'
+        p.moveT = 0
+        p.ai.flag = -2
+      } else if (d.kind === 'scramble') {
+        p.ai.role = 'runner'
+        play.scramble = true
+        p.ai.t = 0
+      }
+      return
+    }
+    case 'runner': {
+      const qb = qbOf(s)
+      if (p.ai.tag === 'QB') {
+        // Sneak: wait for the snap to arrive, then follow the centre.
+        return stand(p)
+      }
+      if (qb && !play.handedOff) return thinkRunnerPreHandoff(s, p, qb)
+      return steerTo(p, p.x, p.z + play.dir * 4, true)
+    }
+    case 'route':
+    case 'screenTarget':
+      return thinkRoute(s, p, dt)
+    case 'passPro':
+      return thinkPassPro(s, p)
+    case 'runBlock':
+      return thinkRunBlock(s, p)
+    case 'screenBlock':
+      return thinkScreenBlock(s, p)
+    case 'idle':
+      return stand(p)
+    default:
+      return stand(p)
+  }
+}
+
+// ── Bodies ───────────────────────────────────────────────────────────────────────────────────────
+
+/** Push overlapping bodies apart (by mass), so players can't run through each other. */
+function separate(s: GameState): void {
+  const ps = s.players.filter((p) => p.onField && p.downT <= 0 && p.y < 0.5)
+  const minD = BODY.RADIUS * 2 - 0.05
+  for (let i = 0; i < ps.length; i++) {
+    const a = ps[i]
+    for (let j = i + 1; j < ps.length; j++) {
+      const b = ps[j]
+      const dx = b.x - a.x
+      const dz = b.z - a.z
+      const d2 = dx * dx + dz * dz
+      if (d2 >= minD * minD) continue
+      if (a.engaged === b.id) continue
+      const d = Math.sqrt(d2) || 0.01
+      const over = minD - d
+      const wa = b.mass / (a.mass + b.mass)
+      const ux = d > 0.011 ? dx / d : 1
+      const uz = d > 0.011 ? dz / d : 0
+      a.x -= ux * over * wa
+      a.z -= uz * over * wa
+      b.x += ux * over * (1 - wa)
+      b.z += uz * over * (1 - wa)
+    }
+  }
+}
+
+// ── The ball ─────────────────────────────────────────────────────────────────────────────────────
+
+function carryBall(s: GameState, c: Player): void {
+  const b = s.ball
+  b.x = c.x + Math.sin(c.yaw) * 0.22
+  b.z = c.z + Math.cos(c.yaw) * 0.22
+  b.y = c.y + BALL.CARRY_HEIGHT
+  b.vx = c.vx
+  b.vz = c.vz
+  b.vy = 0
+}
+
+function updateBall(s: GameState, dt: number, rng: RngState): void {
+  const b = s.ball
+  const play = s.play!
+  if (b.state === 'snap') {
+    const qb = s.players[b.carrier]
+    const under = FORMATIONS[PLAY_BY_ID[play.call.offense].formation].underCenter
+    const T = under ? 0.12 : 0.36
+    const t = (s.time - play.snapT) / T
+    if (!qb || t >= 1) {
+      b.state = 'held'
+      if (qb) carryBall(s, qb)
+      return
+    }
+    const sx = s.sit.ballX
+    b.x = sx + (qb.x - sx) * t
+    b.z = play.losZ + (qb.z - play.losZ) * t
+    b.y = 0.3 + (1.1 - 0.3) * t + Math.sin(t * Math.PI) * (under ? 0 : 0.5)
+    return
+  }
+  if (b.state === 'held') {
+    const c = s.players[b.carrier]
+    if (c) carryBall(s, c)
+    return
+  }
+  if (b.state !== 'air') return
+  const p0 = { x: b.x, y: b.y, z: b.z }
+  flyBall(b, dt)
+  const onField = s.players.filter((p) => p.onField)
+  const c = findContact(b, p0, onField)
+  if (c) {
+    const out = resolveContact(b, c, onField, rng)
+    if (out === 'caught') {
+      const p = c.p
+      const inBounds = p.x >= 0 && p.x <= FIELD.WIDTH && p.z >= 0 && p.z <= FIELD.LENGTH
+      if (!inBounds) return endPlay(s, 'incomplete', play.losZ, s.sit.ballX, 'Incomplete: caught out of bounds')
+      b.state = 'held'
+      b.carrier = p.id
+      b.forwardPass = false
+      play.carrier = p.id
+      p.handsUp = false
+      p.catchIntent = 'none'
+      if (p.team === s.sit.possession) {
+        play.catcher = p.id
+        s.stats.passComp[p.team]++
+        emit(s, 'catch', p.id)
+      } else {
+        play.turnover = true
+        s.stats.ints[p.team]++
+        emit(s, 'int', p.id, b.thrower, 'Intercepted!')
+      }
+      // Everyone stops trying to catch.
+      for (const q of onField) {
+        q.handsUp = false
+        q.catchIntent = 'none'
+      }
+      carryBall(s, p)
+      return
+    }
+    emit(s, 'deflect', c.p.id, -1, out)
+  }
+  if (b.y <= BALL.RADIUS || b.airT > 8) {
+    b.y = BALL.RADIUS
+    b.state = 'dead'
+    endPlay(s, 'incomplete', play.losZ, s.sit.ballX, b.batted ? 'Incomplete: knocked down' : 'Incomplete')
+  }
+}
+
+// ── Handoffs and tackles ─────────────────────────────────────────────────────────────────────────
+
+function handoff(s: GameState): void {
+  const play = s.play!
+  const b = s.ball
+  if (!play.isRun || play.handedOff || b.state !== 'held') return
+  const qb = s.players[b.carrier]
+  if (!qb || qb.ai.tag !== 'QB') return
+  if (qb.ai.role === 'runner') return // designed QB run
+  const rb = s.players.find((p) => p.onField && p.team === qb.team && p.ai.role === 'runner' && p.id !== qb.id)
+  const t = sinceSnap(s)
+  if (rb && t > 0.25 && hypot2(rb.x - qb.x, rb.z - qb.z) < 1.15) {
+    b.carrier = rb.id
+    play.handedOff = true
+    play.carrier = rb.id
+    qb.ai.role = 'idle'
+    emit(s, 'handoff', qb.id, rb.id)
+    return
+  }
+  // The back never arrived (a human back who went the wrong way): the QB keeps it.
+  if (t > 2.6) {
+    qb.ai.role = 'runner'
+    play.scramble = true
+  }
+}
+
+function tackles(s: GameState, inputs: Inputs, rng: RngState): void {
+  const play = s.play!
+  const c = carrierOf(s)
+  if (!c || c.downT > 0) return
+  for (const d of s.players) {
+    if (!d.onField || d.team === c.team || d.downT > 0 || d.engaged >= 0 || d.moveCd > 0) continue
+    const diving = d.move === 'dive'
+    if (!inTackleRange(d, c, diving)) continue
+    if (d.human) {
+      const inp = inputs[d.id]
+      const contact = hypot2(c.x - d.x, c.z - d.z) < 0.95
+      if (!(inp?.action || contact || diving)) continue
+    }
+    const prior = s.time - play.lastHitT < 1.2 ? play.tacklers : 0
+    const res = resolveTackle(d, c, { priorTacklers: prior, diving }, rng)
+    play.tacklers = prior + 1
+    play.lastHitT = s.time
+    if (res.broken) {
+      d.moveCd = 0.9
+      if (res.angle === 'behind' || diving || chance(rng, 0.35)) d.downT = Math.max(d.downT, 0.7)
+      c.vx *= 0.8
+      c.vz *= 0.8
+      emit(s, 'brokenTackle', c.id, d.id)
+      continue
+    }
+    c.downT = 1.4
+    d.downT = Math.max(d.downT, 0.8)
+    // Falling forward: a runner hit from the side or behind goes down in the direction he was running;
+    // a square hit stops him where he stands (or drives him back).
+    const cs = hypot2(c.vx, c.vz)
+    if (cs > 0.5) {
+      const fall = clamp((res.angle === 'square' ? -0.3 : res.angle === 'side' ? 0.6 : 1.0) + cs * 0.12 + (c.mass - d.mass) / 200, -0.8, 2.2)
+      c.x += (c.vx / cs) * fall
+      c.z += (c.vz / cs) * fall
+    }
+    emit(s, 'hit', d.id, c.id, res.impact.toFixed(2))
+    const sack = c.ai.tag === 'QB' && !play.passThrown && !play.handedOff && (c.z - play.losZ) * play.dir < 0 && !play.isRun
+    endByCarrier(s, c, sack ? 'sack' : 'tackle', d)
+    return
+  }
+}
+
+/** The carrier is down (or out): decide the kind of whistle from where it happened. */
+function endByCarrier(s: GameState, c: Player, kind: 'tackle' | 'sack' | 'outOfBounds', by: Player | null): void {
+  const play = s.play!
+  const offense = c.team === s.sit.possession
+  const dir = offense ? play.dir : (-play.dir as 1 | -1)
+  const y = relYard(c.z, dir)
+  if (y >= 100) return endPlay(s, 'td', c.z, c.x, 'Touchdown!')
+  if (offense && relYard(c.z, play.dir) < 0) return endPlay(s, 'safety', c.z, c.x, 'Safety!')
+  const who = `#${c.num}`
+  const reason =
+    kind === 'sack' ? `Sacked by #${by?.num ?? '?'}` : kind === 'outOfBounds' ? `${who} out of bounds` : `${who} tackled${by ? ` by #${by.num}` : ''}`
+  endPlay(s, kind, c.z, clamp(c.x, 0, FIELD.WIDTH), reason)
+}
+
+export function endPlay(s: GameState, result: NonNullable<GameState['play']>['result'], z: number, x: number, reason: string): void {
+  const play = s.play!
+  if (play.result) return
+  play.result = result
+  play.endZ = z
+  play.endX = x
+  play.reason = reason
+  const c = carrierOf(s)
+  if (c) play.carrier = c.id
+  emit(s, 'whistle', -1, -1, reason)
+}
+
+function whistles(s: GameState): void {
+  const play = s.play!
+  const c = carrierOf(s)
+  if (!c) return
+  // Forward progress for the HUD/spot.
+  if ((c.z - play.progressZ) * play.dir > 0 && c.team === s.sit.possession) play.progressZ = c.z
+  const out = c.x < 0 || c.x > FIELD.WIDTH || c.z < 0 || c.z > FIELD.LENGTH
+  const offense = c.team === s.sit.possession
+  const dir = offense ? play.dir : (-play.dir as 1 | -1)
+  if (relYard(c.z, dir) >= 100 && !out) return endPlay(s, 'td', c.z, c.x, 'Touchdown!')
+  if (out) return endByCarrier(s, c, 'outOfBounds', null)
+  if (c.downT > 0) return endByCarrier(s, c, 'tackle', null)
+}
+
+// ── The tick ─────────────────────────────────────────────────────────────────────────────────────
+
+export function stepLive(s: GameState, inputs: Inputs, dt: number): void {
+  const rng = s.rng
+  const play = s.play!
+  for (const p of s.players) if (p.onField) tickMoves(p, dt)
+  // Brains / humans.
+  for (const p of s.players) {
+    if (!p.onField || p.downT > 0) continue
+    if (p.human && p.id === s.humanId) humanTick(s, p, inputs[p.id] ?? neutralInput(p.lookYaw), dt, rng)
+    else brain(s, p, dt, rng)
+    if (play.result) return
+  }
+  // Movement for the computer players who aren't locked in a block.
+  for (const p of s.players) {
+    if (!p.onField || (p.human && p.id === s.humanId)) continue
+    if (p.engaged >= 0 || p.downT > 0) continue
+    locomote(p, p.ai.dvx, p.ai.dvz, p.ai.sprint, dt)
+    p.sprinting = p.ai.sprint
+    const facesQb = (p.ai.role === 'man' || p.ai.role === 'zone') && s.ball.state !== 'air' && !carrierOf(s)
+    if (facesQb && hypot2(p.vx, p.vz) < 6) faceToward(p, p.lookYaw, dt)
+    else if (p.tracking && s.ball.state === 'air') {
+      // Run with the body, eyes over the shoulder; square up to the ball only for the last moment.
+      const arr = predictArrival(s.ball)
+      if (!arr || arr.t < 0.5) faceToward(p, p.lookYaw, dt)
+      else faceVelocity(p, dt)
+    }
+    else faceVelocity(p, dt)
+    if (!p.tracking && !facesQb) p.lookYaw = p.yaw
+  }
+  startBlocks(s)
+  updateBlocks(s, dt, rng, (d) => !!inputs[d.id]?.action)
+  for (const p of s.players) {
+    if (!p.onField) continue
+    integrate(p, dt, true)
+    tickStamina(p, dt)
+  }
+  separate(s)
+  // A carrier can't be blocked or block.
+  const c = carrierOf(s)
+  if (c && c.engaged >= 0) {
+    const o = s.players[c.engaged]
+    if (o.team === c.team) release(s, o)
+    else release(s, c)
+  }
+  updateBall(s, dt, rng)
+  if (play.result) return
+  handoff(s)
+  tackles(s, inputs, rng)
+  if (play.result) return
+  whistles(s)
+}

@@ -1,0 +1,386 @@
+// Building a game and lining up each play: rosters, personnel (with fatigue subs), formations, the
+// defense's alignment from what it can SEE (never the offense's call, E-Football-Two lesson 1), man
+// matching, zones and routes.
+import { FIELD, RULES, absZ, hashSpot } from '../constants'
+import { baseState, blankAi, makePlayer } from '../factory'
+import { clamp } from '../math'
+import type { Pos } from '../ratings'
+import { range, type RngState } from '../rng'
+import type { GameState, HumanSetup, PlayCall, Player, TeamId, Unit } from '../types'
+import { DEF_BY_ID, FRONT_ROLES, ZONES, deepSlide, type DefRole } from '../plays/defense'
+import { FORMATIONS, OL_SPOTS } from '../plays/formations'
+import { PLAY_BY_ID } from '../plays/playbook'
+import { ROUTE_LABEL, ROUTE_READY, buildRoute } from '../plays/routes'
+
+// ── Rosters ──────────────────────────────────────────────────────────────────────────────────────
+
+const OFF_ROSTER: [Pos, number][] = [
+  ['QB', 12], ['RB', 22], ['RB', 28], ['FB', 44], ['WR', 11], ['WR', 81], ['WR', 13], ['WR', 84], ['TE', 87], ['TE', 88],
+  ['T', 72], ['G', 66], ['C', 60], ['G', 64], ['T', 77],
+]
+const DEF_ROSTER: [Pos, number][] = [
+  ['DE', 91], ['DE', 97], ['DE', 94], ['DT', 93], ['DT', 98], ['DT', 99], ['LB', 54], ['LB', 52], ['LB', 56], ['LB', 58],
+  ['CB', 24], ['CB', 21], ['CB', 27], ['CB', 29], ['S', 31], ['S', 33], ['S', 37],
+]
+
+/** Small seeded variation so players aren't clones; backups (later in the depth chart) are a bit worse. */
+function vary(p: Player, rng: RngState, depth: number): void {
+  for (const k of Object.keys(p.r) as (keyof Player['r'])[]) {
+    p.r[k] = clamp(Math.round(p.r[k] + range(rng, -4, 4) - depth * 4), 0, 99)
+  }
+}
+
+export interface NewGameOptions {
+  seed: number
+  /** Null = computer vs computer (headless labs). */
+  human: { team: TeamId; offPos: Pos; defPos: Pos } | null
+  quarterSeconds?: number
+}
+
+export function newGame(opts: NewGameOptions): GameState {
+  const s = baseState(opts.seed)
+  s.mode = 'game'
+  s.phase = 'dead'
+  s.timer = 0.5
+  s.sit.clock = opts.quarterSeconds ?? RULES.QUARTER_SECONDS
+  s.quarterLen = s.sit.clock
+  s.sit.yardLine = RULES.DRIVE_START
+  s.sit.ballX = FIELD.CENTER_X
+  for (const team of [0, 1] as TeamId[]) {
+    for (const [unit, roster] of [['O', OFF_ROSTER], ['D', DEF_ROSTER]] as [Unit, [Pos, number][]][]) {
+      const seen: Record<string, number> = {}
+      for (const [pos, num] of roster) {
+        const depth = seen[pos] ?? 0
+        seen[pos] = depth + 1
+        const p = makePlayer(s.players.length, team, unit, pos, num)
+        vary(p, s.rng, depth >= (pos === 'WR' ? 3 : pos === 'CB' ? 3 : pos === 'LB' ? 3 : pos === 'DE' || pos === 'DT' ? 2 : pos === 'S' ? 2 : pos === 'TE' ? 1 : 1) ? 1 : 0)
+        s.players.push(p)
+      }
+    }
+  }
+  if (opts.human) {
+    const h: HumanSetup = {
+      team: opts.human.team, offPos: opts.human.offPos, defPos: opts.human.defPos, offSlot: 0, defSlot: 0,
+      callsOffense: opts.human.offPos === 'QB', callsDefense: opts.human.defPos === 'LB', benchedOff: false, benchedDef: false,
+    }
+    s.human = h
+    // The human's two players: the first of each chosen position on his team.
+    for (const unit of ['O', 'D'] as Unit[]) {
+      const pos = unit === 'O' ? h.offPos : h.defPos
+      const p = s.players.find((q) => q.team === h.team && q.unit === unit && q.pos === pos)
+      if (p) p.human = true
+    }
+  }
+  return s
+}
+
+/** Attack direction of a team: team 0 attacks +z in quarters 1 and 3 (ends switch every quarter). */
+export function attackDir(s: GameState, team: TeamId): 1 | -1 {
+  const q = s.sit.quarter
+  const team0 = q % 2 === 1 ? 1 : -1
+  return (team === 0 ? team0 : -team0) as 1 | -1
+}
+
+export function humanPlayer(s: GameState, unit: Unit): Player | undefined {
+  return s.players.find((p) => p.human && p.unit === unit)
+}
+
+// ── Lining up a play ─────────────────────────────────────────────────────────────────────────────
+
+interface Need {
+  pos: Pos
+  tag: string
+}
+
+/** Fill a list of position needs from a unit, preferring the human and rested starters. */
+function pickPlayers(s: GameState, team: TeamId, unit: Unit, needs: Need[], humanTag: string | null): Map<Need, Player> {
+  const pool = s.players.filter((p) => p.team === team && p.unit === unit)
+  const used = new Set<number>()
+  const out = new Map<Need, Player>()
+  const benched = s.human ? (unit === 'O' ? s.human.benchedOff : s.human.benchedDef) : false
+  // The human first, at his tag (or the first need of his position).
+  const hp = pool.find((p) => p.human)
+  if (hp && !benched) {
+    const n = needs.find((q) => q.tag === humanTag) ?? needs.find((q) => q.pos === hp.pos || (hp.pos === 'DE' && q.pos === 'DE'))
+    if (n && n.pos === hp.pos) {
+      out.set(n, hp)
+      used.add(hp.id)
+    }
+  }
+  for (const n of needs) {
+    if (out.has(n)) continue
+    const cands = pool.filter((p) => !used.has(p.id) && p.pos === n.pos && !(p.human && benched))
+    // Depth-chart order, but a tired starter (< 35) sits if a fresher backup exists.
+    cands.sort((a, b) => {
+      const ta = a.stamina < 35 ? 1 : 0
+      const tb = b.stamina < 35 ? 1 : 0
+      return ta - tb || a.id - b.id
+    })
+    let p = cands[0]
+    // Fall back to a similar position (e.g. a safety at nickel corner) rather than leave a hole.
+    if (!p) p = pool.find((q) => !used.has(q.id) && !(q.human && benched) && similar(q.pos, n.pos))!
+    if (!p) throw new Error(`no player for ${n.pos}/${n.tag}`)
+    used.add(p.id)
+    out.set(n, p)
+  }
+  return out
+}
+
+function similar(a: Pos, b: Pos): boolean {
+  const groups: Pos[][] = [['WR', 'TE'], ['RB', 'FB'], ['CB', 'S'], ['LB', 'S'], ['DE', 'DT', 'LB'], ['T', 'G', 'C'], ['TE', 'FB']]
+  return groups.some((g) => g.includes(a) && g.includes(b))
+}
+
+function resetForPlay(p: Player): void {
+  p.onField = false
+  p.vx = p.vz = p.vy = p.y = 0
+  p.move = 'none'
+  p.moveT = p.moveCd = p.downT = 0
+  p.engaged = -1
+  p.engageT = 0
+  p.shedT = 0
+  p.handsUp = false
+  p.catchIntent = 'none'
+  p.tracking = false
+  p.charge = 0
+  p.sprinting = false
+  p.ai = blankAi()
+}
+
+/** Line both teams up for the call in `s.nextCall`. */
+export function setupPlay(s: GameState): void {
+  const call: PlayCall = s.nextCall ?? { offense: 'izSingle', defense: 'cover3', mirror: 1 }
+  const play = PLAY_BY_ID[call.offense]
+  const dcall = DEF_BY_ID[call.defense]
+  const off = s.sit.possession
+  const def = (1 - off) as TeamId
+  const dir = attackDir(s, off)
+  const losZ = absZ(s.sit.yardLine, dir)
+  const bx = (s.sit.ballX = hashSpot(s.sit.ballX))
+  const m = call.mirror
+  for (const p of s.players) resetForPlay(p)
+
+  // ── Offense personnel and spots ────────────────────────────────────────────
+  const f = FORMATIONS[play.formation]
+  const offNeeds: (Need & { dx: number; depth: number })[] = [
+    ...OL_SPOTS.map((o, i) => ({ pos: o.pos, tag: 'OL' + i, dx: o.dx, depth: o.pos === 'C' ? 0.55 : 0.85 })),
+    { pos: 'QB' as Pos, tag: 'QB', dx: 0, depth: f.qbDepth },
+    ...f.spots.map((sp) => ({ pos: sp.pos, tag: sp.role, dx: sp.dx, depth: sp.depth })),
+  ]
+  const humanOffTag = s.human?.offPos === 'WR' ? 'X' : s.human?.offPos === 'TE' ? 'Y' : s.human?.offPos === 'RB' ? 'RB' : null
+  const offPicked = pickPlayers(s, off, 'O', offNeeds, humanOffTag)
+  const tagToId: Record<string, number> = {}
+  for (const [n, p] of offPicked) {
+    const need = n as (typeof offNeeds)[number]
+    // OL slots mirror too, so "left tackle" stays the man on the left as drawn.
+    const dx = need.tag.startsWith('OL') ? need.dx : need.dx * m
+    p.onField = true
+    p.x = clamp(bx + dx, 1, FIELD.WIDTH - 1)
+    p.z = losZ - dir * need.depth
+    p.yaw = dir === 1 ? 0 : Math.PI
+    p.lookYaw = p.yaw
+    p.ai.tag = need.tag
+    tagToId[need.tag] = p.id
+  }
+
+  // ── Defense personnel and alignment (from what it can see) ─────────────────
+  const front = FRONT_ROLES[dcall.front]
+  const order: DefRole[] = ['DE_L', 'DT_L', 'DT_R', 'DE_R', 'MIKE', 'SAM', 'WILL', 'CB_L', 'CB_R', 'NB', 'FS', 'SS']
+  const defNeeds: Need[] = order.filter((r) => front.some((f2) => f2.role === r)).map((r) => ({ pos: front.find((f2) => f2.role === r)!.pos, tag: r }))
+  const humanDefTag = s.human?.defPos === 'LB' ? 'MIKE' : s.human?.defPos === 'CB' ? 'CB_L' : s.human?.defPos === 'S' ? 'FS' : s.human?.defPos === 'DE' ? 'DE_R' : s.human?.defPos === 'DT' ? 'DT_R' : null
+  const defPicked = pickPlayers(s, def, 'D', defNeeds, humanDefTag)
+  const offense = s.players.filter((p) => p.onField && p.team === off)
+  const eligible = offense.filter((p) => ['WR', 'TE', 'RB', 'FB'].includes(p.pos))
+  const left = eligible.filter((p) => p.x < bx).sort((a, b) => a.x - b.x) // outside-in
+  const right = eligible.filter((p) => p.x >= bx).sort((a, b) => b.x - a.x)
+  const strong = right.length >= left.length ? 1 : -1
+  const teLeft = eligible.find((p) => p.pos === 'TE' && p.x < bx && Math.abs(p.x - bx) < 9)
+  const teRight = eligible.find((p) => p.pos === 'TE' && p.x >= bx && Math.abs(p.x - bx) < 9)
+  const slide = deepSlide(bx)
+  const at = (p: Player, x: number, depth: number) => {
+    p.onField = true
+    p.x = clamp(x, 1, FIELD.WIDTH - 1)
+    p.z = losZ + dir * depth
+    p.yaw = dir === 1 ? Math.PI : 0
+    p.lookYaw = p.yaw
+  }
+  const jobs = dcall.jobs
+  const twoHigh = dcall.tags.includes('twoHigh')
+  for (const [n, p] of defPicked) {
+    const tag = n.tag as DefRole
+    p.ai.tag = tag
+    switch (tag) {
+      case 'DE_L': at(p, teLeft ? teLeft.x - 1.3 : bx - 6, 1.1); break
+      case 'DT_L': at(p, bx - 1.5, 1.0); break
+      case 'DT_R': at(p, bx + 1.5, 1.0); break
+      case 'DE_R': at(p, teRight ? teRight.x + 1.3 : bx + 6, 1.1); break
+      case 'MIKE': at(p, bx - (dcall.front === 'nickel' ? 2.2 * strong : 0), 4.6); break
+      case 'SAM': at(p, bx + strong * 4.6, 4.4); break
+      case 'WILL': at(p, bx - strong * (dcall.front === 'nickel' ? 2.6 : 4.6) + (dcall.front === 'nickel' ? strong * 5 : 0), 4.6); break
+      case 'CB_L': { const r = left[0]; at(p, (r ? r.x : bx - 17) - 0.8, dcall.press ? 1.3 : 7); break }
+      case 'CB_R': { const r = right[0]; at(p, (r ? r.x : bx + 17) + 0.8, dcall.press ? 1.3 : 7); break }
+      case 'NB': { const side = strong === 1 ? right : left; const r = side[1] ?? side[0]; at(p, r ? r.x + strong * 0.5 : bx + strong * 9, 5.5); break }
+      case 'FS': at(p, twoHigh ? FIELD.CENTER_X - 9.5 + slide : FIELD.CENTER_X + slide, 13); break
+      case 'SS': at(p, twoHigh ? FIELD.CENTER_X + 9.5 + slide : bx + strong * 7, twoHigh ? 13 : 8); break
+    }
+  }
+
+  // ── Assignments ────────────────────────────────────────────────────────────
+  const defenders = s.players.filter((p) => p.onField && p.team === def)
+  const manDefs: Player[] = []
+  for (const p of defenders) {
+    const job = jobs[p.ai.tag as DefRole] ?? { kind: 'rush' }
+    if (job.kind === 'rush') {
+      p.ai.role = ['MIKE', 'SAM', 'WILL', 'NB', 'SS', 'FS'].includes(p.ai.tag) ? 'blitz' : 'rush'
+      p.ai.label = p.ai.role === 'blitz' ? 'Blitz the QB' : 'Rush the QB'
+    } else if (job.kind === 'zone') {
+      const z = ZONES[job.zone]
+      p.ai.role = 'zone'
+      p.ai.zoneKind = job.zone
+      p.ai.zoneX = z.x + (z.deep ? slide : 0)
+      p.ai.zoneZ = losZ + dir * z.depth
+      p.ai.label = `Zone: ${z.label}`
+    } else if (job.kind === 'man') {
+      p.ai.role = 'man'
+      manDefs.push(p)
+    } else {
+      p.ai.role = 'spy'
+      p.ai.label = 'Spy the QB'
+    }
+  }
+  matchMan(manDefs, eligible, s)
+
+  const qb = s.players[tagToId.QB]
+  const routeOf = (tag: string) => play.routes[tag as keyof typeof play.routes]
+  for (const p of offense) {
+    const tag = p.ai.tag
+    if (tag === 'QB') {
+      p.ai.role = play.run?.carrier === 'QB' ? 'runner' : 'qb'
+      p.ai.label = play.kind === 'run' ? (p.ai.role === 'runner' ? 'Run: QB sneak' : 'Hand off') : play.kind === 'pa' ? 'Fake, then pass' : 'Pass: read ' + play.reads.join(' → ')
+      continue
+    }
+    if (tag.startsWith('OL')) {
+      p.ai.role = play.kind === 'run' ? 'runBlock' : play.kind === 'screen' ? 'screenBlock' : 'passPro'
+      p.ai.label = play.kind === 'run' ? 'Run block' : play.kind === 'screen' ? 'Sell pass, then release' : 'Pass protect'
+      if (play.run?.pullers?.includes(Number(tag.slice(2)))) {
+        p.ai.flag = 1 // puller
+        p.ai.label = 'Pull and lead through the hole'
+      }
+      continue
+    }
+    const rname = routeOf(tag)
+    if (play.run && play.run.carrier === 'RB' && tag === 'RB' && play.kind !== 'pa') {
+      p.ai.role = 'runner'
+      p.ai.label = `Run: ${play.name}`
+      continue
+    }
+    if (play.screen && play.screen.target === tag) {
+      p.ai.role = 'screenTarget'
+      p.ai.routeName = rname ?? 'slip'
+      p.ai.route = buildRoute(p.ai.routeName, p.x, p.z, losZ, dir, bx)
+      p.ai.ready = ROUTE_READY[p.ai.routeName] ?? 1.5
+      p.ai.label = `Screen: ${ROUTE_LABEL[p.ai.routeName] ?? p.ai.routeName}`
+      continue
+    }
+    if (!rname || rname === 'block') {
+      p.ai.role = play.kind === 'run' ? 'runBlock' : play.kind === 'screen' ? 'screenBlock' : 'passPro'
+      p.ai.label = play.kind === 'run' ? (tag === 'FB' || tag === play.run?.lead ? 'Lead block' : 'Block') : play.kind === 'screen' ? 'Block for the screen' : 'Pass protect'
+      if (play.run?.lead === tag) p.ai.flag = 2
+      continue
+    }
+    p.ai.role = 'route'
+    p.ai.routeName = rname
+    p.ai.route = buildRoute(rname, p.x, p.z, losZ, dir, bx)
+    p.ai.ready = ROUTE_READY[rname] ?? 2
+    p.ai.label = `Route: ${ROUTE_LABEL[rname] ?? rname}`
+  }
+
+  // Receivers in icon order (1..5) for the passing buttons: the play's reads first, then the rest.
+  const rec: number[] = []
+  for (const r of play.reads) if (tagToId[r] !== undefined && !rec.includes(tagToId[r])) rec.push(tagToId[r])
+  for (const p of offense) if ((p.ai.role === 'route' || p.ai.role === 'screenTarget') && !rec.includes(p.id)) rec.push(p.id)
+
+  s.ball.state = 'dead'
+  s.ball.carrier = -1
+  s.ball.x = bx
+  s.ball.y = 0.12
+  s.ball.z = losZ
+  s.ball.vx = s.ball.vy = s.ball.vz = 0
+  s.ball.forwardPass = false
+  s.ball.batted = false
+  s.ball.thrower = -1
+  s.play = {
+    call, losZ, dir, snapT: -1, progressZ: losZ, passThrown: false, result: '', yards: 0, isRun: play.kind === 'run',
+    isScreen: play.kind === 'screen', receivers: rec.slice(0, 5), carrier: -1, handedOff: false, sackT: 0, endZ: losZ,
+    endX: bx, reason: '', throwT: -1, catcher: -1, firstDown: false, turnover: false, tacklers: 0, lastHitT: -9, scramble: false,
+  }
+  // Which player the human drives this play (−1 = on the sideline / not in this formation).
+  s.humanId = s.players.find((p) => p.human && p.onField)?.id ?? -1
+  void qb
+  fixRobbers(s)
+}
+
+/**
+ * Pair man defenders with eligible receivers by minimum total cost (position fit + distance). Brute
+ * force over permutations is fine at ≤ 6×6. Extra defenders become spies/robbers; extra receivers go
+ * uncovered by man (zone players and the robber help). Ported idea: E-Football-Two `pairMan`.
+ */
+function matchMan(defs: Player[], recs: Player[], s: GameState): void {
+  if (!defs.length) return
+  const cost = (d: Player, r: Player) => {
+    const fit = d.pos === 'CB' ? (r.pos === 'WR' ? 0 : r.pos === 'TE' ? 6 : 10) : d.pos === 'S' ? (r.pos === 'TE' ? 0 : r.pos === 'WR' ? 3 : 2) : (r.pos === 'RB' || r.pos === 'FB' ? 0 : r.pos === 'TE' ? 2 : 9)
+    return fit + Math.abs(d.x - r.x) * 0.35
+  }
+  let best: number[] = []
+  let bestCost = Infinity
+  const n = defs.length
+  const idx = recs.map((_, i) => i)
+  const assign: number[] = new Array(n).fill(-1)
+  const usedR = new Set<number>()
+  const rec = (i: number, acc: number) => {
+    if (acc >= bestCost) return
+    if (i === n) {
+      bestCost = acc
+      best = assign.slice()
+      return
+    }
+    let any = false
+    for (const j of idx) {
+      if (usedR.has(j)) continue
+      any = true
+      usedR.add(j)
+      assign[i] = j
+      rec(i + 1, acc + cost(defs[i], recs[j]))
+      usedR.delete(j)
+    }
+    // This defender may go unassigned (spy/robber) only if receivers ran out.
+    if (!any || usedR.size >= recs.length) {
+      assign[i] = -1
+      rec(i + 1, acc + 4)
+    }
+  }
+  rec(0, 0)
+  defs.forEach((d, i) => {
+    const j = best[i] ?? -1
+    if (j >= 0) {
+      d.ai.target = recs[j].id
+      d.ai.label = `Man: #${recs[j].num} (${recs[j].pos})`
+    } else {
+      d.ai.role = 'zone'
+      d.ai.zoneKind = 'robber'
+      d.ai.zoneX = FIELD.CENTER_X
+      d.ai.zoneZ = (s.play?.losZ ?? d.z) + 0
+      d.ai.label = 'Robber (middle)'
+    }
+  })
+}
+
+/** After a play is set up, zone depths for defenders with a 'robber' fallback need the LOS. */
+export function fixRobbers(s: GameState): void {
+  if (!s.play) return
+  for (const p of s.players) {
+    if (p.onField && p.ai.zoneKind === 'robber' && p.ai.role === 'zone') {
+      p.ai.zoneZ = s.play.losZ + s.play.dir * ZONES.robber.depth
+    }
+  }
+}
