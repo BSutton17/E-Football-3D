@@ -37,6 +37,8 @@ export function PlayScreen({ onQuit }: { onQuit: () => void }) {
   useEffect(() => {
     if (!canvas) return
     input.attach(canvas)
+    // Free roam: the view is always mouse-locked (the first click locks it).
+    input.wantLock = !touch
     input.onUi = (a) => {
       if (a === 'pause') setPaused((v) => !v)
       if (a === 'camera') setThird((v) => !v)
@@ -46,7 +48,7 @@ export function PlayScreen({ onQuit }: { onQuit: () => void }) {
       const isLocked = document.pointerLockElement === canvas
       setLocked(isLocked)
       // Leaving pointer lock (Esc) pauses on desktop.
-      if (!isLocked && !touch) setPaused(true)
+      if (!isLocked && !input.takeReleasing() && !touch) setPaused(true)
     }
     document.addEventListener('pointerlockchange', onLock)
     return () => {
@@ -62,7 +64,8 @@ export function PlayScreen({ onQuit }: { onQuit: () => void }) {
   useEffect(() => {
     runner.paused = paused || showSettings
     input.enabled = !runner.paused
-    if (runner.paused && document.pointerLockElement) document.exitPointerLock()
+    input.wantLock = !runner.paused && !touch
+    if (runner.paused) input.releaseLock()
   }, [paused, showSettings, runner])
 
   const kb = settings.keybinds

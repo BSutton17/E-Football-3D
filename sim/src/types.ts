@@ -34,13 +34,19 @@ export interface PlayerInput {
   passLob: boolean
   /** The player's Auto-hands setting: raise hands automatically for a catchable ball. */
   autoHands: boolean
+  /** The primary button was pressed this tick (an edge): throw (QB), hands / intercept, or dive. */
+  click: boolean
+  /** A double-click this tick: swat the ball (defense) when it's in the air. */
+  dblClick: boolean
+  /** The QB's throw power from the power bar, 0..1. */
+  power: number
 }
 
 export function neutralInput(lookYaw = 0): PlayerInput {
   return {
     moveX: 0, moveZ: 0, lookYaw, lookPitch: 0, sprint: false, action: false, action2: false,
     jump: false, dive: false, juke: 0, spin: 0, stiffArm: false, hike: false, passTarget: 0, passLob: false,
-    autoHands: true,
+    autoHands: true, click: false, dblClick: false, power: 0.7,
   }
 }
 
@@ -141,8 +147,14 @@ export interface Player {
   /** Seconds this player ignores blocks after shedding one. */
   shedT: number
   human: boolean
-  /** Throw charge for a human QB (0..1), while the action button is held. */
+  /** Throw power a human QB has set (0..1), shown on the power bar and the aim arc. */
   charge: number
+  /** Seconds left in a human's hands window (click to catch / intercept: forgiving on purpose). */
+  handsT: number
+  /** Seconds left in a human defender's swat window (double-click). */
+  swatT: number
+  /** Cooldown before a human lineman can try another pass-rush move. */
+  rushCd: number
   ai: AiState
 }
 
@@ -253,6 +265,8 @@ export interface PlayState {
   flags: Flag[]
   /** Already flagged for delay of game at this line-up (the next snap comes automatically). */
   delayed?: boolean
+  /** The human's answer to "accept or decline the penalty" (unset: not asked yet / the coach decides). */
+  penaltyChoice?: 'accept' | 'decline'
 }
 
 export type FlagKind = 'hold' | 'dpi' | 'grounding' | 'falseStart' | 'offside' | 'delay'
@@ -368,8 +382,21 @@ export interface GameState {
   twoPoint: boolean
   /** Timeouts left this half, per team. */
   timeouts: [number, number]
-  /** The two-minute warning has been given this half. */
+  /** The 1 minute warning has been given this half (the user's rule: always at 1:00). */
   twoMinWarned: boolean
+  /** A question waiting for the human (penalty, 4th down). The game holds until it's answered. */
+  decision: {
+    kind: 'penalty' | 'fourth'
+    team: TeamId
+    title: string
+    detail: string
+    options: { id: string; label: string }[]
+    /** The coach's recommendation, used if time runs out. */
+    coach: string
+    timer: number
+  } | null
+  /** The human defense pressed Ready: the snap comes when `timer` runs out (a 3-second countdown). */
+  readyCountdown: boolean
   /** Overtime: which teams have had the ball (both must, unless a safety ends it). */
   ot: { poss: [boolean, boolean] } | null
 }

@@ -87,9 +87,10 @@ export function release(s: GameState, b: Player, shedT = 0): void {
 /**
  * Move every engaged pair and roll for sheds. Each pair moves in the direction the defender wants to go
  * (his brain's desired velocity) at a speed set by who's winning, and the blocker stays square in front.
- * `humanShed` is set while a human defender holds the action button (fighting the block).
+ * `humanMove` is a human defender's pass-rush move this tick (power, swim or spin), if he made one.
  */
-export function updateBlocks(s: GameState, dt: number, rng: RngState, humanShed: (d: Player) => boolean): void {
+export type HumanRush = { kind: 'power' | 'swim' | 'spin'; side: number } | null
+export function updateBlocks(s: GameState, dt: number, rng: RngState, humanMove: (d: Player) => HumanRush): void {
   const play = s.play
   if (!play) return
   const pass = !play.isRun && !(s.ball.state === 'held' && s.players[s.ball.carrier]?.ai.tag !== 'QB')
@@ -118,11 +119,35 @@ export function updateBlocks(s: GameState, dt: number, rng: RngState, humanShed:
     // A pass-rush win takes setup (a hand fight, a counter move), so the chance builds over the first
     // ~1.5 s in the block instead of being as likely in the first instant as later.
     const setup = pass ? clamp((b.engageT - 0.35) / 1.2, 0, 1) * 1.4 : clamp((b.engageT - 0.2) / 0.8, 0, 1) * 1.25
-    let lambda = (pass ? 0.32 : 0.28) * edge * edge * setup
+    // Defensive linemen are pass-rush specialists: they win more often than a linebacker or DB would.
+    const dl = d.pos === 'DE' || d.pos === 'DT'
+    let lambda = (pass ? (dl ? 0.42 : 0.32) : 0.28) * edge * edge * setup
     if (carrier && carrier.team === b.team && hypot2(carrier.x - d.x, carrier.z - d.z) < 2.2) lambda *= 1.7
     if (help) lambda *= 0.5
-    if (d.human && humanShed(d)) lambda *= 2.2
-    if (random(rng) < lambda * dt) {
+    // A human rusher wins with moves, not by waiting: each try has a chance from his ratings, then a
+    // short cooldown. Power also drives the blocker back; a failed spin costs a moment.
+    let won = false
+    let wonSide = 0
+    const mv = d.human && d.rushCd <= 0 ? humanMove(d) : null
+    if (mv) {
+      const skill = mv.kind === 'power' ? d.r.strength - b.r.strength : mv.kind === 'swim' ? d.r.passRush - blockSkill(b, pass) : d.r.agility - b.r.agility * 0.8
+      const base = mv.kind === 'spin' ? 0.42 : mv.kind === 'swim' ? 0.36 : 0.3
+      const p = clamp(base + skill / 120 + Math.min(0.15, b.engageT * 0.1) - help * 0.15, 0.08, 0.8)
+      d.rushCd = mv.kind === 'spin' ? 1.4 : 1.0
+      if (random(rng) < p) {
+        won = true
+        wonSide = mv.side
+      } else if (mv.kind === 'spin') d.rushCd = 1.8
+      if (mv.kind === 'power') {
+        // Bull rush: drive the blocker back toward the passer win or lose.
+        const back = won ? 0.9 : 0.35
+        b.x -= Math.sin(b.yaw) * back
+        b.z -= Math.cos(b.yaw) * back
+        d.x -= Math.sin(b.yaw) * back * 0.8
+        d.z -= Math.cos(b.yaw) * back * 0.8
+      }
+    }
+    if (won || random(rng) < lambda * dt) {
       // Beaten: some blockers grab instead of letting go (holding). The flag flies; the defender stays held.
       if (!play.special && play.flags.every((f) => f.kind !== 'hold') && random(rng) < (pass ? 0.035 : 0.02)) {
         play.flags.push({ kind: 'hold', team: b.team, spotZ: b.z, by: b.id })
@@ -130,8 +155,8 @@ export function updateBlocks(s: GameState, dt: number, rng: RngState, humanShed:
         continue
       }
       // Shed: the defender slips off to one side.
-      const side = (b.x - d.x) * play.dir >= 0 ? -1 : 1
-      d.x += side * 0.35
+      const side = wonSide !== 0 ? wonSide * -play.dir : (b.x - d.x) * play.dir >= 0 ? -1 : 1
+      d.x += side * (won ? 0.6 : 0.35)
       release(s, b, 0.7)
       b.vx *= 0.5
       b.vz *= 0.5
@@ -142,7 +167,7 @@ export function updateBlocks(s: GameState, dt: number, rng: RngState, humanShed:
     const ux = want > 0.1 ? d.ai.dvx / want : 0
     const uz = want > 0.1 ? d.ai.dvz / want : 0
     // Pass: the rush gains slowly (the pocket shrinks). Run: blockers have the first step and drive.
-    const push = clamp((edge - 1) * 3 + (pass ? 0.55 : -0.5), -1.6, 2.2)
+    const push = clamp((edge - 1) * 3 + (pass ? (dl ? 0.8 : 0.55) : -0.5), -1.6, 2.2)
     // The blocker steers the fight sideways (run blocks wash defenders out of the hole).
     const bwx = b.ai.dvx
     const bwz = b.ai.dvz

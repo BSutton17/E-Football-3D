@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 
 export type ActionId =
   | 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'action' | 'action2' | 'jump' | 'dive'
-  | 'jukeLeft' | 'jukeRight' | 'stiffArm' | 'hike' | 'pass1' | 'pass2' | 'pass3' | 'pass4' | 'pass5'
+  | 'jukeLeft' | 'jukeRight' | 'stiffArm' | 'hike' | 'powerUp' | 'powerDown' | 'pass1' | 'pass2' | 'pass3' | 'pass4' | 'pass5'
   | 'camera' | 'minimap' | 'playCall' | 'pause'
 
 export interface ActionInfo {
@@ -24,14 +24,16 @@ export const ACTIONS: ActionInfo[] = [
   { id: 'jukeLeft', label: 'Juke left (double-tap: spin left)', group: 'Ball carrier' },
   { id: 'jukeRight', label: 'Juke right (double-tap: spin right)', group: 'Ball carrier' },
   { id: 'stiffArm', label: 'Stiff arm', group: 'Ball carrier' },
-  { id: 'action', label: 'Action: throw (hold for power) / hands / tackle', group: 'Ball & defense' },
-  { id: 'action2', label: 'Secondary: swat the ball', group: 'Ball & defense' },
+  { id: 'action', label: 'Click: throw (QB) / catch / intercept / dive. Double-click: swat', group: 'Ball & defense' },
+  { id: 'action2', label: 'Swat the ball (also double-click)', group: 'Ball & defense' },
+  { id: 'powerUp', label: 'Throw power up (mouse wheel works too)', group: 'Passing' },
+  { id: 'powerDown', label: 'Throw power down', group: 'Passing' },
   { id: 'pass1', label: 'Pass to receiver 1 (hold = lob)', group: 'Passing' },
   { id: 'pass2', label: 'Pass to receiver 2', group: 'Passing' },
   { id: 'pass3', label: 'Pass to receiver 3', group: 'Passing' },
   { id: 'pass4', label: 'Pass to receiver 4', group: 'Passing' },
   { id: 'pass5', label: 'Pass to receiver 5', group: 'Passing' },
-  { id: 'hike', label: 'Hike / ready', group: 'Game' },
+  { id: 'hike', label: 'Hike (QB; clicking also hikes) / Ready (defense)', group: 'Game' },
   { id: 'playCall', label: 'Play call screen', group: 'Game' },
   { id: 'camera', label: 'Camera: first / third person', group: 'Game' },
   { id: 'minimap', label: 'Show / hide radar', group: 'Game' },
@@ -54,12 +56,15 @@ export const DEFAULT_KEYBINDS: Keybinds = {
   stiffArm: ['KeyF', ''],
   action: ['Mouse0', ''],
   action2: ['Mouse2', 'KeyE'],
-  pass1: ['Digit1', ''],
-  pass2: ['Digit2', ''],
-  pass3: ['Digit3', ''],
-  pass4: ['Digit4', ''],
-  pass5: ['Digit5', ''],
-  hike: ['KeyR', 'Enter'],
+  powerUp: ['KeyR', ''],
+  powerDown: ['KeyV', ''],
+  // Icon passing is optional on a computer (click-to-throw is the default); bind keys to use it.
+  pass1: ['', ''],
+  pass2: ['', ''],
+  pass3: ['', ''],
+  pass4: ['', ''],
+  pass5: ['', ''],
+  hike: ['Enter', 'KeyH'],
   playCall: ['Tab', ''],
   camera: ['KeyT', ''],
   minimap: ['KeyM', ''],
@@ -83,6 +88,14 @@ export interface Settings {
   /** Automatically raise your hands for a catchable ball (you still have to be there). */
   autoHands: boolean
   quarterMinutes: number
+  /** On-screen touch controls: auto (phones and tablets without a mouse), always, or never. */
+  touchControls: 'auto' | 'on' | 'off'
+  /** Receivers: WASD keeps the direction you faced at the snap, so you can look back for the ball. */
+  routeFreeLook: boolean
+  /** How the ball carrier is marked: an arrow over him, a glow, or nothing. */
+  carrierMarker: 'arrow' | 'glow' | 'off'
+  /** Everyone's zone or man assignment drawn on the field when you're on defense. */
+  coverageAids: boolean
   /** Double-tap window for spins, ms. */
   doubleTapMs: number
   showFps: boolean
@@ -100,11 +113,17 @@ export const DEFAULT_SETTINGS: Settings = {
   routeAid: true,
   autoHands: true,
   quarterMinutes: 5,
+  touchControls: 'auto',
+  routeFreeLook: true,
+  carrierMarker: 'arrow',
+  coverageAids: true,
   doubleTapMs: 280,
   showFps: import.meta.env.DEV,
 }
 
 const KEY = 'efb3d.settings.v1'
+/** Bumped when the default controls change in a way old saved bindings would fight (click-to-throw). */
+const KEYBINDS_VERSION = 2
 let current: Settings = load()
 const listeners = new Set<() => void>()
 
@@ -112,12 +131,14 @@ function load(): Settings {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null
     if (!raw) return structuredClone(DEFAULT_SETTINGS)
-    const parsed = JSON.parse(raw) as Partial<Settings>
+    const parsed = JSON.parse(raw) as Partial<Settings> & { keybindsVersion?: number }
+    // Saved bindings from before the click-to-throw controls are reset (they'd clash on R and 1-5).
+    const fresh = (parsed.keybindsVersion ?? 1) < KEYBINDS_VERSION
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
       // New actions added in later versions get their defaults.
-      keybinds: { ...DEFAULT_KEYBINDS, ...(parsed.keybinds ?? {}) },
+      keybinds: fresh ? structuredClone(DEFAULT_KEYBINDS) : { ...DEFAULT_KEYBINDS, ...(parsed.keybinds ?? {}) },
     }
   } catch {
     return structuredClone(DEFAULT_SETTINGS)
@@ -131,7 +152,7 @@ export function getSettings(): Settings {
 export function updateSettings(patch: Partial<Settings>): void {
   current = { ...current, ...patch }
   try {
-    localStorage.setItem(KEY, JSON.stringify(current))
+    localStorage.setItem(KEY, JSON.stringify({ ...current, keybindsVersion: KEYBINDS_VERSION }))
   } catch {
     /* private mode: settings just don't persist */
   }
@@ -181,10 +202,16 @@ export function codeLabel(code: string): string {
   return names[code] ?? code
 }
 
-/** Is this a touch-first device? (D12: only `(pointer: coarse)` tells phones and desktops apart.) */
+/**
+ * Show the touch controls? The Settings choice wins; Auto means a touch-first device with no mouse or
+ * trackpad (a Surface with its keyboard and trackpad counts as a computer, D23). `?touch=1|0` overrides.
+ */
 export function isTouchDevice(): boolean {
   const q = new URLSearchParams(location.search).get('touch')
   if (q === '1') return true
   if (q === '0') return false
-  return matchMedia('(pointer: coarse)').matches
+  const mode = current.touchControls
+  if (mode === 'on') return true
+  if (mode === 'off') return false
+  return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
 }

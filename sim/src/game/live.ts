@@ -9,7 +9,7 @@ import { clamp, hypot2 } from '../math'
 import { applyThrowError, armSpeed, launchBall, predictArrival, releasePoint, throwErrorSd, flyBall } from '../physics/ball'
 import { catchFactors, findContact, looksAt, resolveContact } from '../physics/catch'
 import { flag } from './penalties'
-import { startBlocks, updateBlocks, release } from '../physics/engage'
+import { startBlocks, updateBlocks, release, type HumanRush } from '../physics/engage'
 import { endMove, faceToward, faceVelocity, integrate, locomote, tickMoves, tickStamina } from '../physics/locomotion'
 import { inTackleRange, resolveTackle } from '../physics/tackle'
 import { chance, type RngState } from '../rng'
@@ -77,7 +77,6 @@ function freeAimThrow(s: GameState, qb: Player, rng: RngState): void {
     }
   }
   executeThrow(s, qb, v, target, rng)
-  qb.charge = 0
 }
 
 /** Seconds from deciding to throw to the ball leaving the hand (quicker with a better QB). */
@@ -104,22 +103,26 @@ function throwAway(s: GameState, p: Player, rng: RngState): void {
 
 // ── Human intents ────────────────────────────────────────────────────────────────────────────────
 
+/** A click opens the hands for this long: catching is forgiving on purpose (the user's call). */
+const HANDS_WINDOW = 0.8
+const SWAT_WINDOW = 0.6
+
 function humanTick(s: GameState, p: Player, input: PlayerInput, dt: number, rng: RngState): void {
   const play = s.play!
   const ball = s.ball
   const hasBall = ball.state === 'held' && ball.carrier === p.id
   const frozen = p.engaged >= 0
+  const inAir = ball.state === 'air'
+  p.handsT = Math.max(0, p.handsT - dt)
+  p.swatT = Math.max(0, p.swatT - dt)
+  p.rushCd = Math.max(0, p.rushCd - dt)
   // For blocks, the human's push direction is his movement input.
   const v = 6
   p.ai.dvx = input.moveX * v
   p.ai.dvz = input.moveZ * v
-  if (!frozen) applyHumanMovement(p, input, dt)
-  else {
-    p.lookYaw = input.lookYaw
-    p.lookPitch = input.lookPitch
-  }
-  // QB: icon passes and free aim.
+  // QB: click to throw where you look, at the power on the bar (Ultimate Football style).
   const canThrow = hasBall && p.ai.tag === 'QB' && !play.passThrown && (p.z - play.losZ) * play.dir <= 0 && !play.handedOff
+  if (hasBall && p.ai.tag === 'QB') p.charge = clamp(input.power, 0.05, 1)
   if (canThrow) {
     if (input.passTarget > 0) {
       const id = play.receivers[input.passTarget - 1]
@@ -127,32 +130,56 @@ function humanTick(s: GameState, p: Player, input: PlayerInput, dt: number, rng:
       if (r && r.onField) {
         const plan: ThrowPlan = planThrow(s, p, r, input.passLob)
         executeThrow(s, p, plan, r.id, rng)
-        p.charge = 0
         return
       }
     }
-    if (input.action) p.charge = Math.min(1, p.charge + dt / 0.85)
-    else if (p.charge > 0.05) {
+    if (input.click) {
       freeAimThrow(s, p, rng)
       return
     }
-  } else p.charge = 0
-  // Hands: catch (offense) or play the ball (defense: action = intercept, action2 = swat).
-  p.tracking = ball.state === 'air' && looksAt(p, ball.x, ball.y, ball.z, 0.55)
-  if (ball.state === 'air' && !hasBall) {
+  }
+  // The click: hands (ball in the air), double-click: swat (defense), otherwise a dive.
+  let dive = input.dive
+  if (!canThrow && (input.click || input.dblClick)) {
+    if (inAir && !hasBall) {
+      if (input.dblClick && p.team !== s.sit.possession) {
+        p.swatT = SWAT_WINDOW
+        p.handsT = 0
+      } else p.handsT = HANDS_WINDOW
+    } else if (input.click && !frozen) dive = true
+  }
+  if (!frozen) applyHumanMovement(p, dive === input.dive ? input : { ...input, dive }, dt)
+  else {
+    p.lookYaw = input.lookYaw
+    p.lookPitch = input.lookPitch
+  }
+  p.tracking = inAir && looksAt(p, ball.x, ball.y, ball.z, 0.55)
+  if (inAir && !hasBall) {
     const arr = predictArrival(ball)
     const near = !!arr && hypot2(arr.x - p.x, arr.z - p.z) < 3.2 && arr.t < 0.9
+    const auto = input.autoHands && near
     if (p.team === s.sit.possession) {
-      p.catchIntent = input.action || (input.autoHands && near) ? 'catch' : 'none'
-      p.handsUp = input.action || (input.autoHands && near)
+      const on = p.handsT > 0 || input.action || auto
+      p.catchIntent = on ? 'catch' : 'none'
+      p.handsUp = on
     } else {
-      p.catchIntent = input.action ? 'catch' : input.action2 || (input.autoHands && near) ? 'swat' : 'none'
-      p.handsUp = input.action || input.action2 || (input.autoHands && near)
+      p.catchIntent = p.swatT > 0 ? 'swat' : p.handsT > 0 || input.action ? 'catch' : auto ? 'swat' : 'none'
+      p.handsUp = p.catchIntent !== 'none'
     }
   } else {
     p.catchIntent = 'none'
     p.handsUp = false
   }
+}
+
+/** A human lineman's pass-rush move this tick, while he's locked in a block: click = power (bull rush),
+ *  Z / C = swim to that side, double-tap = spin. */
+export function humanRushMove(input: PlayerInput | undefined): HumanRush {
+  if (!input) return null
+  if (input.spin) return { kind: 'spin', side: input.spin }
+  if (input.juke) return { kind: 'swim', side: input.juke }
+  if (input.click) return { kind: 'power', side: 0 }
+  return null
 }
 
 // ── Brains ───────────────────────────────────────────────────────────────────────────────────────
@@ -386,11 +413,7 @@ export function tackles(s: GameState, inputs: Inputs, rng: RngState): void {
     if (!d.onField || d.team === c.team || d.downT > 0 || d.engaged >= 0 || d.moveCd > 0) continue
     const diving = d.move === 'dive'
     if (!inTackleRange(d, c, diving)) continue
-    if (d.human) {
-      const inp = inputs[d.id]
-      const contact = hypot2(c.x - d.x, c.z - d.z) < 0.95
-      if (!(inp?.action || contact || diving)) continue
-    }
+    // Humans tackle by running into the carrier: no button needed (the user's call).
     const prior = s.time - play.lastHitT < 1.2 ? play.tacklers : 0
     const res = resolveTackle(d, c, { priorTacklers: prior, diving }, rng)
     play.tacklers = prior + 1
@@ -491,7 +514,7 @@ export function stepLive(s: GameState, inputs: Inputs, dt: number): void {
     if (!p.tracking && !facesQb) p.lookYaw = p.yaw
   }
   startBlocks(s)
-  updateBlocks(s, dt, rng, (d) => !!inputs[d.id]?.action)
+  updateBlocks(s, dt, rng, (d) => humanRushMove(inputs[d.id]))
   for (const p of s.players) {
     if (!p.onField) continue
     integrate(p, dt, true)

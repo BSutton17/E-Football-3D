@@ -1,5 +1,13 @@
-// Turns keyboard + mouse (pointer lock) and touch into one PlayerInput per sim tick. The sim never
-// sees keys, only intent (ARCHITECTURE.md "Input").
+// Turns keyboard + mouse and touch into one PlayerInput per sim tick. The sim never sees keys, only
+// intent (ARCHITECTURE.md "Input").
+//
+// The mouse has two modes (the user's design, D23):
+//   • free: before the snap and between plays the cursor is free for the UI (power bar, Ready, play
+//     calls). Holding the right button turns the view.
+//   • locked: during a live play the view follows the mouse like any first-person game (pointer lock).
+// GameScreen says which one it wants (`wantLock`); this class asks the browser for the lock and lets
+// go of it. Letting go with exitPointerLock() (not Esc) lets the page lock again at the next snap
+// without another click (Pointer Lock spec), and a click re-locks if the browser still asks for one.
 import { neutralInput, type PlayerInput } from '@efb/sim'
 import { getSettings, type ActionId } from '../settings'
 
@@ -8,10 +16,16 @@ const UI_ACTIONS: ActionId[] = ['camera', 'minimap', 'playCall', 'pause']
 const PASS_ACTIONS: ActionId[] = ['pass1', 'pass2', 'pass3', 'pass4', 'pass5']
 const LOB_HOLD_MS = 280
 const PITCH_LIMIT = 1.35
+const DOUBLE_CLICK_MS = 320
+/** Power changes per second while a power key is held, and per wheel notch. */
+const POWER_RATE = 0.7
+const POWER_NOTCH = 0.05
 
 export class InputManager {
   yaw = 0
   pitch = 0
+  /** The QB's throw power, 0..1 (the power bar). Kept between plays. */
+  power = 0.7
   private down = new Set<ActionId>()
   private edges = new Set<ActionId>()
   private juke: -1 | 0 | 1 = 0
@@ -20,14 +34,28 @@ export class InputManager {
   private passStart: number[] = [0, 0, 0, 0, 0]
   private passOut = 0
   private passLob = false
+  private clickEdge = false
+  private dblEdge = false
+  private lastClick = -1e9
+  private lastSample = performance.now()
   /** Touch joystick vector: x = right, y = forward, length 0..1. */
   stickX = 0
   stickY = 0
-  /** Set while the play is live and the human has a pointer-locked view (desktop). */
+  /** False while a menu is open: the player stands still and buttons do nothing. */
   enabled = true
+  /** Set by GameScreen: lock the pointer (live play) or leave it free (pre-snap, menus). */
+  wantLock = false
+  /**
+   * Receivers' free look: when set, WASD moves relative to this heading instead of the camera's, so a
+   * receiver can hold W up the field and look back over his shoulder.
+   */
+  moveYaw: number | null = null
   onUi: (a: UiAction) => void = () => {}
+  /** A left click with the cursor free (pre-snap): GameScreen turns it into a hike. */
+  onFreeClick: () => void = () => {}
   private el: HTMLElement | null = null
   private codeToAction = new Map<string, ActionId>()
+  private releasing = false
 
   private rebuildMap() {
     this.codeToAction.clear()
@@ -46,6 +74,7 @@ export class InputManager {
     el.addEventListener('mousedown', this.onMouseDown)
     window.addEventListener('mouseup', this.onMouseUp)
     window.addEventListener('mousemove', this.onMouseMove)
+    el.addEventListener('wheel', this.onWheel, { passive: false })
     el.addEventListener('contextmenu', this.prevent)
   }
 
@@ -56,6 +85,7 @@ export class InputManager {
     this.el?.removeEventListener('mousedown', this.onMouseDown)
     window.removeEventListener('mouseup', this.onMouseUp)
     window.removeEventListener('mousemove', this.onMouseMove)
+    this.el?.removeEventListener('wheel', this.onWheel)
     this.el?.removeEventListener('contextmenu', this.prevent)
     this.el = null
   }
@@ -72,14 +102,33 @@ export class InputManager {
   }
 
   isLocked() {
-    return document.pointerLockElement === this.el
+    return !!this.el && document.pointerLockElement === this.el
   }
 
   requestLock() {
     if (this.el && !this.isLocked()) {
-      const r = this.el.requestPointerLock() as unknown
-      if (r instanceof Promise) r.catch(() => {})
+      try {
+        const r = this.el.requestPointerLock() as unknown
+        if (r instanceof Promise) r.catch(() => {})
+      } catch {
+        /* the browser wants a click first: the next click locks */
+      }
     }
+  }
+
+  /** Let go of the pointer on purpose (pre-snap, menus). Not a pause. */
+  releaseLock() {
+    if (this.isLocked()) {
+      this.releasing = true
+      document.exitPointerLock()
+    }
+  }
+
+  /** True once after the pointer was released by releaseLock (so the lock-change handler ignores it). */
+  takeReleasing() {
+    const r = this.releasing
+    this.releasing = false
+    return r
   }
 
   private onKeyDown = (e: KeyboardEvent) => {
@@ -97,12 +146,18 @@ export class InputManager {
 
   private onMouseDown = (e: MouseEvent) => {
     if (!this.isLocked()) {
-      // The first click on desktop only captures the mouse.
-      this.requestLock()
-      return
+      if (this.wantLock) {
+        // The browser needed a click to lock: this one locks and also counts (a catch or a dive).
+        this.requestLock()
+      } else {
+        if (e.button === 0) this.onFreeClick()
+        return
+      }
     }
+    if (e.button === 0) this.click()
     const a = this.codeToAction.get('Mouse' + e.button)
-    if (a) this.press(a)
+    if (a && a !== 'action') this.press(a)
+    else if (a === 'action') this.down.add('action')
   }
 
   private onMouseUp = (e: MouseEvent) => {
@@ -111,10 +166,31 @@ export class InputManager {
   }
 
   private onMouseMove = (e: MouseEvent) => {
-    if (!this.isLocked()) return
     const s = getSettings()
     const k = 0.0022 * s.sensitivity
-    this.look(e.movementX * k, e.movementY * k * (s.invertY ? -1 : 1))
+    // Locked: the view follows the mouse. Free: hold the right button to look around.
+    if (this.isLocked() || (e.buttons & 2 && this.el && e.target === this.el)) {
+      this.look(e.movementX * k, e.movementY * k * (s.invertY ? -1 : 1))
+    }
+  }
+
+  private onWheel = (e: WheelEvent) => {
+    e.preventDefault()
+    this.nudgePower(e.deltaY < 0 ? POWER_NOTCH : -POWER_NOTCH)
+  }
+
+  nudgePower(d: number) {
+    this.power = Math.max(0.05, Math.min(1, this.power + d))
+  }
+
+  /** A primary click (mouse button or a tap on the touch screen): throw / catch / dive; twice = swat. */
+  click() {
+    const now = performance.now()
+    this.clickEdge = true
+    if (now - this.lastClick <= DOUBLE_CLICK_MS) {
+      this.dblEdge = true
+      this.lastClick = -1e9
+    } else this.lastClick = now
   }
 
   /** Turn the view. dx > 0 turns right, dy > 0 looks down. */
@@ -131,6 +207,7 @@ export class InputManager {
     }
     this.down.add(a)
     this.edges.add(a)
+    if (a === 'action') this.click()
     if (a === 'jukeLeft' || a === 'jukeRight') {
       const now = performance.now()
       const dir = a === 'jukeLeft' ? -1 : 1
@@ -170,12 +247,19 @@ export class InputManager {
 
   /** Build this tick's input and consume the one-shot presses. */
   sample(): PlayerInput {
+    const now = performance.now()
+    const dt = Math.min(0.1, (now - this.lastSample) / 1000)
+    this.lastSample = now
+    if (this.down.has('powerUp')) this.nudgePower(POWER_RATE * dt)
+    if (this.down.has('powerDown')) this.nudgePower(-POWER_RATE * dt)
     const inp = neutralInput(this.yaw)
     inp.lookPitch = this.pitch
+    inp.power = this.power
     if (!this.enabled) {
       this.edges.clear()
       this.juke = this.spin = 0
       this.passOut = 0
+      this.clickEdge = this.dblEdge = false
       return inp
     }
     let f = (this.down.has('forward') ? 1 : 0) - (this.down.has('back') ? 1 : 0) + this.stickY
@@ -186,8 +270,9 @@ export class InputManager {
       r /= m
     }
     // forward = (sin yaw, cos yaw); right = (−cos yaw, sin yaw)  (see sim math.ts / locomotion.ts)
-    const sy = Math.sin(this.yaw)
-    const cy = Math.cos(this.yaw)
+    const my = this.moveYaw ?? this.yaw
+    const sy = Math.sin(my)
+    const cy = Math.cos(my)
     inp.moveX = f * sy - r * cy
     inp.moveZ = f * cy + r * sy
     inp.sprint = this.down.has('sprint')
@@ -202,10 +287,15 @@ export class InputManager {
     inp.passTarget = this.passOut
     inp.passLob = this.passLob
     inp.autoHands = getSettings().autoHands
+    inp.click = this.clickEdge
+    inp.dblClick = this.dblEdge
+    // A keyboard-bound swat (action2 pressed) counts as a double-click.
+    if (this.edges.has('action2')) inp.dblClick = true
     this.edges.clear()
     this.juke = 0
     this.spin = 0
     this.passOut = 0
+    this.clickEdge = this.dblEdge = false
     return inp
   }
 }

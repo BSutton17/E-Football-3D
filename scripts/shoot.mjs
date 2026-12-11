@@ -46,7 +46,9 @@ const contexts = {
 let browser
 try {
   await waitForServer()
-  browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  // GPU=1 uses the real graphics card (much faster when the machine is busy); default is swiftshader.
+  const gl = process.env.GPU === '1' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+  browser = await chromium.launch({ args: gl })
   const driver = flags.script ? await import(pathToFileURL(resolve(flags.script)).href) : null
   for (const name of sizes) {
     const ctx = await browser.newContext(contexts[name])

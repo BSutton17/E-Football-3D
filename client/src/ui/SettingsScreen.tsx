@@ -108,6 +108,19 @@ function Toggle({ label, value, onChange, help }: { label: string; value: boolea
   )
 }
 
+function Choice({ label, value, options, onChange, help }: { label: string; value: string; options: [string, string][]; onChange: (v: string) => void; help?: string }) {
+  return (
+    <div className="row choice">
+      <span>{label}{help && <small>{help}</small>}</span>
+      <div className="seg">
+        {options.map(([id, text]) => (
+          <button key={id} className={'seg-btn' + (value === id ? ' on' : '')} onClick={() => onChange(id)}>{text}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function Slider({ label, value, min, max, step, onChange, fmt }: {
   label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; fmt?: (v: number) => string
 }) {
@@ -128,6 +141,12 @@ function Gameplay() {
         onChange={(v) => updateSettings({ quarterMinutes: v })} />
       <Toggle label="Auto hands" help="Raise your hands automatically when a catchable ball is near. Off = hold Action to catch."
         value={s.autoHands} onChange={(v) => updateSettings({ autoHands: v })} />
+      <Toggle label="Free look on routes" help="Receivers: W keeps running the way you faced at the snap, so you can look back for the ball."
+        value={s.routeFreeLook} onChange={(v) => updateSettings({ routeFreeLook: v })} />
+      <Toggle label="Show coverage on the field" help="On defense: every zone and every man assignment drawn on the grass."
+        value={s.coverageAids} onChange={(v) => updateSettings({ coverageAids: v })} />
+      <Choice label="Ball carrier marker" value={s.carrierMarker} options={[['arrow', 'Arrow'], ['glow', 'Glow'], ['off', 'Off']]}
+        onChange={(v) => updateSettings({ carrierMarker: v as 'arrow' | 'glow' | 'off' })} />
       <Toggle label="Ball landing ring + shadow" value={s.ballAids} onChange={(v) => updateSettings({ ballAids: v })} />
       <Toggle label="Show my route on the ground" value={s.routeAid} onChange={(v) => updateSettings({ routeAid: v })} />
       <Toggle label="Radar (minimap)" value={s.minimap} onChange={(v) => updateSettings({ minimap: v })} />
@@ -146,6 +165,9 @@ function Display() {
         onChange={(v) => updateSettings({ sensitivity: v })} />
       <Slider label="Touch look sensitivity" value={s.touchSensitivity} min={0.2} max={3} step={0.05} fmt={(v) => v.toFixed(2)}
         onChange={(v) => updateSettings({ touchSensitivity: v })} />
+      <Choice label="Touch controls" value={s.touchControls} options={[['auto', 'Auto'], ['on', 'On'], ['off', 'Off']]}
+        help="Auto shows them only on phones and tablets without a mouse. Takes effect on the next game."
+        onChange={(v) => updateSettings({ touchControls: v as 'auto' | 'on' | 'off' })} />
       <Toggle label="Invert look up/down" value={s.invertY} onChange={(v) => updateSettings({ invertY: v })} />
       <Toggle label="Start in third person" value={s.thirdPerson} onChange={(v) => updateSettings({ thirdPerson: v })} />
       <Toggle label="Show FPS" value={s.showFps} onChange={(v) => updateSettings({ showFps: v })} />

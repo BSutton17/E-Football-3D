@@ -581,7 +581,7 @@ export function stepKickLive(s: GameState, inputs: Inputs, dt: number): void {
     if (!p.tracking) p.lookYaw = p.yaw
   }
   startBlocks(s)
-  updateBlocks(s, dt, s.rng, () => false)
+  updateBlocks(s, dt, s.rng, () => null)
   for (const p of s.players) {
     if (!p.onField) continue
     integrate(p, dt, true)

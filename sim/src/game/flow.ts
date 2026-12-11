@@ -9,7 +9,7 @@ import { emit } from '../events'
 import { clamp } from '../math'
 import { faceToward, integrate, locomote, tickMoves } from '../physics/locomotion'
 import { random } from '../rng'
-import type { GameState, PlayCall, TeamId } from '../types'
+import type { GameState, PlayCall, PlayerInput, TeamId } from '../types'
 import type { Inputs } from '../step'
 import { coachCall, chooseDefense, chooseOffense, fourthDown } from '../ai/coach'
 import { DEF_BY_ID } from '../plays/defense'
@@ -17,12 +17,22 @@ import { PLAY_BY_ID } from '../plays/playbook'
 import { attackDir, humanPlayer, setupPlay } from './setup'
 import { snap, stepLive } from './live'
 import { setupKick, snapKick, stepKickLive } from './kicks'
-import { enforceAfterPlay, preSnapFoul } from './penalties'
+import { choosableFoul, enforceAfterPlay, foulName, preSnapFoul } from './penalties'
+import { askDecision, humanDecides } from './decisions'
 
 const DEAD_TIME = 2.6
 const HUDDLE_AUTO = 30
 const PRESNAP_CPU = 1.6
 const PRESNAP_HUMAN_MAX = 25
+/** With a human on defense the computer offense snaps after a random wait, so there's time to read the
+ *  formation and no rhythm to learn (E-Football-Two's offline timing). Ready cuts it to a countdown. */
+const DEF_WAIT_MIN = 6
+const DEF_WAIT_MAX = 14
+const READY_COUNTDOWN = 3
+/** A human receiver or back gets a moment to look at his assignment before the computer QB snaps. */
+const PRESNAP_HUMAN_OFFENSE = 3
+/** The warning before the end of each half (the user's rule: always at 1:00, the "1 minute warning"). */
+const WARNING_AT = 60
 /** Game-clock runoff after an in-bounds play (stands in for the huddle and the play clock). */
 const RUNOFF = 14
 const BENCH_BELOW = 30
@@ -30,6 +40,14 @@ const RETURN_AT = 70
 
 export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
   if (s.phase === 'over') return idle(s, dt)
+  if (s.decision) {
+    // Waiting on the human (penalty or 4th down): the clock is stopped; the coach answers at 0.
+    lookAround(s, inputs)
+    idle(s, dt)
+    s.decision.timer -= dt
+    if (s.decision.timer <= 0) resolveDecision(s, s.decision.coach)
+    return
+  }
   if (s.phase === 'live') {
     const kickPlay = s.play && s.play.special !== '' && s.play.special !== 'two'
     if (kickPlay) stepKickLive(s, inputs, dt)
@@ -39,7 +57,7 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     return
   }
   lookAround(s, inputs)
-  idle(s, dt)
+  idle(s, dt, s.humanId >= 0 ? inputs[s.humanId] : undefined)
   s.timer -= dt
   if (s.phase === 'dead') {
     if (s.timer <= 0) startHuddle(s)
@@ -60,6 +78,11 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     const kickPlay = !!s.play && s.play.special !== '' && s.play.special !== 'two'
     const humanQb = !kickPlay && hq && hq.ai.tag === 'QB' && hq.team === s.sit.possession
     const delay = !!humanQb && s.phaseT > PRESNAP_HUMAN_MAX && !inputs[hq!.id]?.hike
+    // A human defender (or receiver) who's ready: a short countdown, then the snap.
+    if (!humanQb && !kickPlay && hq && hq.onField && inputs[hq.id]?.hike && !s.readyCountdown && s.timer > READY_COUNTDOWN) {
+      s.readyCountdown = true
+      s.timer = READY_COUNTDOWN
+    }
     const hike = humanQb ? !!inputs[hq.id]?.hike || s.phaseT > PRESNAP_HUMAN_MAX : s.timer <= 0
     if (hike && !kickPlay && s.play?.special !== 'two' && preSnapFoul(s, delay && !s.play?.delayed)) {
       // No play: line up again from the new spot (after a delay of game, the snap comes on its own).
@@ -80,18 +103,30 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
 }
 
 /** Between plays: players drift to a stop and breathe; the human can look around. */
-function idle(s: GameState, dt: number): void {
+function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
   for (const p of s.players) {
     if (!p.onField) {
       p.stamina = Math.min(100, p.stamina + 8 * dt)
       continue
     }
     tickMoves(p, dt)
+    let mx = 0
+    let mz = 0
     if (p.human && p.id === s.humanId) {
-      // Look around freely; feet stay put before the snap.
+      // Look around freely. Defenders may move before the snap (no false starts on defense) but must
+      // stay out of the neutral zone; offensive players are set.
       faceToward(p, p.lookYaw, dt)
+      const inp = moveInput
+      if (inp && s.phase === 'presnap' && s.play && p.team !== s.sit.possession && s.play.special === '') {
+        const sp = 3.2
+        mx = inp.moveX * sp
+        mz = inp.moveZ * sp
+        // Depth on the defense's side of the ball; never closer than the neutral zone allows.
+        const depth = (p.z + mz * dt - s.play.losZ) * s.play.dir
+        if (depth < 0.8 && mz * s.play.dir < 0) mz = 0
+      }
     }
-    locomote(p, 0, 0, false, dt)
+    locomote(p, mx, mz, false, dt)
     integrate(p, dt, true)
     p.stamina = Math.min(100, p.stamina + 3 * dt)
   }
@@ -126,8 +161,22 @@ function startHuddle(s: GameState): void {
   if (s.pending) return startSpecial(s)
   if (s.sit.down === 4) {
     const choice = fourthDown(s)
+    if (humanDecides(s, s.sit.possession)) {
+      const fgDist = 100 - s.sit.yardLine + 17
+      const options = [{ id: 'go', label: `Go for it (${s.sit.distance} to go)` }, { id: 'punt', label: 'Punt' }]
+      if (fgDist <= 63) options.push({ id: 'fg', label: `Field goal (${fgDist} yards)` })
+      askDecision(s, {
+        kind: 'fourth', team: s.sit.possession, title: `4th & ${s.sit.distance >= 100 - s.sit.yardLine ? 'Goal' : s.sit.distance}: your call`,
+        detail: `Coach says: ${choice === 'go' ? 'go for it' : choice === 'fg' ? 'kick the field goal' : 'punt'}.`, options, coach: choice,
+      })
+      return
+    }
     if (choice !== 'go') return kickPlay(s, choice, s.sit.possession)
   }
+  callPlays(s)
+}
+
+function callPlays(s: GameState): void {
   s.nextCall = null
   s.awaitingCall = humanCalls(s)
   s.timer = HUDDLE_AUTO
@@ -222,10 +271,13 @@ function lineUp(s: GameState): void {
   s.phase = 'presnap'
   s.phaseT = 0
   s.timer = PRESNAP_CPU
+  s.readyCountdown = false
   const h = s.human
   if (h) {
     const unit = h.team === s.sit.possession ? 'O' : 'D'
     const me = humanPlayer(s, unit)
+    if (me?.onField && unit === 'D') s.timer = DEF_WAIT_MIN + random(s.rng) * (DEF_WAIT_MAX - DEF_WAIT_MIN)
+    else if (me?.onField && me.ai.tag !== 'QB') s.timer = PRESNAP_HUMAN_OFFENSE
     const benched = unit === 'O' ? h.benchedOff : h.benchedDef
     if (me && !me.onField && !benched) emit(s, 'sub', me.id, -1, 'Not in this formation: watching from the sideline')
   }
@@ -250,6 +302,25 @@ function score(s: GameState, team: TeamId, pts: number, text: string, who = -1):
 export function finishPlay(s: GameState): void {
   const play = s.play!
   if (play.special && play.special !== 'two') return finishKick(s)
+  // A flag the human's team gets to accept or decline: ask first (D23).
+  const foul = choosableFoul(s)
+  if (foul && play.penaltyChoice === undefined && play.special !== 'two') {
+    const chooser = (1 - foul.team) as TeamId
+    if (humanDecides(s, chooser)) {
+      const gain = play.result === 'incomplete' ? 0 : Math.round(Math.min(relYard(play.endZ, play.dir), 100) - s.sit.yardLine)
+      const probe = JSON.parse(JSON.stringify(s)) as GameState
+      probe.events = []
+      const accept = enforceAfterPlay(probe, gain)
+      const on = foul.team === s.sit.possession ? 'the offense' : 'the defense'
+      askDecision(s, {
+        kind: 'penalty', team: chooser, title: `Flag: ${foulName(foul.kind)} on ${on}`,
+        detail: `The play: ${describeResult(s, gain)}.`,
+        options: [{ id: 'accept', label: 'Accept the penalty' }, { id: 'decline', label: 'Decline: keep the play' }],
+        coach: accept ? 'accept' : 'decline',
+      })
+      return
+    }
+  }
   const off = s.sit.possession
   const def = (1 - off) as TeamId
   const dir = play.dir
@@ -441,11 +512,11 @@ function endOfPlayClock(s: GameState): void {
   const q = s.sit.quarter
   const twoMin = lateSecs(s, 120)
   const half2 = q === 2 || q === 4
-  // The two-minute warning: if the clock crossed 2:00 during the play, it stops now.
-  if (half2 && !s.twoMinWarned && s.sit.clock <= twoMin && s.sit.clock > 0) {
+  // The 1 minute warning: if the clock crossed 1:00 during the play, it stops now.
+  if (half2 && !s.twoMinWarned && s.sit.clock <= WARNING_AT && s.sit.clock > 0) {
     s.twoMinWarned = true
     s.clockRuns = false
-    emit(s, 'message', -1, -1, 'Two-minute warning')
+    emit(s, 'message', -1, -1, '1 minute warning')
   }
   if (s.clockRuns && s.sit.clock > 0) {
     // Timeouts: late in a half, the team that needs time stops the clock.
@@ -468,10 +539,10 @@ function endOfPlayClock(s: GameState): void {
     const runoff = hurry ? RUNOFF * 0.45 : RUNOFF
     const before = s.sit.clock
     s.sit.clock = Math.max(0, s.sit.clock - runoff)
-    if (half2 && !s.twoMinWarned && before > twoMin && s.sit.clock <= twoMin) {
-      s.sit.clock = twoMin
+    if (half2 && !s.twoMinWarned && before > WARNING_AT && s.sit.clock <= WARNING_AT) {
+      s.sit.clock = WARNING_AT
       s.twoMinWarned = true
-      emit(s, 'message', -1, -1, 'Two-minute warning')
+      emit(s, 'message', -1, -1, '1 minute warning')
     }
   }
   // Overtime: game over once both teams have had the ball and someone leads (or a first-possession
@@ -540,3 +611,39 @@ function fatigueSubs(s: GameState): void {
 }
 
 export { attackDir }
+
+function describeResult(s: GameState, gain: number): string {
+  const play = s.play!
+  if (play.turnover) return 'a turnover'
+  switch (play.result) {
+    case 'incomplete': return 'incomplete'
+    case 'td': return 'a touchdown'
+    case 'safety': return 'a safety'
+    case 'sack': return `a sack for ${gain} yards`
+    default: return gain >= 0 ? `a gain of ${gain}` : `a loss of ${-gain}`
+  }
+}
+
+/** The human's answer to the open question (or the coach's, when time ran out). */
+function resolveDecision(s: GameState, id: string): void {
+  const d = s.decision
+  if (!d) return
+  s.decision = null
+  if (d.kind === 'penalty') {
+    s.play!.penaltyChoice = id === 'decline' ? 'decline' : 'accept'
+    finishPlay(s)
+    return
+  }
+  if (id === 'punt' || id === 'fg') {
+    kickPlay(s, id, s.sit.possession)
+    return
+  }
+  callPlays(s)
+}
+
+/** The client's answer to `s.decision`. Returns false if there's no such question or option. */
+export function submitDecision(s: GameState, id: string): boolean {
+  if (!s.decision || !s.decision.options.some((o) => o.id === id)) return false
+  resolveDecision(s, id)
+  return true
+}

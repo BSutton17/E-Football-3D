@@ -85,13 +85,18 @@ export function enforceAfterPlay(s: GameState, gain: number): boolean {
   }
   const f: Flag = (offFlags[0] ?? defFlags[0])!
   const startYL = s.sit.yardLine
+  if (play.penaltyChoice === 'decline') {
+    emit(s, 'penalty', -1, f.team, 'Penalty declined')
+    return false
+  }
+  const forced = play.penaltyChoice === 'accept'
   if (f.team === def) {
     // Pass interference: the offense takes it unless the play itself was better (a catch for more).
     const caught = res !== 'incomplete' && !play.turnover
     let spot = clamp(Math.round(relYard(f.spotZ, play.dir)), startYL + 1, 99)
     if (relYard(f.spotZ, play.dir) >= 100) spot = 99
-    if (caught && gain >= spot - startYL) return false
-    if (res === 'td' && !play.turnover) return false
+    if (!forced && caught && gain >= spot - startYL) return false
+    if (!forced && res === 'td' && !play.turnover) return false
     if (play.turnover) s.stats.ints[def] = Math.max(0, s.stats.ints[def] - 1)
     count(s, def, spot - startYL)
     s.sit.yardLine = spot
@@ -101,9 +106,11 @@ export function enforceAfterPlay(s: GameState, gain: number): boolean {
     return true
   }
   // An offensive foul: the defense accepts unless the play was already worse for the offense.
-  if (play.turnover || res === 'safety') return false
-  if (f.kind === 'hold' && res === 'sack' && gain <= -YARDS.hold) return false
-  if (f.kind === 'hold' && res === 'incomplete' && s.sit.down === 4) return false
+  if (!forced) {
+    if (play.turnover || res === 'safety') return false
+    if (f.kind === 'hold' && res === 'sack' && gain <= -YARDS.hold) return false
+    if (f.kind === 'hold' && res === 'incomplete' && s.sit.down === 4) return false
+  }
   if (f.kind === 'grounding') {
     // Loss of down, 10 yards or the spot of the pass, whichever is worse.
     const spotYL = relYard(f.spotZ, play.dir)
@@ -122,4 +129,19 @@ export function enforceAfterPlay(s: GameState, gain: number): boolean {
   const by = f.by >= 0 ? ` (#${s.players[f.by].num})` : ''
   emit(s, 'penalty', f.by, off, `${NAME[f.kind]}${by}: ${Math.abs(Math.round(n))} yards, replay the down`)
   return true
+}
+
+/** The foul the human would be asked about after this play, or null (no flags, or offsetting). */
+export function choosableFoul(s: GameState): Flag | null {
+  const play = s.play
+  if (!play || !play.flags.length) return null
+  const off = s.sit.possession
+  const offFlags = play.flags.filter((f) => f.team === off)
+  const defFlags = play.flags.filter((f) => f.team !== off)
+  if (offFlags.length && defFlags.length) return null
+  return (offFlags[0] ?? defFlags[0])!
+}
+
+export function foulName(kind: FlagKind): string {
+  return NAME[kind]
 }

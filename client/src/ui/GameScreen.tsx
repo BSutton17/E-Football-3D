@@ -1,6 +1,6 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
-import { attackDir, newGame, type GameEvent, type GameState, type Player } from '@efb/sim'
+import { attackDir, newGame, PLAY_BY_ID, submitDecision, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
@@ -109,6 +109,13 @@ function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
     const pass = [1, 2, 3, 4, 5].slice(0, n).map((i) => ({ id: ('pass' + i) as TouchButton['id'], label: String(i), cls: 'b-p' + i }))
     return [...pass, { id: 'action', label: 'THROW', cls: 'b-action' }, sprint]
   }
+  if (p.engaged >= 0 && !offense) {
+    return [
+      { id: 'action', label: 'POWER', cls: 'b-action' },
+      { id: 'jukeLeft', label: '◀ SWIM', cls: 'b-jl' },
+      { id: 'jukeRight', label: 'SWIM ▶', cls: 'b-jr' },
+    ]
+  }
   if (hasBall) {
     return [
       sprint,
@@ -123,7 +130,7 @@ function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
     return [{ id: 'action', label: 'HANDS', cls: 'b-action' }, sprint, { id: 'jump', label: 'JUMP', cls: 'b-jump' }, { id: 'dive', label: 'DIVE', cls: 'b-dive' }]
   }
   return [
-    { id: 'action', label: 'TACKLE / PICK', cls: 'b-action' },
+    { id: 'action', label: ball.state === 'air' ? 'PICK' : 'DIVE', cls: 'b-action' },
     { id: 'action2', label: 'SWAT', cls: 'b-swat' },
     sprint,
     { id: 'jump', label: 'JUMP', cls: 'b-jump' },
@@ -159,6 +166,8 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
 
   useEffect(() => {
     runner.getInput = () => input.sample()
+    // Dev builds and ?dev=1: expose the runner for debugging and the Playwright checks.
+    if (import.meta.env.DEV || new URLSearchParams(location.search).has('dev')) (window as unknown as { __runner: GameRunner }).__runner = runner
   }, [runner])
 
   useEffect(() => {
@@ -172,7 +181,18 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
     const onLock = () => {
       const isLocked = document.pointerLockElement === canvas
       setLocked(isLocked)
-      if (!isLocked && !touch && !runner.state.awaitingCall) setPaused(true)
+      // Lost the lock without asking for it (Esc) during a play: pause. Letting go on purpose
+      // (pre-snap, menus) is not a pause.
+      if (!isLocked && !input.takeReleasing() && !touch && input.wantLock) setPaused(true)
+    }
+    // A click with the cursor free before the snap hikes the ball (QB).
+    input.onFreeClick = () => {
+      const st = runner.state
+      const p = st.humanId >= 0 ? st.players[st.humanId] : null
+      if (st.phase === 'presnap' && p && p.ai.tag === 'QB' && p.team === st.sit.possession && !st.play?.special) {
+        input.press('hike')
+        input.release('hike')
+      }
     }
     document.addEventListener('pointerlockchange', onLock)
     return () => {
@@ -216,17 +236,30 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
   }
 
   const calling = !!s.awaitingCall
+  const deciding = !!s.decision && !!s.human && s.decision.team === s.human.team
   useEffect(() => {
     runner.paused = paused || showSettings
-    input.enabled = !runner.paused && !calling
-    if ((runner.paused || calling) && document.pointerLockElement) document.exitPointerLock()
-  }, [paused, showSettings, runner, calling])
+    input.enabled = !runner.paused && !calling && !deciding
+  }, [paused, showSettings, runner, calling, deciding])
 
   const me = s.humanId >= 0 ? s.players[s.humanId] : null
+  // The mouse: free before the snap and in menus, locked to the view during the play (D23).
+  const wantLock = !touch && s.phase === 'live' && !!me && !paused && !showSettings && !calling && !deciding
+  useEffect(() => {
+    input.wantLock = wantLock
+    if (wantLock) input.requestLock()
+    else input.releaseLock()
+  }, [wantLock])
+  // Receivers' free look: WASD follows the heading at the snap while running a route.
+  const snapYaw = useRef({ snapT: -1, yaw: 0 })
+  if (s.phase === 'live' && s.play && snapYaw.current.snapT !== s.play.snapT) snapYaw.current = { snapT: s.play.snapT, yaw: input.yaw }
+  const routing = settings.routeFreeLook && s.phase === 'live' && !!me && me.ai.role === 'route' && me.team === s.sit.possession &&
+    !(s.ball.state === 'held' && s.ball.carrier === me.id)
+  input.moveYaw = routing ? snapYaw.current.yaw : null
   const kb = settings.keybinds
   const resume = () => {
     setPaused(false)
-    if (!touch) input.requestLock()
+    if (!touch && wantLock) input.requestLock()
   }
   const off = s.sit.possession
   const sit = s.sit
@@ -268,29 +301,56 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
       <div className="toasts">
         {toasts.map((t) => <div key={t.id} className={'toast' + (t.big ? ' big' : '')}>{t.text}</div>)}
       </div>
-      {s.phase === 'presnap' && me?.ai.tag === 'QB' && me.team === off && (
-        <div className="callout">{touch ? 'Tap HIKE' : `Press ${codeLabel(kb.hike[0])} to hike`}</div>
+      {s.phase === 'presnap' && me?.ai.tag === 'QB' && me.team === off && !special && (
+        <div className="callout">{touch ? 'Tap HIKE' : `Click or press ${codeLabel(kb.hike[0])} to hike · hold right click to look`}</div>
       )}
-      {me && me.charge > 0.02 && (
-        <div className="power"><div className="power-fill" style={{ width: `${Math.round(me.charge * 100)}%` }} /></div>
+      {s.phase === 'presnap' && me && me.ai.tag !== 'QB' && !special && !s.readyCountdown && (
+        <div className="ready-wrap">
+          <button className="btn primary ready-btn" onClick={() => { input.press('hike'); input.release('hike') }}>
+            Ready{touch ? '' : ` (${codeLabel(kb.hike[0])})`}
+          </button>
+          {!touch && <span className="ready-hint">Hold right click to look around{me.team !== off ? ' · WASD to move' : ''}</span>}
+        </div>
+      )}
+      {s.phase === 'presnap' && s.readyCountdown && <div className="countdown">{Math.max(1, Math.ceil(s.timer))}</div>}
+      {me && me.ai.tag === 'QB' && me.team === off && !special && PLAY_BY_ID[s.play?.call.offense ?? '']?.kind !== 'run' && (s.phase === 'presnap' || (s.phase === 'live' && !s.play?.passThrown)) && (
+        <PowerBar touch={touch} upKey={codeLabel(kb.powerUp[0])} downKey={codeLabel(kb.powerDown[0])} />
+      )}
+      {deciding && s.decision && (
+        <div className="overlay decision-wrap">
+          <div className="decision">
+            <h2>{s.decision.title}</h2>
+            <p>{s.decision.detail}</p>
+            <div className="decision-opts">
+              {s.decision.options.map((o) => (
+                <button key={o.id} className={'btn' + (o.id === s.decision!.coach ? ' primary' : '')} onClick={() => submitDecision(runner.state, o.id)}>
+                  {o.label}{o.id === s.decision!.coach ? ' (coach)' : ''}
+                </button>
+              ))}
+            </div>
+            <span className="decision-timer">{Math.max(0, Math.ceil(s.decision.timer))}s</span>
+          </div>
+        </div>
       )}
       {held.slot > 0 && <div className="callout small">{held.lob ? 'Lob' : 'Bullet'} to {held.slot}</div>}
       <StaminaBar runner={runner} />
       <DevOverlay runner={runner} showFps={settings.showFps} />
-      {!touch && !locked && !paused && !calling && s.phase !== 'over' && (
-        <div className="click-to-play">Click to play</div>
+      {!touch && wantLock && !locked && (
+        <div className="click-to-play">Click to aim</div>
       )}
       {!touch && locked && me && (
         <div className="keys-hint">
-          {me.ai.tag === 'QB' && me.team === off
-            ? `${codeLabel(kb.pass1[0])}-${codeLabel(kb.pass5[0])} pass to a receiver (hold = lob) · hold ${codeLabel(kb.action[0])} to throw where you look · ${codeLabel(kb.hike[0])} hike`
-            : me.team === off
-              ? `${codeLabel(kb.action[0])} hands up / catch · ${codeLabel(kb.sprint[0])} sprint · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])} juke (double-tap spin) · ${codeLabel(kb.stiffArm[0])} stiff arm · ${codeLabel(kb.dive[0])} dive`
-              : `${codeLabel(kb.action[0])} tackle / intercept · ${codeLabel(kb.action2[0])} swat · ${codeLabel(kb.dive[0])} dive tackle · ${codeLabel(kb.jump[0])} jump`}
+          {me.ai.tag === 'QB' && me.team === off && !s.play?.passThrown
+            ? `Click to throw where you aim · ${codeLabel(kb.powerUp[0])}/${codeLabel(kb.powerDown[0])} or wheel: power`
+            : me.engaged >= 0 && me.team !== off
+              ? `Click: power · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])}: swim · double-tap: spin`
+              : me.team === off
+                ? `Click: catch / dive · ${codeLabel(kb.sprint[0])} sprint · ${codeLabel(kb.jukeLeft[0])}/${codeLabel(kb.jukeRight[0])} juke (double-tap spin) · ${codeLabel(kb.stiffArm[0])} stiff arm`
+                : `Run into the carrier to tackle · click: intercept / dive · double-click: swat`}
         </div>
       )}
       {touch && !paused && !calling && s.phase !== 'over' && <TouchControls buttons={buttonsFor(s, me)} onPause={() => setPaused(true)} />}
-      {calling && <PlayCall state={s} onDone={() => { if (!touch) input.requestLock() }} />}
+      {calling && <PlayCall state={s} onDone={() => {}} />}
       {s.phase === 'over' && (
         <div className="overlay">
           <div className="menu-card">
@@ -321,6 +381,40 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
           <SettingsScreen onBack={() => setShowSettings(false)} />
         </div>
       )}
+    </div>
+  )
+}
+
+/** The QB's throw power (bottom right). Drag or click it before the snap; keys or the wheel during the play. */
+function PowerBar({ touch, upKey, downKey }: { touch: boolean; upKey: string; downKey: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const set = (clientY: number) => {
+    const r = ref.current?.getBoundingClientRect()
+    if (!r) return
+    input.power = Math.max(0.05, Math.min(1, 1 - (clientY - r.top) / r.height))
+  }
+  const pct = Math.round(input.power * 100)
+  return (
+    <div className="powerbar">
+      <span className="pb-label">POWER</span>
+      <div
+        ref={ref}
+        className="pb-track"
+        onPointerDown={(e) => {
+          e.stopPropagation()
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId)
+          } catch {
+            /* synthetic */
+          }
+          set(e.clientY)
+        }}
+        onPointerMove={(e) => { if (e.buttons) set(e.clientY) }}
+      >
+        <div className="pb-fill" style={{ height: `${pct}%` }} />
+      </div>
+      <b>{pct}</b>
+      {!touch && <small>{upKey}/{downKey}</small>}
     </div>
   )
 }

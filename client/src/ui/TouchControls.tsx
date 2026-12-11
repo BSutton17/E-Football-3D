@@ -16,6 +16,8 @@ export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; on
   const stickId = useRef<number | null>(null)
   const lookId = useRef<number | null>(null)
   const last = useRef({ x: 0, y: 0 })
+  /** Where and when the look finger went down: a short touch that barely moved is a tap (click). */
+  const tapStart = useRef({ x: 0, y: 0, t: 0 })
 
   useEffect(() => () => {
     input.stickX = 0
@@ -23,14 +25,21 @@ export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; on
   }, [])
 
   const down = (e: RPE<HTMLDivElement>) => {
+    // Only fingers (and pens) drive the stick: a mouse on a touch-screen laptop must never move you.
+    if (e.pointerType === 'mouse') return
     const half = window.innerWidth / 2
-    ;(e.target as HTMLElement).setPointerCapture?.(e.pointerId)
+    try {
+      ;(e.target as HTMLElement).setPointerCapture?.(e.pointerId)
+    } catch {
+      /* synthetic events have no pointer to capture */
+    }
     if (e.clientX < half && stickId.current === null) {
       stickId.current = e.pointerId
       setStick({ ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY })
     } else if (lookId.current === null) {
       lookId.current = e.pointerId
       last.current = { x: e.clientX, y: e.clientY }
+      tapStart.current = { x: e.clientX, y: e.clientY, t: performance.now() }
     }
   }
   const move = (e: RPE<HTMLDivElement>) => {
@@ -59,11 +68,16 @@ export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; on
       input.stickY = 0
       setStick(null)
     }
-    if (e.pointerId === lookId.current) lookId.current = null
+    if (e.pointerId === lookId.current) {
+      lookId.current = null
+      // A tap on the look side: throw (QB), catch / intercept, or dive; two quick taps swat.
+      const moved = Math.hypot(e.clientX - tapStart.current.x, e.clientY - tapStart.current.y)
+      if (moved < 14 && performance.now() - tapStart.current.t < 280) input.click()
+    }
   }
 
   return (
-    <div className="touch-layer" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <div className="touch-layer" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}>
       {stick ? (
         <div className="stick-base" style={{ left: stick.ox - STICK_R, top: stick.oy - STICK_R }}>
           <div className="stick-knob" style={{ left: stick.x - stick.ox + STICK_R - 24, top: stick.y - stick.oy + STICK_R - 24 }} />
