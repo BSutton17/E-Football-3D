@@ -416,6 +416,10 @@ export interface GameState {
   twoPoint: boolean
   /** Timeouts left this half, per team. */
   timeouts: [number, number]
+  /** A timeout called during a live play, taken at the whistle (team id, −1 none). */
+  queuedTimeout: number
+  /** Seconds the last between-plays runoff took (a timeout before the snap gives them back). */
+  lastRunoff: number
   /** The 1 minute warning has been given this half (the user's rule: always at 1:00). */
   twoMinWarned: boolean
   /** A question waiting for the human (penalty, 4th down). The game holds until it's answered. */

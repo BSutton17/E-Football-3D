@@ -134,3 +134,31 @@ describe('special teams (D23)', () => {
     }
   })
 })
+
+describe('human timeout (D32)', () => {
+  it('between plays it stops the clock and gives back the runoff; during a play it waits for the whistle', async () => {
+    const { newGame, step, callTimeout, DT } = await import('../src/index')
+    const s = newGame({ seed: 8, human: { team: 0, offPos: 'WR', defPos: 'CB' }, quarterSeconds: 600 })
+    // Play until the first scrimmage play ends with the clock running.
+    let guard = 0
+    while (!(s.phase === 'dead' && s.lastRunoff > 0) && guard++ < 60 * 600) step(s, {}, DT)
+    expect(s.lastRunoff).toBeGreaterThan(0)
+    const clock = s.sit.clock
+    const runoff = s.lastRunoff
+    const team = s.human!.team
+    const before = s.timeouts[team]
+    expect(callTimeout(s, team)).toBe(true)
+    expect(s.timeouts[team]).toBe(before - 1)
+    expect(s.sit.clock).toBeCloseTo(clock + runoff, 5)
+    expect(s.clockRuns).toBe(false)
+    // During a live play: queued, then taken at the whistle.
+    guard = 0
+    while (!(s.phase === 'live' && s.play?.special === '') && guard++ < 60 * 600) step(s, {}, DT)
+    expect(callTimeout(s, team)).toBe(true)
+    expect(s.queuedTimeout).toBe(team)
+    guard = 0
+    while (s.phase === 'live' && guard++ < 60 * 60) step(s, {}, DT)
+    expect(s.queuedTimeout).toBe(-1)
+    expect(s.lastRunoff).toBe(0)
+  })
+})

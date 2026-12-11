@@ -1,6 +1,6 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
-import { attackDir, crowdPressure, DEF_BY_ID, liveArt, newGame, PLAY_BY_ID, submitDecision, tagOf, leaders, statLine, type GameEvent, type GameState, type Player } from '@efb/sim'
+import { attackDir, crowdPressure, DEF_BY_ID, liveArt, newGame, PLAY_BY_ID, submitDecision, tagOf, callTimeout, leaders, statLine, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
@@ -258,6 +258,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
       if (a === 'pause') setPaused((v) => !v)
       if (a === 'camera') setThird((v) => !v)
       if (a === 'minimap') updateSettings({ minimap: !getSettings().minimap })
+      if (a === 'timeout' && runner.state.human) callTimeout(runner.state, runner.state.human.team)
     }
     const onLock = () => {
       const isLocked = document.pointerLockElement === canvas
@@ -495,6 +496,17 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
             <MyGame s={s} />
             <div className="menu-buttons">
               <button className="btn primary" onClick={resume}>Resume</button>
+              {s.human && s.phase !== 'over' && (
+                <button
+                  className="btn"
+                  disabled={s.timeouts[s.human.team] <= 0 || s.queuedTimeout >= 0}
+                  onClick={() => {
+                    if (s.human && callTimeout(s, s.human.team)) resume()
+                  }}
+                >
+                  {s.queuedTimeout >= 0 ? 'Timeout called' : `Call timeout (${s.timeouts[s.human.team]} left)`}
+                </button>
+              )}
               <button className="btn" onClick={() => setThird((v) => !v)}>Camera: {third ? 'Third person' : 'First person'}</button>
               <button className="btn" onClick={() => setShowSettings(true)}>Settings</button>
               <button className="btn" onClick={onQuit}>Quit to menu</button>

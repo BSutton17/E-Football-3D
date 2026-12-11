@@ -557,6 +557,17 @@ function endOfPlayClock(s: GameState): void {
     s.clockRuns = false
     emit(s, 'message', -1, -1, '1 minute warning')
   }
+  // A timeout the human called during the play: the clock stops at the whistle (D32).
+  s.lastRunoff = 0
+  if (s.queuedTimeout >= 0) {
+    const who = s.queuedTimeout as TeamId
+    s.queuedTimeout = -1
+    if (s.timeouts[who] > 0 && s.clockRuns && s.sit.clock > 0) {
+      s.timeouts[who]--
+      s.clockRuns = false
+      emit(s, 'timeout', -1, who, `Timeout, ${s.teams[who].abbr} (${s.timeouts[who]} left)`)
+    }
+  }
   if (s.clockRuns && s.sit.clock > 0) {
     // Timeouts: late in a half, the team that needs time stops the clock.
     const off = s.sit.possession
@@ -567,7 +578,7 @@ function endOfPlayClock(s: GameState): void {
     if (who !== null && s.timeouts[who] > 0) {
       s.timeouts[who]--
       s.clockRuns = false
-      emit(s, 'timeout', -1, who, `Timeout, ${who === 0 ? 'Home' : 'Away'} (${s.timeouts[who]} left)`)
+      emit(s, 'timeout', -1, who, `Timeout, ${s.teams[who].abbr} (${s.timeouts[who]} left)`)
     }
   }
   if (s.clockRuns) {
@@ -578,6 +589,7 @@ function endOfPlayClock(s: GameState): void {
     const runoff = hurry ? RUNOFF * 0.45 : RUNOFF
     const before = s.sit.clock
     s.sit.clock = Math.max(0, s.sit.clock - runoff)
+    s.lastRunoff = before - s.sit.clock
     if (half2 && !s.twoMinWarned && before > WARNING_AT && s.sit.clock <= WARNING_AT) {
       s.sit.clock = WARNING_AT
       s.twoMinWarned = true
@@ -681,6 +693,28 @@ function resolveDecision(s: GameState, id: string): void {
 }
 
 /** The client's answer to `s.decision`. Returns false if there's no such question or option. */
+/**
+ * A team calls a timeout (the human's button, D32). During a play it's taken at the whistle; between
+ * plays it stops the clock and gives back the time the huddle runoff took. False if not allowed.
+ */
+export function callTimeout(s: GameState, team: TeamId): boolean {
+  if (s.mode !== 'game' || s.phase === 'over' || s.timeouts[team] <= 0) return false
+  if (s.play?.special && s.play.special !== 'two' && s.phase === 'live') return false
+  if (s.phase === 'live') {
+    if (s.queuedTimeout >= 0) return false
+    s.queuedTimeout = team
+    emit(s, 'message', -1, team, 'Timeout called: the clock stops at the whistle')
+    return true
+  }
+  if (s.sit.clock <= 0) return false
+  s.timeouts[team]--
+  s.sit.clock += s.lastRunoff
+  s.lastRunoff = 0
+  s.clockRuns = false
+  emit(s, 'timeout', -1, team, `Timeout, ${s.teams[team].abbr} (${s.timeouts[team]} left)`)
+  return true
+}
+
 export function submitDecision(s: GameState, id: string): boolean {
   if (!s.decision || !s.decision.options.some((o) => o.id === id)) return false
   resolveDecision(s, id)

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 export type ActionId =
   | 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'action' | 'action2' | 'jump' | 'dive'
   | 'jukeLeft' | 'jukeRight' | 'stiffArm' | 'hike' | 'powerUp' | 'powerDown' | 'pass1' | 'pass2' | 'pass3' | 'pass4' | 'pass5'
-  | 'camera' | 'minimap' | 'playCall' | 'pause'
+  | 'camera' | 'minimap' | 'playCall' | 'pause' | 'timeout'
 
 export interface ActionInfo {
   id: ActionId
@@ -38,6 +38,7 @@ export const ACTIONS: ActionInfo[] = [
   { id: 'camera', label: 'Camera: first / third person', group: 'Game' },
   { id: 'minimap', label: 'Show / hide radar', group: 'Game' },
   { id: 'pause', label: 'Pause', group: 'Game' },
+  { id: 'timeout', label: 'Call a timeout', group: 'Game' },
 ]
 
 /** Each action has up to two bindings. Codes are KeyboardEvent.code, or Mouse0/Mouse1/Mouse2. */
@@ -69,6 +70,7 @@ export const DEFAULT_KEYBINDS: Keybinds = {
   camera: ['KeyT', ''],
   minimap: ['KeyM', ''],
   pause: ['Escape', 'KeyP'],
+  timeout: ['KeyO', ''],
 }
 
 export interface Settings {

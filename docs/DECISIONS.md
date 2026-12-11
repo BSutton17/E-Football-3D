@@ -528,3 +528,17 @@ Measured with headless labs (6 seeds × 200 plays, CPU vs CPU). The scratch lab 
 - **Right:** "Next game" with the saved matchup (away @ home badges), your two players (name, OVR,
   highlighted if created) and a Kick off button that starts the saved setup directly.
 - **Rejected:** a pre-rendered image (needs art) and a video (download size).
+
+## D32: Human timeouts (2026-12-11, run 2)
+
+- Use the **O** key (rebindable; T is the camera) or **Call timeout (n left)** in the pause menu, which
+  is how you do it on a phone.
+- **During a live play:** the timeout is queued and taken at the whistle, so the between-plays runoff
+  never happens. If the play stops the clock anyway (an incompletion, out of bounds), the timeout isn't
+  used.
+- **Between plays (dead ball, huddle, presnap):** the clock stops and the runoff the last play took is
+  given back (`s.lastRunoff`), which is the same as having called it at the whistle.
+  - Not allowed during kicks.
+  - Not allowed once the quarter's clock has hit 0.
+- The computer coach still calls timeouts for both teams late in halves (unchanged).
+- Timeout text now uses team abbreviations ("Timeout, BUF (2 left)").
