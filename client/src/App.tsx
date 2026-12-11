@@ -27,7 +27,14 @@ export function App() {
   return (
     <>
       {screen === 'menu' && (
-        <MainMenu gameReady onPlay={(c) => setScreen(c.kind === 'game' ? 'pick' : 'free')} onSettings={() => setScreen('settings')} />
+        <MainMenu
+          setup={setup}
+          onPlay={(c) => {
+            if (c.kind === 'now') setSetup(savedSetup())
+            setScreen(c.kind === 'game' ? 'pick' : c.kind === 'now' ? 'game' : 'free')
+          }}
+          onSettings={() => setScreen('settings')}
+        />
       )}
       {screen === 'settings' && <SettingsScreen onBack={() => setScreen('menu')} />}
       {screen === 'free' && <PlayScreen onQuit={() => setScreen('menu')} />}

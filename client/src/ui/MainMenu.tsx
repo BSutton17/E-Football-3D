@@ -1,33 +1,87 @@
+// The title screen: the stadium behind (MenuBackdrop), the game's name and the main choices on the left,
+// and your next game on the right (the saved matchup and your two players), one click from kickoff.
+import { NFL_BY_ID, creatorOverall } from '@efb/sim'
+import { MenuBackdrop } from '../render/MenuBackdrop'
 import { isTouchDevice } from '../settings'
+import { loadCustom } from './CharacterCreator'
+import { starterAt, type GameSetup } from './PositionPicker'
+import { TeamBadge } from './TeamSelect'
 
 export interface MenuChoice {
-  kind: 'game' | 'free'
+  kind: 'game' | 'free' | 'now'
 }
 
-export function MainMenu({ onPlay, onSettings, gameReady }: {
+const POS_NAME: Record<string, string> = {
+  QB: 'Quarterback', RB: 'Running back', WR: 'Wide receiver', TE: 'Tight end',
+  LB: 'Linebacker', CB: 'Cornerback', S: 'Safety', DE: 'Defensive end',
+}
+
+export function MainMenu({ onPlay, onSettings, setup }: {
   onPlay: (c: MenuChoice) => void
   onSettings: () => void
-  gameReady: boolean
+  setup: GameSetup
 }) {
   const touch = isTouchDevice()
   const standalone = typeof matchMedia !== 'undefined' && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
+  const mine = NFL_BY_ID[setup.mine]
+  const opp = NFL_BY_ID[setup.opp]
+  const home = setup.home ? mine : opp
+  const away = setup.home ? opp : mine
+  const player = (side: 'off' | 'def') => {
+    const pos = side === 'off' ? setup.offPos : setup.defPos
+    if (side === 'off' ? setup.createOff : setup.createDef) {
+      const c = loadCustom(pos)
+      return { pos, name: c.name, ovr: creatorOverall(pos, c.ratings), mine: true }
+    }
+    const p = starterAt(mine, pos)
+    return { pos, name: p?.[0] ?? pos, ovr: p?.[2] ?? 0, mine: false }
+  }
   return (
-    <div className="screen menu">
-      <div className="menu-card">
-        <div className="logo">
-          <span className="logo-e">E-FOOTBALL</span>
-          <span className="logo-3d">3D</span>
+    <div className="screen title">
+      {home && away && <MenuBackdrop home={home.id} away={away.id} />}
+      <div className="title-shade" />
+      <div className="title-grid">
+        <div className="title-main">
+          <div className="logo big">
+            <span className="logo-e">E-FOOTBALL</span>
+            <span className="logo-3d">3D</span>
+          </div>
+          <p className="tag">Pick your positions. Step into the helmet.</p>
+          <div className="menu-buttons">
+            <button className="btn primary" onClick={() => onPlay({ kind: 'game' })}>New Game</button>
+            <button className="btn" onClick={() => onPlay({ kind: 'free' })}>Free Roam</button>
+            <button className="btn" onClick={onSettings}>Settings</button>
+          </div>
+          {touch && !standalone && <p className="hint">Tip: add this page to your Home Screen to play fullscreen.</p>}
         </div>
-        <p className="tag">Pick your positions. Step into the helmet.</p>
-        <div className="menu-buttons">
-          <button className="btn primary" disabled={!gameReady} onClick={() => onPlay({ kind: 'game' })}>
-            Quick Game {gameReady ? '' : '(coming soon)'}
-          </button>
-          <button className="btn" onClick={() => onPlay({ kind: 'free' })}>Free Roam</button>
-          <button className="btn" onClick={onSettings}>Settings</button>
-        </div>
-        {touch && !standalone && (
-          <p className="hint">Tip: add this page to your Home Screen to play fullscreen.</p>
+        {mine && opp && (
+          <div className="next-game">
+            <small className="ng-label">Next game</small>
+            <div className="ng-match">
+              <div className="ng-team">
+                <TeamBadge t={away!} size={56} />
+                <span>{away!.name}</span>
+              </div>
+              <b className="ng-at">@</b>
+              <div className="ng-team">
+                <TeamBadge t={home!} size={56} />
+                <span>{home!.name}</span>
+              </div>
+            </div>
+            <div className="ng-players">
+              {(['off', 'def'] as const).map((side) => {
+                const p = player(side)
+                return (
+                  <div key={side} className={'ng-player' + (p.mine ? ' mine' : '')}>
+                    <small>{POS_NAME[p.pos] ?? p.pos}</small>
+                    <span>{p.name}</span>
+                    <b>{p.ovr}</b>
+                  </div>
+                )
+              })}
+            </div>
+            <button className="btn primary" onClick={() => onPlay({ kind: 'now' })}>Kick off</button>
+          </div>
         )}
       </div>
     </div>

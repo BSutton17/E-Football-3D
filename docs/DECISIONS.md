@@ -518,3 +518,13 @@ Measured with headless labs (6 seeds × 200 plays, CPU vs CPU). The scratch lab 
   many tackles at 0–2 yd. Counters from the core book are still poor (~0 ypc). The next steps would be a
   double-team-then-climb for the point-of-attack linemen, and a linebacker read delay (shuffle before
   filling).
+
+## D31: Title screen (2026-12-11, run 2)
+
+- **Background.** The real stadium renders behind the menu: the field, crowd, towers and sky in the
+  saved home team's colors, with a slow orbiting camera. There are no players and no sim, and the pixel
+  ratio is capped at 1.25×. A left-to-right shade keeps the text readable.
+- **Left:** the logo and the main choices: New Game (team and position setup), Free Roam, Settings.
+- **Right:** "Next game" with the saved matchup (away @ home badges), your two players (name, OVR,
+  highlighted if created) and a Kick off button that starts the saved setup directly.
+- **Rejected:** a pre-rendered image (needs art) and a video (download size).
