@@ -11,6 +11,27 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-11 (night, later): Device setting, mouse detection, the QB's mouse locked (D54)
+
+**Built:**
+- Settings → Controls opens with **Device: Auto / Computer / Phone**, which applies at once.
+- Under Auto, a mouse moving anywhere switches the game to the computer controls, and the game
+  remembers that.
+- The QB's mouse now stays locked to the view before the snap, like every other position. A click
+  hikes, a double-click is the hard count, and power is the wheel or R/V. Only pauses and menus free
+  the mouse.
+
+**Checked:**
+- `tsc` for sim and client: clean.
+- 131/131 tests pass.
+- Build: OK.
+- `scripts/drive-d54.mjs`: the first click only locks the mouse, and the second hikes. A phone under
+  Auto loses its buttons once a mouse moves.
+- Looked at the screenshots, including Settings at 1280×720 and 844×390.
+
+**Not checked:** a real touch-screen laptop or a tablet with a mouse. Chromium's emulation stands in for
+both.
+
 ## 2026-12-11 (night): Click actions, kickoffs, phone button layout, the Bengals' stadium
 
 **Built** (details and numbers are in DECISIONS D50–D53):
