@@ -8,7 +8,9 @@
 //
 // Units are yards. Angles: a limb's angle is measured from straight down, + = forward.
 // This is the ONE component to replace if real models are swapped in later (VISION.md).
-import { spinAngle, type GameState, type Player, type Pos } from '@efb/sim'
+import { FIELD, PLAY_BY_ID, spinAngle, type GameState, type Player, type Pos } from '@efb/sim'
+
+const FIELD_W = FIELD.WIDTH
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -130,8 +132,9 @@ const MASS: Record<Pos, number> = { QB: 220, RB: 215, FB: 245, WR: 200, TE: 250,
 // straight down (+ forward), ab = out to the side, el = elbow bend. bp/lift: whole-body pitch (dives,
 // lying down). plant: 1 = solve knees so both feet stay on the ground for height H.
 // twist: shoulders turned against the hips (running); roll: leaning into a cut; head: head yaw.
-const F = { H: 0, lean: 1, aL: 2, kL: 3, aR: 4, kR: 5, tL: 6, abL: 7, elL: 8, tR: 9, abR: 10, elR: 11, bp: 12, lift: 13, head: 14, twist: 15, roll: 16 } as const
-const N = 17
+// spread: legs out to the sides (a wide base).
+const F = { H: 0, lean: 1, aL: 2, kL: 3, aR: 4, kR: 5, tL: 6, abL: 7, elL: 8, tR: 9, abR: 10, elR: 11, bp: 12, lift: 13, head: 14, twist: 15, roll: 16, spread: 17 } as const
+const N = 18
 
 const cur = new Float32Array(MAX * N)
 const tgt = new Float32Array(N)
@@ -147,6 +150,7 @@ function setStand() {
   tgt[F.tL] = tgt[F.tR] = 0.08
   tgt[F.abL] = tgt[F.abR] = 0.1
   tgt[F.elL] = tgt[F.elR] = 0.25
+  tgt[F.spread] = 0.05
 }
 
 /** Knee bend that puts the foot on the ground for hip height h and thigh angle a. */
@@ -177,22 +181,108 @@ function arms(tL: number, elL: number, tR: number, elR: number, abL = 0.1, abR =
   tgt[F.abR] = abR
 }
 
-/** Before the snap: real stances by position and alignment. */
-function presnapPose(s: GameState, p: Player, t: number) {
+/** A per-player constant in [0, 1): his habits stay the same all game (D41). */
+function trait(p: Player, k: number): number {
+  const h = Math.sin(p.id * 127.1 + p.num * 311.7 + k * 74.7) * 43758.5453
+  return h - Math.floor(h)
+}
+
+function swapT(a: number, b: number) {
+  const v = tgt[a]
+  tgt[a] = tgt[b]
+  tgt[b] = v
+}
+/** The same stance with the other foot (and hand) forward. */
+function mirrorPose() {
+  swapT(F.aL, F.aR)
+  swapT(F.kL, F.kR)
+  swapT(F.tL, F.tR)
+  swapT(F.abL, F.abR)
+  swapT(F.elL, F.elR)
+}
+
+/** Head (and, with `arm`, the arm on that side) toward a point on the field. */
+function lookAt(p: Player, x: number, z: number, arm: boolean) {
+  const to = Math.atan2(x - p.x, z - p.z) - p.yaw
+  const a = Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(to), Math.cos(to))))
+  tgt[F.head] = a
+  if (!arm) return
+  // + is to his left (see the rig's sides): point with that hand.
+  if (a >= 0) {
+    tgt[F.tL] = 1.5
+    tgt[F.abL] = Math.min(1.1, 0.15 + a)
+    tgt[F.elL] = 0.05
+  } else {
+    tgt[F.tR] = 1.5
+    tgt[F.abR] = Math.min(1.1, 0.15 - a)
+    tgt[F.elR] = 0.05
+  }
+}
+
+/**
+ * Before the snap (D41, docs/research/PRESNAP-BODY-LANGUAGE.md): real stances by position, alignment and
+ * situation, each player with his own habits (stance choice, depth, width, which foot is back). The
+ * offense runs a short routine before it's set (receivers check with the official, the QB and center
+ * point out the Mike), then holds still. The defense keeps living until it gets set.
+ * psT: seconds since this presnap began; until: seconds to a computer snap (Infinity for a human QB).
+ */
+function presnapPose(s: GameState, p: Player, t: number, psT: number, until: number) {
   const tag = p.ai.tag
   const onOff = p.team === s.sit.possession
   const moving = Math.hypot(p.vx, p.vz) > 0.4
+  const play = s.play
+  const dir = play?.dir ?? 1
+  const losZ = play?.losZ ?? p.z
+  const ballX = s.sit.ballX
+  // His left is +x facing +z; the offense faces dir, the defense faces −dir.
+  const leftSign = onOff ? dir : -dir
+  const outsideIsLeft = (p.x - ballX) * leftSign > 0
+  const depth = Math.abs(p.z - losZ)
+  const breathe = Math.sin(t * 1.7 + p.id) * 0.012
+  tgt[F.spread] = 0.06 + (trait(p, 4) - 0.5) * 0.05
+  const mike = s.players.find((q) => q.onField && q.team !== s.sit.possession && q.ai.tag === 'MIKE')
   if (onOff) {
+    const setAt = 1.5 + trait(p, 1) * 0.9
+    const set = psT > setAt || until < 1.3
+    const kind = play ? PLAY_BY_ID[play.call.offense]?.kind : undefined
+    const longPass = s.sit.distance >= 15 || (s.sit.down >= 3 && s.sit.distance >= 7)
     if (tag === 'OL2') {
-      // Center: both hands on the ball.
-      stance(0.64, 1.25, 0.85, 0.85)
-      arms(0.35, 0.15, 0.35, 0.15, 0.05, 0.05)
-    } else if (tag.startsWith('OL') || (p.pos === 'TE' && Math.abs(p.x - s.sit.ballX) < 8)) {
-      // Three-point: right hand down, right foot back.
-      stance(0.62, 1.3, 1.0, 0.6)
-      arms(0.7, 0.9, 0.3, 0.05, 0.15, 0.08)
+      if (!set && psT < 1.3 && mike && trait(p, 5) < 0.6) {
+        // The center makes the Mike point before he takes the ball.
+        stance(0.86, 0.5, 0.25, 0.05)
+        arms(0.5, 0.3, 0.5, 0.3)
+        lookAt(p, mike.x, mike.z, true)
+      } else {
+        stance(0.64, 1.25, 0.85, 0.85)
+        arms(0.35, 0.15, 0.35, 0.15, 0.05, 0.05)
+      }
+      tgt[F.spread] = 0.13
+    } else if (tag.startsWith('OL') || (p.pos === 'TE' && Math.abs(p.x - ballX) < 8)) {
+      const tackle = tag === 'OL0' || tag === 'OL4'
+      const twoPoint = p.pos !== 'TE' && longPass && (tackle || trait(p, 2) < 0.3)
+      if (psT < 0.6 + trait(p, 3) * 0.6) {
+        // Walked up: hands on the thighs until the "down" call.
+        stance(0.84, 0.62, 0.2, 0.08)
+        arms(0.55, 0.2, 0.55, 0.2, 0.15, 0.15)
+      } else if (twoPoint) {
+        // Obvious pass: a 2-point, sitting back, hands loaded.
+        stance(0.82, 0.5, 0.42, 0.0)
+        arms(1.0, 1.35, 1.0, 1.35, -0.05, -0.05)
+      } else {
+        // Three-point: hand down on the side of the back foot.
+        stance(0.62 + (trait(p, 6) - 0.5) * 0.05, 1.3, 1.0, 0.6)
+        arms(0.7, 0.9, 0.3, 0.05, 0.15, 0.08)
+        // A tell, now and then: a less aware lineman leans on his hand before a run.
+        if (kind === 'run' && p.r.awareness < 72) {
+          tgt[F.lean] += 0.08
+          tgt[F.H] -= 0.015
+        }
+      }
+      // The outside foot back (mirrored for the left side of the line).
+      if (outsideIsLeft) mirrorPose()
+      tgt[F.spread] = 0.13 + (trait(p, 4) - 0.5) * 0.05
     } else if (tag === 'QB') {
-      const under = (p.z - (s.play?.losZ ?? p.z)) * (s.play?.dir ?? 1) > -2
+      const under = (p.z - losZ) * dir > -2
       if (under) {
         stance(0.82, 0.55, 0.3, 0.2)
         arms(1.15, 0.7, 1.15, 0.7, -0.05, -0.05)
@@ -200,36 +290,116 @@ function presnapPose(s: GameState, p: Player, t: number) {
         stance(0.95, 0.18, 0.15, -0.05)
         arms(0.95, 1.4, 0.95, 1.4, -0.05, -0.05)
       }
+      // Point out the Mike, then eyes to both safeties until the snap.
+      if (psT < 1.2 && mike) lookAt(p, mike.x, mike.z, !under)
+      else if (!set) tgt[F.head] = Math.sin(t * 1.1 + p.id) * 0.55
+    } else if (p.pos === 'FB' && depth > 4 && Math.abs(p.x - ballX) < 1.5) {
+      // An I-formation fullback: a 3-point "down" stance.
+      stance(0.66, 1.2, 0.9, 0.6)
+      arms(0.6, 0.8, 0.3, 0.05, 0.12, 0.08)
     } else if (p.pos === 'RB' || p.pos === 'FB') {
-      // Hands on thighs.
-      stance(0.84, 0.72, 0.2, 0.2)
-      arms(0.6, 0.15, 0.6, 0.15, 0.12, 0.12)
+      if (trait(p, 2) < 0.65) {
+        // Hands on the thighs.
+        stance(0.84, 0.72, 0.2, 0.2)
+        arms(0.6, 0.15, 0.6, 0.15, 0.12, 0.12)
+      } else {
+        stance(0.92, 0.32, 0.2, 0.05)
+        arms(0.55, 1.2, 0.55, 1.2)
+      }
+      if (!set) tgt[F.head] = Math.sin(t * 0.8 + p.id * 2) * 0.4
     } else {
-      // Receivers: a two-point stagger, outside foot up.
-      stance(0.9, 0.42, 0.42, -0.32)
-      arms(0.45, 1.15, 0.2, 1.3)
+      // Receivers: check with the official first (on the line: point to the sideline; off it: an arm
+      // back), then sink into a 2-point stagger.
+      if (psT < 0.5 + trait(p, 3) * 0.9) {
+        stance(0.97, 0.12, 0.1, -0.05)
+        arms(0.2, 0.3, 0.2, 0.3)
+        const sideX = p.x < FIELD_W / 2 ? -5 : FIELD_W + 5
+        lookAt(p, sideX, losZ - dir * 4, depth < 0.8)
+        if (depth >= 0.8) {
+          tgt[F.tR] = -0.6
+          tgt[F.elR] = 0.1
+        }
+      } else {
+        stance(0.88 + (trait(p, 6) - 0.5) * 0.06, 0.42 + (trait(p, 7) - 0.5) * 0.12, 0.42, -0.32)
+        arms(0.45, 1.15, 0.2, 1.3)
+        // Most put the inside foot up; some the outside.
+        const upLeft = trait(p, 2) < 0.65 ? !outsideIsLeft : outsideIsLeft
+        if (!upLeft) mirrorPose()
+        if (!set) tgt[F.head] = 0.25 * Math.sin(t * 0.9 + p.id) - 0.2
+      }
     }
+    tgt[F.lean] += breathe
     return
   }
-  // Defense.
+  // Defense: set once a computer snap is close; until then, alive.
+  const set = until < 1.3
+  const habit = trait(p, 9)
+  const idleOn = !set && !p.ai.gest && Math.sin(t * 0.45 + p.id * 1.3) > 0.25
   if (p.pos === 'DT') {
-    // Four-point.
-    stance(0.6, 1.38, 0.95, 0.75)
-    arms(0.3, 0.05, 0.3, 0.05, 0.1, 0.1)
+    if (trait(p, 2) < 0.6) {
+      // Four-point.
+      stance(0.6, 1.38, 0.95, 0.75)
+      arms(0.3, 0.05, 0.3, 0.05, 0.1, 0.1)
+    } else {
+      stance(0.62, 1.32, 1.0, 0.6)
+      arms(0.7, 0.9, 0.3, 0.05, 0.15, 0.08)
+      if (trait(p, 3) < 0.5) mirrorPose()
+    }
+    tgt[F.spread] = 0.14
   } else if (p.pos === 'DE') {
-    // Three-point, outside hand down (a stand-up end when he's walking around).
-    if (moving) stance(0.88, 0.45, 0.3, -0.1)
-    else stance(0.62, 1.3, 1.0, 0.6)
-    if (moving) arms(0.5, 1.2, 0.5, 1.2)
-    else arms(0.7, 0.9, 0.3, 0.05, 0.15, 0.08)
+    // A personal habit: mostly a 3-point, some stand up, a few use a sprinter's stance (PFF).
+    const style = trait(p, 2)
+    if (moving || (style >= 0.55 && style < 0.9)) {
+      stance(0.86, 0.5, 0.4, -0.1)
+      arms(0.75, 1.3, 0.75, 1.3)
+      if (outsideIsLeft) mirrorPose() // inside foot up
+    } else if (style < 0.55) {
+      // Three-point, outside hand down, outside foot back.
+      stance(0.62, 1.3, 1.0, 0.6)
+      arms(0.7, 0.9, 0.3, 0.05, 0.15, 0.08)
+      if (outsideIsLeft) mirrorPose()
+    } else {
+      // Sprinter: hips high, both hands down, weight forward.
+      stance(0.6, 1.45, 1.1, 0.4)
+      arms(0.25, 0.05, 0.25, 0.05, 0.06, 0.06)
+      if (outsideIsLeft) mirrorPose()
+    }
   } else if (p.pos === 'LB') {
-    stance(0.84, 0.5, 0.28, -0.05)
-    arms(0.7, 1.25, 0.7, 1.25)
-  } else {
-    // Corners and safeties: weight forward, ready to pedal.
-    stance(0.88, 0.42, 0.35, -0.3)
+    if (trait(p, 2) < 0.4) {
+      stance(0.82, 0.62, 0.22, 0.0)
+      arms(0.58, 0.15, 0.58, 0.15, 0.12, 0.12)
+    } else {
+      stance(0.84, 0.5, 0.28, -0.05)
+      arms(0.7, 1.25, 0.7, 1.25)
+    }
+    if (!set) tgt[F.head] = Math.sin(t * 0.7 + p.id) * 0.35
+    if (idleOn && habit < 0.3) tgt[F.H] += Math.abs(Math.sin(t * 5 + p.id)) * 0.02
+  } else if ((tag === 'CB_L' || tag === 'CB_R' || tag === 'NB') && depth < 3) {
+    // Press: feet even under the armpits, hips bent, elbows back, hands up, eyes on his waist.
+    stance(0.83, 0.55, 0.18, 0.12)
+    arms(0.95, 1.45, 0.95, 1.45, -0.12, -0.12)
+    tgt[F.spread] = 0.05
+  } else if (tag === 'CB_L' || tag === 'CB_R' || tag === 'NB') {
+    // Off: staggered, inside foot back, nose over toes.
+    stance(0.88 + (trait(p, 6) - 0.5) * 0.05, 0.42, 0.35, -0.3)
     arms(0.3, 1.1, 0.3, 1.1)
+    if (!outsideIsLeft) mirrorPose()
+  } else {
+    // Safeties: taller at depth; feet buzzing as the snap comes.
+    stance(0.94, 0.25, 0.22, -0.12)
+    arms(0.15, 0.5, 0.15, 0.5)
+    if (until < 0.7) {
+      const b = Math.sin(t * 15 + p.id) * 0.08
+      tgt[F.aL] += b
+      tgt[F.aR] -= b
+    }
   }
+  // Between calls, the back seven fidget in their own way: bouncing on the toes, hands on the hips.
+  if (idleOn && (p.pos === 'CB' || p.pos === 'S')) {
+    if (habit < 0.4) tgt[F.H] += Math.abs(Math.sin(t * 6 + p.id)) * 0.025
+    else if (habit < 0.6) arms(0.1, 1.9, 0.1, 1.9, 0.6, 0.6)
+  }
+  tgt[F.lean] += breathe
   // Gestures (sim ai.gest): point, make the call, clap, flinch.
   const g = p.ai.gest
   if (g === 1) {
@@ -266,6 +436,7 @@ function gaitPose(p: Player, ph: number, speed: number, back: boolean) {
   tgt[F.tR] = 0.25 - armA * s2
   tgt[F.elL] = tgt[F.elR] = 0.5 + 1.0 * u
   tgt[F.abL] = tgt[F.abR] = 0.12
+  tgt[F.spread] = 0.03
   // The shoulders turn against the hips with the arm swing.
   tgt[F.twist] = (back ? 0.08 : 0.2) * u * s1
 }
@@ -385,6 +556,8 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
   const refs = useRef<Record<string, THREE.InstancedMesh | null>>({})
   const colorsApplied = useRef('')
   const clock = useRef(0)
+  const psKey = useRef(-1)
+  const psStart = useRef(0)
   const mats = useMemo(() => {
     const out: Record<string, THREE.Material> = {}
     for (const k of Object.keys(PARTS)) out[k] = new THREE.MeshLambertMaterial()
@@ -404,6 +577,14 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
     const counters: Record<string, number> = {}
     for (const k of Object.keys(PARTS)) counters[k] = 0
     const presnap = (s.phase === 'presnap' || s.phase === 'huddle') && !!s.play && !s.play.special
+    // How long this presnap has run, and how long until a computer snap (a human QB snaps when he likes).
+    if (s.phase === 'presnap' && s.play && psKey.current !== s.play.noise) {
+      psKey.current = s.play.noise
+      psStart.current = now
+    }
+    const psT = now - psStart.current
+    const offQb = ps.find((q) => q.onField && q.team === s.sit.possession && q.ai.tag === 'QB')
+    const until = offQb?.human ? Infinity : s.timer
     const k = 1 - Math.exp(-dt * 14)
 
     for (let i = 0; i < ps.length && i < MAX; i++) {
@@ -413,7 +594,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
       // Target pose.
       setStand()
       if (s.phase === 'live') livePose(s, p, i, now, dt)
-      else if (presnap && s.phase === 'presnap' && Math.hypot(p.vx, p.vz) < 1.2) presnapPose(s, p, now)
+      else if (presnap && s.phase === 'presnap' && Math.hypot(p.vx, p.vz) < 1.2) presnapPose(s, p, now, psT, until)
       else {
         const sp = Math.hypot(p.vx, p.vz)
         gait[i] += dt * Math.PI * 2 * (0.9 + sp * 0.17)
@@ -490,7 +671,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
       for (const side of [1, -1]) {
         const a = side === 1 ? aL : aR
         const kn = side === 1 ? kL : kR
-        limb.copy(hip).multiply(t.makeTranslation(side * HIP_W * sw, -0.02, 0)).multiply(r.makeRotationX(-a))
+        limb.copy(hip).multiply(t.makeTranslation(side * HIP_W * sw, -0.02, 0)).multiply(r.makeRotationZ(side * cur[o + F.spread])).multiply(r.makeRotationX(-a))
         place('thigh', i, p, recolor, c, () => m.copy(limb).multiply(sc.makeScale(sw, 1, sw)))
         limb.multiply(t.makeTranslation(0, -THIGH, 0)).multiply(r.makeRotationX(kn))
         place('shin', i, p, recolor, c, () => m.copy(limb))

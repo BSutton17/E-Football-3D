@@ -11,6 +11,72 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-11 (afternoon): The user's feedback after run 2
+
+**What was built.** Commits d749f2c, de9c96a and this one.
+
+- **Throw power (D36):**
+  - The free-aim throw now has a built-in loft, and power sets the distance.
+  - Average arm, 80 power, looking straight ahead: about 10 yd.
+  - 100 power while looking at a receiver 20 yd away: the ball gets there.
+  - The default power is 0.8.
+- **Defensive pre-snap movement (D37):**
+  - Only 2 defenders (sometimes 3) move or talk at once, and they hold still 4.5–9 s after moving.
+  - Measured: 4–7 were usually moving before; now 3 at most.
+- **Phone (D38):**
+  - **Sprint:** a toggle, switched on at every snap (your call).
+  - **Looking:** a finger holding a button also turns the view when it slides, so you can sprint (or
+    hold HANDS) and look with one thumb.
+  - **Play card:** the small play card before the snap opens big when tapped.
+- **Stadiums (D39):**
+  - Every team's home field has its own roof (open, canopy, fixed dome, retractable shown open),
+    number of decks, suite levels and seat color.
+  - Upper decks are a painted crowd texture (your suggestion), so 50–68% fewer 3D fans.
+  - These are not replicas; see D39 for why.
+- **Players (D40):**
+  - Rounded, tapered body parts.
+  - A helmet stripe and facemask.
+  - Shoulders twist against the hips when running.
+  - Runners lean into cuts.
+  - Heads track the ball in the air.
+- **Pre-snap stances (D41):**
+  - Research: `docs/research/PRESNAP-BODY-LANGUAGE.md`.
+  - Each player has his own habits:
+    - edge rushers: 3-point, stand-up or sprinter;
+    - which foot is back, how deep, how wide;
+    - RBs with hands on the thighs or up;
+    - LBs with hands on the thighs or up.
+  - The offense has a routine:
+    - receivers check with the official;
+    - the QB and center point out the Mike;
+    - linemen go from hands on thighs into a 3-point.
+  - Tackles stand up on obvious passing downs.
+  - Corners use a square stance in press and a staggered one when off.
+  - Safeties buzz their feet as the snap comes.
+  - Less aware linemen sometimes lean on the hand before a run (a real tell).
+  - DBs fidget between calls.
+
+**How it was checked:**
+- Typecheck passes for sim and client.
+- 123 tests pass, including new ones:
+  - `free-aim.test.ts`: carry distances;
+  - a presnap turn-taking test: never more than 3 moving in 98%+ of ticks, at least 4 different
+    movers.
+- `npm run build` passes.
+- **Screenshots looked at:**
+  - phone WR route with two-finger look and thumb-on-SPRINT look (yaw changes, runs straight upfield);
+  - play-call cards at 844×390 and a new 760×320 size in Chromium *and WebKit*;
+  - the tap-to-enlarge play card;
+  - stadiums for DET, DAL, SEA and GB (desktop and phone) and the menu (BUF);
+  - side-camera stance shots (PIT vs BAL) and a phone pre-snap (SEA vs SF).
+
+**Not checked / open:**
+- **Real phones:** I couldn't reproduce "can't see the play art" in Chromium or WebKit. If it still
+  happens on your phone, tell me which phone and browser.
+- **Frame rate:** not measured on a real phone, even though the crowd change should help.
+- **Stance shots:** I only saw stances in short pre-snaps (the computer QB snaps in about 3 s). The
+  longer routines show best when you play QB.
+
 ## 2026-12-11 08:15: Run 2 final entry
 
 **The run ended early.** The computer turned off around 05:00. After the restart the user allowed about

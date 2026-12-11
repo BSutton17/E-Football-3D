@@ -692,3 +692,40 @@ calls for all players, one more than before (the stripe).
 - The shoulders counter-rotate against the hips with the arm swing when running.
 - Runners lean into cuts, by how fast they're turning times their speed.
 - Every player's head turns to track a ball in the air.
+
+## D41: Individual pre-snap stances and routines (user request; research in PRESNAP-BODY-LANGUAGE.md)
+
+**Habits per player.** Each player has fixed habits, seeded from his id and number. Research (PFF) shows
+stance choice is a stable personal trait. The habits are:
+- stance type;
+- hip depth;
+- width of base;
+- which foot is back (for receivers the inside foot is up 65% of the time, the outside foot otherwise);
+- hands on the thighs or up (RB, LB);
+- a fidget (DBs).
+
+**Edge rushers:** 3-point on 55% of plays, stand-up on 35%, a sprinter's stance on 10% (PFF: about 50%
+and 36% in the NFL).
+
+**Offensive routine, then set:**
+1. Linemen start with hands on their thighs, then go into a 3-point with the outside foot back.
+2. The center points out the Mike (60% of centers).
+3. Receivers check with the official:
+   - on the line: an arm to the sideline;
+   - off the line: an arm back.
+4. The QB points at the Mike, then scans the safeties.
+5. Everyone is still at least 1.3 s before a computer snap, honoring the NFL's one-second set rule.
+
+**Situations:**
+- Tackles (and 30% of guards) take a 2-point on obvious passing downs: 3rd and 7+, or any down at 15+ to
+  go.
+- Press corners square up with their hands up; off corners stagger with the inside foot back.
+- Safeties buzz their feet at the snap.
+
+**A tell.** On run plays, linemen with awareness under 72 lean on the hand. Coaching sources describe this
+as a real tell; good linemen don't give it.
+
+**Scope.** This is all rendering (client). The sim's gestures (D25/D37) still drive the defensive calls.
+
+**Rejected:** random stances every play. Real players have one habit, and changing stances every snap
+would look twitchy, not individual.
