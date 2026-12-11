@@ -414,7 +414,17 @@ export function playTheBall(s: GameState, p: Player): void {
   const cp = ball.airT > 0.12 && !onTime ? catchPoint(ball, p) : null
   if (!cp) {
     p.handsUp = arr.t < 0.4 || d < 1.2
-    return steerTo(p, arr.x, arr.z, true, 8)
+    // Pace it so he and the ball get there together, catching in stride (D70), instead of sprinting to
+    // the spot and waiting for it. In the last instant he runs on through.
+    if (arr.t > 0.15 && d > 0.4) {
+      const vmax = maxSpeed(p, true)
+      const sp = Math.min(vmax, d / arr.t)
+      p.ai.dvx = ((arr.x - p.x) / d) * sp
+      p.ai.dvz = ((arr.z - p.z) / d) * sp
+      p.ai.sprint = sp > vmax * 0.75
+      return
+    }
+    return steerTo(p, arr.x + p.vx * 0.3, arr.z + p.vz * 0.3, true, 8)
   }
   const cd = hypot2(cp.x - p.x, cp.z - p.z)
   p.handsUp = cp.t < 0.4 || cd < 1.2

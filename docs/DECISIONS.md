@@ -1575,3 +1575,43 @@ new animations for a 2.6 s window. They're left for the tackle-animation work.
 
 **Checked:** sideline screenshot with Q, Mouse4, Numpad4 and 7 bound shows "Q", "M4", "N4" and "7" over
 the four receivers.
+
+## D70: Numbered throws lead the receiver into a catch in stride; accuracy matters less when you aim (user request)
+
+**The request:** "When using numbered throwing the ball never leads the reciever… it should lead them
+(obviously based on the accuracy stat of the QB…). The accuracy stat should matter much less when using
+real throwing."
+
+**What was actually wrong:** the throw was already aimed at a lead point. I measured it: the receiver is
+at the planned spot at the planned time. Deep balls that seemed short were defenders' tips. The
+problem was the catch:
+- on a ball he could reach early, the receiver sprinted to where it would come down and waited, slowing
+  from 8.3 to about 5 yd/s;
+- so every completion looked like a ball thrown behind him.
+
+**What I did:**
+- **Catch in stride:** on an on-time ball the receiver paces himself so that he and the ball arrive
+  together (speed = distance / ball's time left, up to his top speed). In the last instant he runs on
+  through. Throws he can't reach on time are unchanged (come back, lay out).
+- **Numbered throws miss the lead by the passer's accuracy:**
+  - the lead point shifts along his run by gauss × (1 − accuracy/99) × 5 yd;
+  - it's biased slightly behind him (−0.3 sd), so worse passers make receivers reach back more often
+    than they overthrow;
+  - a 95 passer is within ~0.2 yd; a 70 passer misses by 1.5 yd typically.
+  - This is on top of the existing yaw/pitch error. It is the cost of letting the game aim.
+- **Aimed (free-aim) throws:** the accuracy part of the throw error drops from 0.15 to 0.045 rad
+  (best to worst passer), so your aim decides it. Pressure and throwing on the run count in full.
+
+**League effect** (4 seeds × 150 computer plays, before → after):
+- completion 63.8% → 67.1%;
+- yards per attempt 6.85 → 7.75;
+- interceptions 13 → 7 in about 345 attempts.
+
+Catching in stride means more yards after the catch and fewer jumped routes. That's inside NFL norms
+(NUMBERS.md: ~65%, 7.0 Y/A, ~2.3% INT), slightly on the pass-friendly side. Something to watch.
+
+**Tests:** lead-throws.test.ts:
+- the lead error is under 0.3 yd at 95 accuracy and over 1.2 yd at 70;
+- an aimed throw's accuracy spread is under 40% of a numbered one's;
+- on four verticals, numbered throws are caught, most of them with the receiver still above 90% of his
+  speed the tick before the catch.

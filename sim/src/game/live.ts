@@ -8,13 +8,13 @@ import { BALL, BODY, FIELD, GRAVITY, relYard } from '../constants'
 import { emit } from '../events'
 import { applyHumanMovement } from '../human'
 import { clamp, hypot2 } from '../math'
-import { applyThrowError, freeAimVelocity, launchBall, predictArrival, releasePoint, throwErrorSd, flyBall } from '../physics/ball'
+import { applyThrowError, freeAimVelocity, launchBall, leadErrorSd, predictArrival, releasePoint, throwErrorSd, flyBall } from '../physics/ball'
 import { catchFactors, findContact, looksAt, resolveContact } from '../physics/catch'
 import { flag } from './penalties'
 import { startBlocks, updateBlocks, release, type HumanRush } from '../physics/engage'
 import { endMove, faceToward, faceVelocity, groundSlide, integrate, locomote, tickMoves, tickStamina } from '../physics/locomotion'
 import { inTackleRange, resolveTackle } from '../physics/tackle'
-import { chance, type RngState } from '../rng'
+import { chance, gauss, type RngState } from '../rng'
 import type { GameState, Player, PlayerInput } from '../types'
 import { neutralInput } from '../types'
 import type { Inputs } from '../step'
@@ -44,10 +44,10 @@ function qbOf(s: GameState): Player | undefined {
 }
 
 /** Throw a planned pass with the passer's error. */
-export function executeThrow(s: GameState, qb: Player, plan: { vx: number; vy: number; vz: number }, target: number, rng: RngState): void {
+export function executeThrow(s: GameState, qb: Player, plan: { vx: number; vy: number; vz: number }, target: number, rng: RngState, aimed = false): void {
   const play = s.play!
   const pressure = clamp(1 - (pressureOn(s, qb) - 1) / 3, 0, 1)
-  const sd = throwErrorSd(qb.r.accuracy, pressure, hypot2(qb.vx, qb.vz))
+  const sd = throwErrorSd(qb.r.accuracy, pressure, hypot2(qb.vx, qb.vz), aimed)
   const v = applyThrowError(plan, sd, rng)
   qb.lookYaw = Math.atan2(v.vx, v.vz)
   launchBall(s.ball, qb, v, sd * 6, target)
@@ -82,7 +82,7 @@ function freeAimThrow(s: GameState, qb: Player, rng: RngState): void {
       target = id
     }
   }
-  executeThrow(s, qb, v, target, rng)
+  executeThrow(s, qb, v, target, rng, true)
 }
 
 export { throwWindup } from '../ai/qb'
@@ -136,7 +136,10 @@ function humanTick(s: GameState, p: Player, input: PlayerInput, dt: number, rng:
       const id = play.receivers[input.passTarget - 1]
       const r = id !== undefined ? s.players[id] : null
       if (r && r.onField) {
-        const plan: ThrowPlan = planThrow(s, p, r, input.passLob)
+        // Numbered: the game leads him, as well as this passer can (D70). A worse passer misses the lead
+        // by more, and more often behind him than ahead.
+        const lead = (gauss(rng) - 0.3) * leadErrorSd(p.r.accuracy)
+        const plan: ThrowPlan = planThrow(s, p, r, input.passLob, lead)
         executeThrow(s, p, plan, r.id, rng)
         return
       }

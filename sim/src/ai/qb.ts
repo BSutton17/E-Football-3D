@@ -76,9 +76,17 @@ function isSettle(r: Player): boolean {
  * hands to the ball's path? Returns the plan with margin (s) = min over defenders of (his arrival −
  * the ball's arrival). Positive = open.
  */
-export function planThrow(s: GameState, qb: Player, r: Player, lob: boolean): ThrowPlan {
+export function planThrow(s: GameState, qb: Player, r: Player, lob: boolean, leadMiss = 0): ThrowPlan {
   const from = releasePoint(qb)
-  const plan = solveLeadThrow(from, (t) => predictReceiver(r, t), lob, armSpeed(qb.r.throwPower), CATCH_HEIGHT)
+  // leadMiss: yards the lead is off along his run (+ ahead of him, − behind), for a human's numbered throw.
+  const sp = hypot2(r.vx, r.vz)
+  const ux = sp > 0.5 ? r.vx / sp : 0
+  const uz = sp > 0.5 ? r.vz / sp : 0
+  const predict = (t: number) => {
+    const q = predictReceiver(r, t)
+    return { x: q.x + ux * leadMiss, z: q.z + uz * leadMiss }
+  }
+  const plan = solveLeadThrow(from, predict, lob, armSpeed(qb.r.throwPower), CATCH_HEIGHT)
   let margin = 3
   const defenders = s.players.filter((p) => p.onField && p.team !== qb.team && p.downT <= 0)
   // Sample the flight: the window is tightest near the catch, but a defender in the lane matters too.

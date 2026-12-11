@@ -104,9 +104,19 @@ export function predictArrival(b: Ball, height = CATCH_HEIGHT, maxT = 8): { x: n
  * Throw accuracy: angular error (radians, 1 s.d.) from the accuracy rating, pressure and throwing on the
  * run. A 99-accuracy QB at rest misses by ~0.3 yd at 30 yd; a 50 by ~1 yd.
  */
-export function throwErrorSd(accuracy: number, pressure: number, runSpeed: number): number {
+export function throwErrorSd(accuracy: number, pressure: number, runSpeed: number, aimed = false): number {
   const a = clamp(accuracy, 0, 99) / 99
-  return 0.008 + (1 - a) * 0.15 + clamp(pressure, 0, 1) * 0.04 + clamp(runSpeed / 7, 0, 1) * 0.03
+  // An aimed (free-aim) throw is the player's own aim: the passer's accuracy only adds a little wobble
+  // on top (D70). Pressure and throwing on the run still count in full.
+  return 0.008 + (1 - a) * (aimed ? 0.045 : 0.15) + clamp(pressure, 0, 1) * 0.04 + clamp(runSpeed / 7, 0, 1) * 0.03
+}
+
+/**
+ * How far (yards, along the receiver's run) a numbered throw's lead misses by, as a standard deviation
+ * (D70): a 95 passer drops it in stride, a 70 is off by a yard or two. The cost of letting the game aim.
+ */
+export function leadErrorSd(accuracy: number): number {
+  return (1 - clamp(accuracy, 0, 99) / 99) * 5
 }
 
 /** Apply a random aiming error to a launch velocity (yaw and pitch), seeded. */
