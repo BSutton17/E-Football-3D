@@ -1,0 +1,147 @@
+# Decisions
+
+This is the log of every design choice. Each entry gives the choice, the options that were rejected, and
+the reason. The user reviews this file, so keep the entries short and plain.
+
+Status values:
+- **Confirmed:** the user decided it.
+- **Proposed:** the agent decided it; the user hasn't reviewed it yet.
+
+---
+
+## D1: Engine and stack is web 3D (React Three Fiber + Three.js, TypeScript, Vite)
+
+**Status:** confirmed. The user and the agent discussed this on 2026-12-10, and the user asked to start
+the project after hearing the recommendation.
+
+**Rejected:**
+- **Unity:** the best phone performance, but much of the work happens in the editor, where an agent can't
+  work.
+- **Godot 4:** web exports must use GDScript, and it's weaker on phones.
+- **Roblox:** the game would live inside Roblox, not as the user's own site.
+
+**Why:**
+- It runs from a link on a computer and a phone, with no app store. The user plays from a home-screen
+  bookmark.
+- The agent can build it, run it and screenshot it.
+- It reuses the user's TypeScript/Node skills and the E-Football-Two logic.
+
+## D2: Offline first; online later, with the same sim
+
+**Status:** confirmed. The user said there's "potential for online play".
+
+The game runs fully in the browser against the computer first. The game logic lives in a pure `sim/`
+package that a Node server can run later for online play. See ARCHITECTURE.md.
+
+## D3: Inspired by E-Football-Two, not a one-for-one copy
+
+**Status:** confirmed. The user said: "the game doesn't have to be a 1 to 1 of this game just inspired by
+it."
+
+## D4: The human picks one offensive AND one defensive position
+
+**Status:** proposed.
+
+**Rejected:**
+- **Picking one position only:** you'd sit out half the game.
+- **Switching to whoever's nearest the ball:** that isn't first person, and it isn't "picking a position".
+
+When possession changes, the human switches between their two players.
+
+## D5: Generic placeholder teams in the prototype
+
+**Status:** proposed.
+
+E-Football-Two uses real NFL team names. Whether to port that team data is left to the user. The
+prototype uses two generic teams (Home/Away) with E-Football-Two's position-default ratings
+(`Server/src/data/ratings.js`).
+
+## D6: No physics engine to start
+
+**Status:** proposed.
+
+Players are moved by custom, deterministic kinematics, ported from E-Football-Two's `steer`/`advance`.
+The ball is moved by custom ballistics. Add Rapier only if a real need appears.
+
+## D7: Units are yards; x across the field, z along it, y up
+
+**Status:** proposed.
+
+This matches E-Football-Two and the rulebook, so numbers port without conversion.
+
+---
+
+<!-- The agent adds new decisions below, numbered D8, D9, … -->
+
+## D8: Inspirations are Ultimate Football (Roblox), Madden 27 and E-Football-Two, and none of them is law
+
+**Status:** confirmed (the user, 2026-12-10, before the first build run).
+
+- E-Football-Two is the **inspiration, not the rulebook**. Much of its defending and movement exists
+  *because* its passes resolve instantly with no ball flight. This game has a real ball in flight, so its
+  logic should be more realistic, not a copy of the 2D workarounds.
+- **Ultimate Football (Roblox)** gives the *genre* feel: you are one player, controlling yourself in a
+  full team game. **Madden 27** gives the football depth: ball-carrier moves, passing feel, presentation.
+- We take mechanics and feel only. No names, menus, art, characters or look are copied from any of them.
+
+## D9: Catches are decided by physics, not a catch-odds formula
+
+**Status:** confirmed (the user: "Instead of using math and equations to determine a catch, we will use
+physics animations and other things to determine it.").
+
+**Rejected:** E-Football-Two's openness → catch/incomplete/INT odds table.
+
+How it works (see `sim/src/physics/catch.ts`):
+- The ball really flies. Every tick its path segment is tested against every player's **hand points**
+  (positioned from the body: facing, height, reaching/jumping/diving pose) and **body capsule**.
+- The **first** player whose hands the ball physically reaches gets the chance to secure it. Defenders'
+  hands in the path deflect or intercept the ball just as physically.
+- Whether the hands **secure** it depends on physical things: how fast the ball arrives relative to the
+  hands, whether the player is facing it (catching over the shoulder vs. blind), whether both hands are
+  there, and whether a defender's hands arrive at the same moment. The `catching` rating widens the hand
+  radius and raises the speed the hands can absorb. A ball that isn't secured **bounces off** the hands
+  or body with real velocity (a drop or a tip that can be intercepted).
+- Ball hits the body but not the hands → it bounces off (a drop), it doesn't magically stick.
+
+## D10: Controls are rebindable from a Settings page on the main menu; spin = double-tap Z / C
+
+**Status:** confirmed (the user).
+
+- Tap **Z** = juke left, tap **C** = juke right; **double-tap Z** = spin left, **double-tap C** = spin
+  right. The first tap starts the juke; a second tap inside the double-tap window turns it into a spin.
+- Every action's key is editable in **Settings → Controls** on the main menu and saved in `localStorage`.
+  No login or accounts.
+
+## D11: The GitHub repository exists but nothing is pushed
+
+**Status:** proposed (agent).
+
+The user shared `https://github.com/BSutton17/E-Football-3D.git` with the commands to add it as a remote
+and push. CLAUDE.md says never add a remote and never push, and the user didn't say to push during the
+unattended run, so the agent **did not** add the remote or push. Everything is committed locally on
+`main`. When the user is back, `git remote add origin … && git push -u origin main` publishes it.
+
+## D12: Touch controls are chosen by the `(pointer: coarse)` media query
+
+**Status:** proposed (agent).
+
+Measured in Playwright's Chromium: `navigator.maxTouchPoints` is positive even on the desktop context, and
+`'ontouchstart' in window` is false even on the touch phone context. Only `matchMedia('(pointer: coarse)')`
+told them apart. A `?touch=1` / `?touch=0` URL flag overrides it for testing.
+
+## D13: Who calls the plays, fatigue subs, screens and under-center formations
+
+**Status:** confirmed (the user, 2026-12-10, mid-run).
+
+- **Play calling:** if your offensive position is **QB**, you call the offense's plays. At any other
+  offensive position the coach (computer) calls them, unless a real person is playing QB (online, later).
+  On defense the same rule applies to the **middle linebacker (Mike)**: the human Mike calls the defense;
+  anyone else gets the coach's call. (VISION.md's "any player can choose *let the coach call it*" still
+  holds for the QB/Mike.)
+- **Playbook:** start from E-Football-Two's plays, research real play calling, and include **screen
+  plays that actually work** (linemen release, the catch happens behind a convoy of blockers, strong
+  against the blitz).
+- **Formations** include **under center** (singleback, I-form, goal line) as well as shotgun/pistol.
+- **Fatigue is in.** The coach can **sub you out** when you're too tired, or when the called formation
+  doesn't use your position (for example a 4-WR set when you're the TE). While you're on the sideline,
+  you watch, and you recover stamina.

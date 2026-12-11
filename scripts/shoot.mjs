@@ -1,0 +1,76 @@
+// Screenshots the built game at desktop (1280x720), phone landscape (844x390, touch) and phone
+// portrait (390x844, touch) with the swiftshader flags, so WebGL renders in headless Chromium.
+//
+// Usage: node scripts/shoot.mjs <outDir> [query] [waitMs] [--script=path.mjs]
+//   query   — appended to the URL, e.g. "?dev=1&autostart=qb"
+//   --script — a module exporting `async function run(page, { name, shot })` that drives the page
+//              and calls shot(label) as many times as it wants. Without it, one shot per size.
+// The script serves client/dist itself (run `npm run build` first) and stops the server after.
+import { chromium } from 'playwright'
+import { spawn } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const args = process.argv.slice(2)
+const flags = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')))
+const [outDir = 'test-results', query = '', waitMs = '2500'] = args.filter((a) => !a.startsWith('--'))
+mkdirSync(outDir, { recursive: true })
+
+const PORT = 4179
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], {
+  cwd: 'client',
+  shell: true,
+  stdio: 'ignore',
+})
+const url = `http://localhost:${PORT}/${query}`
+
+async function waitForServer() {
+  for (let i = 0; i < 60; i++) {
+    try {
+      const r = await fetch(`http://localhost:${PORT}/`)
+      if (r.ok) return
+    } catch {}
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  throw new Error('preview server did not start')
+}
+
+const sizes = (flags.sizes ?? 'desktop,phone,portrait').split(',')
+const contexts = {
+  desktop: { viewport: { width: 1280, height: 720 } },
+  phone: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+  portrait: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+}
+
+let browser
+try {
+  await waitForServer()
+  browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  const driver = flags.script ? await import(pathToFileURL(resolve(flags.script)).href) : null
+  for (const name of sizes) {
+    const ctx = await browser.newContext(contexts[name])
+    const page = await ctx.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(String(e)))
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+    await page.goto(url)
+    const shot = async (label) => {
+      const path = join(outDir, `${name}${label ? '-' + label : ''}.png`)
+      await page.screenshot({ path })
+      console.log('saved', path)
+    }
+    if (driver) await driver.run(page, { name, shot, wait: (ms) => page.waitForTimeout(ms) })
+    else {
+      await page.waitForTimeout(Number(waitMs))
+      await shot('')
+    }
+    if (errors.length) console.log(`[${name}] page errors:\n  ` + errors.join('\n  '))
+    await ctx.close()
+  }
+} finally {
+  await browser?.close()
+  server.kill()
+  // On Windows the shell wrapper doesn't pass the kill to vite; free the port explicitly.
+  if (process.platform === 'win32') spawn('cmd', ['/c', `for /f "tokens=5" %a in ('netstat -ano ^| findstr :${PORT}') do taskkill /F /PID %a`], { stdio: 'ignore', shell: true })
+}

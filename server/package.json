@@ -1,0 +1,7 @@
+{
+  "name": "@efb/server",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Placeholder for milestone 7 (online play). It will run the same sim package authoritatively."
+}
