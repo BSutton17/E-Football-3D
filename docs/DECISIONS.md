@@ -1650,3 +1650,37 @@ calls it on about 0.1% of plays.
 
 **Not done:** grounding from the passer's own end zone should be a safety. The penalty walk-off
 doesn't do that yet (it's rare).
+
+## D72: Defenders react to a QB scramble (user request)
+
+**The request:** "AI defenders don't react to the QB scrambling out of the pocket, they should react."
+
+**What was wrong:** a defender only reacted once the QB crossed the line. Until then, zone defenders
+kept their landmarks 11–13 yd away, and a QB who got outside ran for about 12 yd.
+
+**What I did:** `scrambling()` is true when the QB still has the ball 0.8 s after the snap and either:
+- is outside the tackle box (> 5.2 yd from the ball) on the move; or
+- is stepping up hard near the line.
+
+Each defender sees it after his own reaction time (×1.5 for eyes on a man). Then:
+- **Underneath zones** squeeze toward the QB's side (40% of the way) and hold at 4–8 yd, between him and
+  the receivers there. A throw can still come, so they don't charge the line.
+- **Deep zones** shade toward his side (35%) and stay over the top for the scramble-drill throw.
+- **Man defenders** stay on their men; receivers keep working in a scramble drill.
+- **Anyone** attacks the QB when he's at the line and heading up within 10 yd of him, or when he's within
+  3.5 yd.
+- Rushers already chased the QB with contain. The spy is unchanged.
+- Once he crosses the line, everyone pursues, as before.
+
+**Effect:**
+- Scripted roll-out-and-run against Cover 3: the nearest zone defender when he reaches the line is
+  ~6–7 yd away (was 11–13); the gain is 4.5–7.5 yd (was ~12).
+- The NFL's QB scramble average is around 7 yd, so a good juke still gets more.
+- Computer games (600 plays): sack rate 5.8% → 4.6% and yards per attempt 7.75 → 8.08 (this run
+  also includes D71). That's partly noise and partly defenders leaving coverage to chase.
+
+**First tuning rejected:** zones coming up to 3–6 yd and attacking 1.5 yd before the line held
+escapes to 2–3 yd. Too stingy, and it ignores that a throw can still come.
+
+**Test:** scramble.test.ts (the roll-out scenario: nearest zone defender at the line < 9 yd, average
+gain < 9 yd).

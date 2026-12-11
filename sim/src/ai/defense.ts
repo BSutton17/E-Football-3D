@@ -60,6 +60,7 @@ export function thinkDefender(s: GameState, d: Player): void {
   if (c && c.team === d.team) return blockForInt(s, d, c)
 
   const qb = s.players.find((p) => p.onField && p.team !== d.team && p.ai.tag === 'QB')
+  if (qb && c === qb && sawScramble(s, d, qb) && reactToScramble(s, d, qb)) return
   switch (d.ai.role) {
     case 'rush':
     case 'blitz':
@@ -79,6 +80,70 @@ export function thinkDefender(s: GameState, d: Player): void {
     default:
       return stand(d)
   }
+}
+
+/**
+ * The QB has left the pocket with the ball (D72): outside the tackle box, or stepping up hard toward
+ * the line. Each defender sees it after his own reaction time (eyes on the QB see it sooner).
+ */
+export function scrambling(s: GameState, qb: Player): boolean {
+  const play = s.play!
+  if (play.passThrown || play.handedOff || sinceSnap(s) < 0.8) return false
+  const outside = Math.abs(qb.x - s.sit.ballX) > 5.2
+  const depth = (qb.z - play.losZ) * play.dir
+  const up = depth > -3 && qb.vz * play.dir > 3
+  return (outside && hypot2(qb.vx, qb.vz) > 2.5) || up
+}
+
+function sawScramble(s: GameState, d: Player, qb: Player): boolean {
+  if (!scrambling(s, qb)) {
+    d.ai.scrT = 0
+    return false
+  }
+  const eyes = d.ai.role === 'zone' || d.ai.role === 'spy' || d.ai.role === 'rush' || d.ai.role === 'blitz' ? 1 : 1.5
+  if (d.ai.scrT <= 0) d.ai.scrT = s.time + reactionTime(d.r.awareness) * eyes
+  return s.time >= d.ai.scrT
+}
+
+/**
+ * What a defender does about a scramble. Returns false to carry on with his normal job.
+ * - Rushers already chase the QB (with contain).
+ * - Underneath zones squeeze toward his side and come up; anyone close attacks him as he nears the line.
+ * - Deep zones drift toward his side but stay deep (a scramble drill throw is coming).
+ * - Man defenders stay on their man (receivers keep working in a scramble drill) until the QB is about
+ *   to cross the line, or is coming straight at them.
+ */
+function reactToScramble(s: GameState, d: Player, qb: Player): boolean {
+  const play = s.play!
+  const dir = play.dir
+  if (d.ai.role === 'rush' || d.ai.role === 'blitz' || d.ai.role === 'spy') return false
+  const qbDepth = (qb.z - play.losZ) * dir // < 0: still behind the line
+  const dist = hypot2(qb.x - d.x, qb.z - d.z)
+  const myDepth = (d.z - play.losZ) * dir
+  // Near the line (or past it) and I'm the man close enough to get him: go.
+  // (They have to respect the pass until he's at the line.)
+  const coming = qbDepth > -0.5 && qb.vz * dir > 1.5
+  if ((coming && dist < 10 && myDepth < 8) || (dist < 3.5 && myDepth < 6)) {
+    pursue(s, d, qb)
+    return true
+  }
+  if (d.ai.role === 'zone') {
+    const deep = isDeep(d.ai.zoneKind)
+    if (deep) {
+      // Over the top, shaded toward his side of the field.
+      const ax = d.ai.zoneX + clamp(qb.x - d.ai.zoneX, -8, 8) * 0.35
+      steerTo(d, clamp(ax, 1, FIELD.WIDTH - 1), Math.max(d.z * dir, d.ai.zoneZ * dir) * dir, true, 8)
+    } else {
+      // Squeeze toward his side and hold at 4–8 yd, between him and the receivers there (not up on
+      // the line yet: a throw can still come).
+      const ax = d.ai.zoneX + clamp(qb.x - d.ai.zoneX, -10, 10) * 0.4
+      const az = play.losZ + dir * clamp(myDepth, 4, 8)
+      steerTo(d, clamp(ax, 1, FIELD.WIDTH - 1), az, true, 8)
+    }
+    d.lookYaw = Math.atan2(qb.x - d.x, qb.z - d.z)
+    return true
+  }
+  return false
 }
 
 /** Chase the ball carrier with an intercept angle (better awareness = better angle). */

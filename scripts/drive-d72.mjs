@@ -1,0 +1,22 @@
+// D72: a QB scramble. Calls a pass, hikes, rolls right (D + Shift), then turns up (W). Use &cam=top.
+export async function run(page, { shot, wait }) {
+  await page.waitForFunction(() => { const s = window.__runner?.state; return s && s.phase === 'huddle' && s.awaitingCall === 'offense' }, null, { timeout: 240000 })
+  await wait(800)
+  await page.locator('.pc-kind', { hasText: /PASS/ }).first().click()
+  await page.waitForFunction(() => { const s = window.__runner?.state; return s && s.phase === 'presnap' && s.play && s.play.receivers.length > 0 }, null, { timeout: 60000 })
+  await wait(600)
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => window.__runner.state.phase === 'live', null, { timeout: 30000 })
+  await wait(400)
+  await page.keyboard.down('ShiftLeft')
+  await page.keyboard.down('KeyD')
+  await wait(1100)
+  await shot('a-rollout')
+  await page.keyboard.up('KeyD')
+  await page.keyboard.down('KeyW')
+  await wait(900)
+  console.log(await page.evaluate(() => { const s = window.__runner.state; const q = s.players[s.humanId]; return s.phase + ' qb ' + q.x.toFixed(1) + ',' + q.z.toFixed(1) + ' los ' + s.play.losZ }))
+  await shot('b-upfield')
+  await page.keyboard.up('KeyW')
+  await page.keyboard.up('ShiftLeft')
+}

@@ -83,6 +83,8 @@ export interface AiState {
   /** Generic timers and flags for the brain. */
   t: number
   react: number
+  /** When this defender sees the QB scrambling (D72); 0 = hasn't. */
+  scrT: number
   flag: number
   /** What the brain last SAW of its key (a delayed snapshot: reaction lag). */
   memX: number
