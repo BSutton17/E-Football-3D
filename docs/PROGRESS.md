@@ -11,6 +11,75 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-11 08:15: Run 2 final entry
+
+**The run ended early.** The computer turned off around 05:00. After the restart the user allowed about
+1.5 more hours. That time went to finishing the uncommitted work, two more AI fixes, setup-screen polish,
+a final check and this entry.
+
+**Commits since the 03:30 entry, all pushed to origin/main:**
+- 1428c24: soak and determinism tests
+- d798869: blocking animation
+- 68bc836: interceptions
+- 6b84915: scrambles and sacks
+- b69642d: setup screens
+
+**What was built**
+
+- **Soak tests (D33).** Whole games at six position pairs with a random-input human. All reach the final
+  whistle with no stuck play and no NaN.
+- **Determinism tests (D33).** The same seed and inputs give a byte-identical state, and a JSON snapshot
+  resumes identically. This is the base for online play. The netcode itself isn't started.
+- **Blocking animation.**
+  - Players square up to the man they're engaged with and chop their feet (faster when driving).
+  - Linemen take a pass set before contact.
+  - Rushers swim or rip.
+  - Body width follows the player's real weight, so created players look their size.
+- **Interceptions (D34).** Defenders in position go for the pick, and ball hawks sometimes gamble.
+  Before: 0.1 a game. Now: about 1.5 a game, 1.6–2.9% of attempts.
+- **Sacks with real rosters (D35).** Most real QBs were scrambling into sacks. Now only QBs with speed
+  86+ scramble from pressure. Sacks went from 10.3% to 6.1%.
+- **Setup screens.** Team select and positions now sit over the live stadium. Tall cards scroll, so the
+  phone positions step shows Kick off.
+
+**How it was checked**
+
+- Typecheck passes (sim and client). 119 tests pass. `npm run build` passes.
+- Vitest's per-test timeout is now 30 s. Three short sims timed out at 5 s while the soak tests ran in
+  parallel, and passed when run alone.
+- Screenshots looked at, desktop 1280×720 and phone 844×390 with touch:
+  - team select and positions over the stadium;
+  - the QB play call (three cards; "All plays" now shows 167, since empty-set runs were removed);
+  - the QB presnap with the play card and names in the play-by-play;
+  - blocking from the side camera.
+- Labs (headless CPU vs CPU, 6 seeds × 200 plays):
+  - completions 62–67%;
+  - 7.0–7.7 yards per attempt;
+  - sacks 5–6%;
+  - interceptions 1.6–2.9%;
+  - rushing 2.8–3.0 yd a carry.
+- 10 full games with real teams: 11 points a team, 1.5 INT a game, red-zone touchdowns 53%.
+
+**Still broken or weak (most important first)**
+
+1. **The run game** averages about 2.9 yd a carry; the NFL is about 4.3.
+   - Inside zone (~5.5) and power (~4.3) are fine.
+   - Counters (core ~0.3) and gun zone runs from E-Football-Two formations (~2.5) are weak.
+   - The backside linebacker is usually unblocked and tackles at 0–2 yd.
+   - A shorter counter jab step was tried this session and made no difference, so it was reverted.
+   - Next: double-team-then-climb at the point of attack, and a linebacker read step before filling.
+2. **Scoring is low:** about 11 points a team in 5-minute-quarter games. It mostly follows from the run
+   game; red-zone efficiency is normal.
+3. **Not checked on a real phone:** frame rate with the bigger crowd mesh, the stadium behind the menus,
+   and the 2× pixel ratio.
+4. Stats from plays wiped out by an accepted penalty still count.
+5. In the dev side camera, the camera can end up inside a player's body. This is dev-only.
+
+**Suggested next steps:** the run-game fixes in item 1, a real-phone performance check, then online play
+(the sim is ready for it; see D33).
+
+---
+
 ## 2026-12-11 03:30: Run 2, part 2 (teams, creator, looks, stats, AI tuning, timeouts)
 
 **Commits since 02:50, all pushed to origin/main:**
