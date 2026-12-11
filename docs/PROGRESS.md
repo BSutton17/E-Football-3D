@@ -11,6 +11,49 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-11 (late night): Screens, QB accuracy, tackles, numbers, kicks, jams (D58–D61)
+
+**Built**, from the user's list:
+- **The HB screen works (D58).** It used to be a 26% chance of a 15-yard sack. The QB backpedalled 13
+  yards away from the rushers that a screen lets through, and threw late. Now he takes a short drop,
+  doesn't retreat and throws on time: 7.9 yd per play, 0 sacks, over 160 plays.
+- **The QB throws to a human receiver, not to his first break point (D59).** The route waypoints never
+  advanced for a human. He's now led along his actual run. The average miss went from 8.4 to 1.6 yd.
+- **Run blockers let go** once the runner is 2 yd past their man (D59).
+- **No Ready countdown.** Ready snaps the ball almost at once (D59).
+- **Play calling with a human WR** leans to the pass, with no third straight run outside the red zone
+  (D59).
+- **Tackles (D60).** The tackler lands on the runner, and the pile slides to the spot together. The
+  ball stays in the carrier's arm as he goes down, so it no longer looks like a fumble.
+- **Bodies (D60):**
+  - hands really on the knees;
+  - no more hands up by the face before the snap;
+  - while you wait on defense, the offense talks, points and surveys, then sets;
+  - the QB reaches the ball out on the handoff.
+- **Jersey numbers on the jerseys,** front and back (D60).
+- **Field goals (D60).** The holder holds and the kicker steps into the kick, with a leg swing.
+- **Kickoffs (D60).** A human coverage player holds his spot until the ball lands or is caught (the
+  dynamic kickoff rule). The landing circle starts big and shrinks as the ball comes down.
+- **Jams and shoves at the line (D61):** a click inside 5 yards, the odds from ratings, and the computer
+  fights back.
+
+**Checked:**
+- `tsc` for sim and client: clean.
+- 138/138 tests pass. New: `wr-calls`, `fg-hold`, `jam`; `tackle-down` extended.
+- Build: OK.
+- Screenshots looked at, at 1280×720 and/or 844×390 touch:
+  - loose and set presnap (hands on knees, numbers);
+  - the FG hold and approach;
+  - a tackle pile;
+  - the kickoff circle;
+  - the jam hint and the hand-fight pose.
+
+**Not checked / still to do:**
+- The handoff reach is hard to see in stills; I haven't watched it in motion.
+- The QB-accuracy fix was measured with a bot receiver, not by a person.
+- Computer-versus-computer jams aren't in (D61).
+- Still queued from the user's list: the Saints Superdome, and "cleaner, smoother graphics".
+
 ## 2026-12-11 (night, last): Tackles put players on the ground; the ball stays with the runner (D57)
 
 **Built:**

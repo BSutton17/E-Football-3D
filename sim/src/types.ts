@@ -166,6 +166,10 @@ export interface Player {
   /** Yards still to slide on the ground after a tackle (the pile moving as one, D60), eased out. */
   slideX: number
   slideZ: number
+  /** Held up at the line by a jam or a shove (s left, D61); the cooldown before his next try; who he's fighting. */
+  jamT: number
+  jamCd: number
+  jamFoe: number
   /** Reaching for the ball with his hands. */
   handsUp: boolean
   /** What he'll do if the ball reaches his hands: try to catch it, knock it down, or nothing. */

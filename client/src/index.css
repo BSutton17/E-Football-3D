@@ -281,6 +281,8 @@ table.box td:first-child { text-align: left; opacity: 0.8; }
 .ready-btn { font-size: 18px; padding: 10px 34px; letter-spacing: 1px; }
 .ready-key { background: #f2c81d; color: #111; font-weight: 800; font-size: 18px; padding: 8px 22px; border-radius: 10px;
   box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+.jam-pill { position: fixed; left: 50%; top: 124px; transform: translateX(-50%); background: rgba(242,200,29,0.9); color: #111;
+  font-weight: 800; font-size: 13px; letter-spacing: 0.5px; padding: 4px 12px; border-radius: 6px; z-index: 3; pointer-events: none; }
 .freelook-pill { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); background: rgba(70,195,255,0.85); color: #111;
   font-weight: 800; font-size: 12px; letter-spacing: 1px; padding: 3px 10px; border-radius: 6px; z-index: 3; pointer-events: none; }
 kbd { display: inline-block; min-width: 1.4em; padding: 0 4px; border-radius: 4px; background: rgba(255,255,255,0.18); font: inherit;

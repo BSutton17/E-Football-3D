@@ -1358,3 +1358,51 @@ enforced. It is the dynamic kickoff's real rule.
 - Its radius is 0.9 + 2.0 × seconds to landing, capped at 7 yd, so it starts big and closes in as the
   ball arrives.
 - The Ball aids ring stays for passes.
+
+## D61: Jams and shoves at the line (user request)
+
+**The request:** "Inside 5 yards, you can click to jam a receiver on defense, or click to push back a
+corner on offense. Both should give you an advantage, and the AI on the other side should fight back.
+The effectiveness should be based on stats."
+
+**Choice** (`sim/src/game/jam.ts`):
+
+*When it's allowed.* A pass play, the first 2.6 s after the snap, with the ball still with the QB. Both
+men must be between 1.5 yd behind the line and 5 yd past it, the legal contact zone.
+
+*The click.* A human corner, safety or linebacker clicks to **jam** the receiver within 1.7 yd in front
+of him. A human receiver, tight end or back clicks to **shove** the defender in front of him. On a
+phone, the action button reads JAM, SHOVE or RIP; on desktop a pill says "Click: jam" and so on. The
+click only does this when there's a target. Otherwise it does what it did before.
+
+*The odds come from ratings.*
+- Jam: the presser's `press`·0.6 + `strength`·0.4, against the receiver's route running·0.45 +
+  agility·0.3 + strength·0.25.
+- Shove: the receiver's strength·0.5 + route running·0.3 + agility·0.2, against the defender's
+  press·0.55 + strength·0.45.
+- The win chance is 0.52 + (A − V)/70, kept between 15% and 88%.
+- The `press` rating existed but was unused until now.
+
+*A win.* The man is held up for 0.35–0.95 s (longer for a bigger edge), capped at 2.2 yd/s, knocked back
+a step (0.3 yd on a jam, 0.45 yd on a shove), and his momentum is cut.
+
+*A miss.* The one who tried is off balance for 0.32 s. Each try has a 0.9 s cooldown.
+
+*The computer fights back.*
+- A jammed computer player works to release. Each tick he has a chance to break free, at a rate of
+  0.4–2.6 per second from his release ratings against the jammer's.
+- A computer player who just fought the human answers with his own jam or shove once he's free and in
+  reach, quicker if his rating is better.
+- A human who is held up can click to rip free, with odds from his ratings.
+
+*Looks.* The man held up swipes at the hands on him; the one who just punched has his arms out.
+
+**Not done:**
+- Computer-versus-computer jams. Adding them changes the balance of every pass play, and needs its own
+  tuning pass.
+- A flag for contact past 5 yards. Out there the click does nothing.
+
+**Tested** (`jam.test.ts`):
+- a human corner's jam holds a receiver under the speed cap, and there's no jam past 5 yards;
+- press 95 wins more jams than press 30 over 14 seeds;
+- a human receiver's shove holds up a corner, and the corner answers with a jam.

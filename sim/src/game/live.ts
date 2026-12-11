@@ -25,6 +25,7 @@ import { catchPoint, thinkPassPro, thinkRoute, thinkRunBlock, thinkRunnerPreHand
 import { lookAtRead, planThrow, pressureOn, thinkQb, throwWindup, type ThrowPlan } from '../ai/qb'
 import { FORMATIONS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
+import { humanJamClick, stepJams } from './jam'
 
 /** Snap the ball (called by flow.ts when the play starts). */
 export function snap(s: GameState): void {
@@ -155,6 +156,8 @@ function humanTick(s: GameState, p: Player, input: PlayerInput, dt: number, rng:
         p.swatT = SWAT_WINDOW
         p.handsT = 0
       } else p.handsT = HANDS_WINDOW
+    } else if (input.click && !frozen && !hasBall && humanJamClick(s, p, rng)) {
+      // A jam (or a shove, or ripping free) at the line (D61).
     } else if (input.click && !frozen && !hasBall) {
       if (p.team === s.sit.possession) p.blockT = BLOCK_WINDOW
       else {
@@ -605,6 +608,7 @@ export function stepLive(s: GameState, inputs: Inputs, dt: number): void {
   }
   startBlocks(s)
   updateBlocks(s, dt, rng, (d) => humanRushMove(inputs[d.id]))
+  stepJams(s, dt, rng)
   for (const p of s.players) {
     if (!p.onField) continue
     integrate(p, dt, true)

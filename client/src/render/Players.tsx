@@ -8,7 +8,7 @@
 //
 // Units are yards. Angles: a limb's angle is measured from straight down, + = forward.
 // This is the ONE component to replace if real models are swapped in later (VISION.md).
-import { FIELD, PLAY_BY_ID, spinAngle, type GameState, type Player, type Pos } from '@efb/sim'
+import { FIELD, JAM, PLAY_BY_ID, spinAngle, type GameState, type Player, type Pos } from '@efb/sim'
 
 const FIELD_W = FIELD.WIDTH
 import { useFrame } from '@react-three/fiber'
@@ -620,6 +620,16 @@ function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
     tgt[F.tL] = 1.55
     tgt[F.elL] = 0
     tgt[F.abL] = 0.05
+  }
+  // Hand fighting at the line (D61): the man held up swipes at the hands on him; the one who just
+  // punched has his arms out.
+  if (p.jamT > 0) {
+    const w = Math.sin(t * 11 + p.id)
+    arms(1.5 + w * 0.3, 0.9 - w * 0.4, 1.5 - w * 0.3, 0.9 + w * 0.4, -0.15, -0.15)
+    tgt[F.lean] += 0.25
+  } else if (p.jamCd > JAM.cd - 0.25) {
+    arms(1.55, 0.08, 1.55, 0.08, -0.12, -0.12)
+    tgt[F.lean] += 0.3
   }
   if (p.handsUp) arms(2.55, 0.3, 2.55, 0.3, 0.15, 0.15)
   if (p.y > 0.05 || p.move === 'jump') {

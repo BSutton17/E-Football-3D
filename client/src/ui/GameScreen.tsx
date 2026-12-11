@@ -1,6 +1,6 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
-import { attackDir, crowdPressure, newGame, PLAY_BY_ID, submitDecision, tagOf, callTimeout, leaders, statLine, type GameEvent, type GameState, type Player } from '@efb/sim'
+import { attackDir, crowdPressure, jamTarget, newGame, PLAY_BY_ID, submitDecision, tagOf, callTimeout, leaders, statLine, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
@@ -199,12 +199,14 @@ function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
   if (kick && ball.state === 'held' && ball.carrier >= 0 && s.players[ball.carrier]?.team === p.team) return [{ id: 'action', label: 'BLOCK', cls: 'b-action' }, sprint]
   // Free look toggle (D44) for route runners and cover men.
   const look: TouchButton = { id: 'freeLook', label: 'LOOK', cls: 'b-look' }
+  // Hand fighting at the line (D61): jam / shove the man in front, or rip free when held up.
+  const fight = p.jamT > 0 ? 'RIP' : jamTarget(s, p) ? (offense ? 'SHOVE' : 'JAM') : ''
   if (offense) {
-    return [{ id: 'action', label: blockingNow(s, p) ? 'BLOCK' : 'HANDS', cls: 'b-action' }, sprint, { id: 'jump', label: 'JUMP', cls: 'b-jump' }, { id: 'dive', label: 'DIVE', cls: 'b-dive' }, ...(p.ai.role === 'route' ? [look] : [])]
+    return [{ id: 'action', label: fight || (blockingNow(s, p) ? 'BLOCK' : 'HANDS'), cls: 'b-action' }, sprint, { id: 'jump', label: 'JUMP', cls: 'b-jump' }, { id: 'dive', label: 'DIVE', cls: 'b-dive' }, ...(p.ai.role === 'route' ? [look] : [])]
   }
   return [
     ...(p.ai.role === 'man' || p.ai.role === 'zone' ? [look] : []),
-    { id: 'action', label: ball.state === 'air' ? 'PICK' : 'TACKLE', cls: 'b-action' },
+    { id: 'action', label: fight || (ball.state === 'air' ? 'PICK' : 'TACKLE'), cls: 'b-action' },
     { id: 'action2', label: 'SWAT', cls: 'b-swat' },
     sprint,
     { id: 'jump', label: 'JUMP', cls: 'b-jump' },
@@ -459,6 +461,9 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
           )}
           {!touch && <span className="ready-hint">Mouse: look around{me.team !== off ? ' · WASD to move' : ''}</span>}
         </div>
+      )}
+      {!touch && me && s.phase === 'live' && (me.jamT > 0 || jamTarget(s, me)) && (
+        <div className="jam-pill">{me.jamT > 0 ? 'Click: rip free' : me.team === off ? 'Click: shove him off' : 'Click: jam'}</div>
       )}
       {freeLooking && <div className="freelook-pill">FREE LOOK{touch ? '' : ` · ${codeLabel(kb.freeLook[0])} to turn off`}</div>}
       {me && me.ai.tag === 'QB' && me.team === off && !special && PLAY_BY_ID[s.play?.call.offense ?? '']?.kind !== 'run' && (s.phase === 'presnap' || (s.phase === 'live' && !s.play?.passThrown)) && (
