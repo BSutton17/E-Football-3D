@@ -11,6 +11,83 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-11 03:30: Run 2, part 2 (teams, creator, looks, stats, AI tuning, timeouts)
+
+**Commits since 02:50, all pushed to origin/main:**
+- a96fb0e: NFL teams
+- ac9124a: character creator
+- 24982bb: looks + names
+- 7089acf: player stats
+- e1afa85: AI tuning
+- e939efd: title screen
+- baaa16e: timeouts
+
+**What was built**
+
+- **Real NFL teams (D26).**
+  - 32 rosters ported from E-Football-Two, with names, overalls and ratings.
+  - Team select by conference and division, home/away and a random opponent.
+  - Uniforms: home wears its color, away wears white.
+  - End zones in the home team's colors, crowd mostly in home colors.
+- **Character creator (D27).**
+  - Per side: "Take over <starter>" or "My player".
+  - Points build (170 points, 8 ratings per position, top-end costs 2–3 per point), name, number, height
+    and weight.
+  - Height moves your hands, reach and camera. Weight trades speed for strength.
+  - The sim re-checks the budget, so an edited save can't cheat.
+- **Looks (D28).**
+  - Cloud sky dome.
+  - The crowd is people (torso and head silhouettes) instead of colored squares.
+  - Light towers.
+  - A Graphics setting (Auto/Sharp/Fast): computers now render up to 2× pixels, which removes most
+    jaggies.
+- **Names everywhere:** "#22 Barkley tackled by #52 Smith", including sacks, kicks and penalties.
+- **Touch labels:** kick returners get CATCH, and defenders get TACKLE (not DIVE next to DIVE).
+- **Player stats (D29).**
+  - Per-player lines that add up to the team box score (a test checks it).
+  - "Your game" in the pause menu.
+  - Final screen with Team stats and Leaders tabs.
+- **AI tuning (D30).**
+  - Rushing went from 2.4 to about 2.85 yd a carry. Inside zone is about 5.5 and power about 4.5.
+  - Sacks went from 13% to about 5%.
+  - Fixes:
+    - three-pass run blocking (DEs were going unblocked);
+    - the gun back's alignment (handoffs were 0.8 s late);
+    - momentum-based yards after contact;
+    - the QB feels a free rusher by arrival time (the hot read), and sometimes is locked on his read;
+    - no run plays from empty sets.
+- **Title screen (D31):** the stadium renders behind the menu, and a "Next game" card kicks off your saved
+  matchup in one click.
+- **Timeouts (D32):** the O key or the pause menu.
+  - During a play, the timeout is taken at the whistle.
+  - Between plays, it gives back the runoff.
+
+**How it was checked**
+
+- Typecheck passes (sim and client). 111 tests pass. `npm run build` passes.
+- New tests:
+  - creator budget and size;
+  - player stats add up;
+  - human timeout.
+- Screenshots looked at, desktop 1280×720 and phone 844×390 with touch:
+  - creator, positions step and in-game HUD with the created player;
+  - new crowd, sky and towers from the field;
+  - top view;
+  - pause menu with your stats and the timeout button;
+  - final screen (both tabs; on phone it was cut off until overlays were made scrollable);
+  - title screen and its Kick off.
+- The AI numbers come from headless labs: 6 seeds × 200 plays, CPU vs CPU.
+
+**Broken or unfinished**
+
+- The run game is still below the NFL's ~4.3 yd/carry. The backside linebacker usually goes unblocked
+  and tackles at 0–2 yd. The core counter averages ~0.
+- Stats from plays wiped out by an accepted penalty still count (the team stats did that already).
+- The team-select and positions screens still use the plain green background, not the stadium.
+- Not checked on a real phone (frame rate with the bigger crowd mesh, the 2× pixel ratio on tablets).
+
+---
+
 ## 2026-12-11 02:50: Run 2 results so far (steps 1–4 mostly done)
 
 **Commits, all pushed to origin/main:**
