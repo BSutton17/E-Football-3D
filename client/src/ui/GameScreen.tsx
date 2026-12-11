@@ -1,6 +1,6 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
-import { attackDir, crowdPressure, DEF_BY_ID, liveArt, newGame, PLAY_BY_ID, submitDecision, type GameEvent, type GameState, type Player } from '@efb/sim'
+import { attackDir, crowdPressure, DEF_BY_ID, liveArt, newGame, PLAY_BY_ID, submitDecision, tagOf, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
@@ -35,7 +35,7 @@ function ballOn(s: GameState) {
 
 function eventText(s: GameState, e: GameEvent): { text: string; big: boolean } | null {
   const me = s.humanId
-  const who = (id: number) => (id >= 0 ? `#${s.players[id].num}` : '')
+  const who = (id: number) => (id >= 0 ? tagOf(s.players[id]) : '')
   switch (e.kind) {
     case 'td':
       return { text: e.text || 'Touchdown!', big: true }
@@ -156,11 +156,18 @@ function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
       { id: 'jump', label: 'JUMP', cls: 'b-jump' },
     ]
   }
+  // Kicks: the receiving team (not "offense" until it has the ball) catches the kick.
+  const kick = s.play?.special === 'kickoff' || s.play?.special === 'punt' || s.play?.special === 'onside'
+  if (kick && !offense && ball.state !== 'held') {
+    return [{ id: 'action', label: 'CATCH', cls: 'b-action' }, sprint, { id: 'jump', label: 'JUMP', cls: 'b-jump' }]
+  }
+  // A teammate is returning it: block for him.
+  if (kick && ball.state === 'held' && ball.carrier >= 0 && s.players[ball.carrier]?.team === p.team) return [sprint]
   if (offense) {
     return [{ id: 'action', label: 'HANDS', cls: 'b-action' }, sprint, { id: 'jump', label: 'JUMP', cls: 'b-jump' }, { id: 'dive', label: 'DIVE', cls: 'b-dive' }]
   }
   return [
-    { id: 'action', label: ball.state === 'air' ? 'PICK' : 'DIVE', cls: 'b-action' },
+    { id: 'action', label: ball.state === 'air' ? 'PICK' : 'TACKLE', cls: 'b-action' },
     { id: 'action2', label: 'SWAT', cls: 'b-swat' },
     sprint,
     { id: 'jump', label: 'JUMP', cls: 'b-jump' },

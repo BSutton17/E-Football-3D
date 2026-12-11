@@ -1,7 +1,7 @@
-import { Sky } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useState, type ReactNode } from 'react'
 import type { GameRunner } from '../game/runner'
+import { isTouchDevice, useSettings } from '../settings'
 import { CameraRig } from './CameraRig'
 import { Field } from './Field'
 import { Ball } from './Ball'
@@ -9,6 +9,7 @@ import { PlayAids } from './PlayAids'
 import { CoverageAids } from './CoverageAids'
 import { Markers } from './Markers'
 import { Players } from './Players'
+import { SkyDome } from './SkyDome'
 import { Stadium } from './Stadium'
 
 function Loop({ runner }: { runner: GameRunner }) {
@@ -29,9 +30,13 @@ export function Scene({ runner, thirdPerson, children, onCanvas }: {
   children?: ReactNode
   onCanvas?: (el: HTMLCanvasElement) => void
 }) {
+  // Resolution: sharper on computers (up to 2× pixels, which also smooths edges on top of MSAA), balanced
+  // on phones, where the GPU is the limit.
+  const graphics = useSettings().graphics
+  const dpr: [number, number] = graphics === 'fast' ? [1, 1] : graphics === 'sharp' || !isTouchDevice() ? [1, 2] : [1, 1.5]
   return (
     <Canvas
-      dpr={[1, 1.5]}
+      dpr={dpr}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       camera={{ fov: 82, near: 0.08, far: 650, position: [26, 1.9, 30] }}
       onCreated={({ gl }) => onCanvas?.(gl.domElement)}
@@ -40,7 +45,7 @@ export function Scene({ runner, thirdPerson, children, onCanvas }: {
       <Loop runner={runner} />
       <color attach="background" args={['#9cc4e8']} />
       <fog attach="fog" args={['#b8d2ea', 160, 520]} />
-      <Sky distance={4000} sunPosition={[60, 40, -100]} turbidity={6} rayleigh={1.2} mieCoefficient={0.006} />
+      <SkyDome />
       <hemisphereLight args={['#ffffff', '#3d6b3a', 1.35]} />
       <directionalLight position={[60, 90, -40]} intensity={1.6} />
       <FieldWithAniso />

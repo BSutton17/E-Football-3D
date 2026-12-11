@@ -98,6 +98,8 @@ export interface Settings {
   coverageAids: boolean
   /** The play card in the corner before the snap, with your own job highlighted. */
   presnapArt: boolean
+  /** Render resolution: auto (sharp on computers, balanced on phones), sharp (up to 2× pixels), fast (1×). */
+  graphics: 'auto' | 'sharp' | 'fast'
   /** Double-tap window for spins, ms. */
   doubleTapMs: number
   showFps: boolean
@@ -120,6 +122,7 @@ export const DEFAULT_SETTINGS: Settings = {
   carrierMarker: 'arrow',
   coverageAids: true,
   presnapArt: true,
+  graphics: 'auto',
   doubleTapMs: 280,
   showFps: import.meta.env.DEV,
 }

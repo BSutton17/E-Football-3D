@@ -107,3 +107,11 @@ export function applyNflTeam(s: GameState, team: TeamId, t: NflTeam): void {
   mine('D', 'LB').forEach((p, i) => put(p, lb[i], t.def))
   s.teams[team] = teamInfo(t)
 }
+
+/** "#22 Cook" for play-by-play text, or just "#22" for an unnamed player. */
+export function tagOf(p: { num: number; name: string }): string {
+  const parts = p.name.trim().split(/\s+/).filter(Boolean)
+  while (parts.length > 1 && /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(parts[parts.length - 1]!)) parts.pop()
+  const last = parts[parts.length - 1]
+  return last ? `#${p.num} ${last}` : `#${p.num}`
+}

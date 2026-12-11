@@ -147,6 +147,8 @@ function Gameplay() {
         value={s.coverageAids} onChange={(v) => updateSettings({ coverageAids: v })} />
       <Toggle label="Play card before the snap" help="The play art in the corner with your route, block or zone highlighted."
         value={s.presnapArt} onChange={(v) => updateSettings({ presnapArt: v })} />
+      <Choice label="Graphics" value={s.graphics} options={[['auto', 'Auto'], ['sharp', 'Sharp'], ['fast', 'Fast']]}
+        onChange={(v) => updateSettings({ graphics: v as 'auto' | 'sharp' | 'fast' })} />
       <Choice label="Ball carrier marker" value={s.carrierMarker} options={[['arrow', 'Arrow'], ['glow', 'Glow'], ['off', 'Off']]}
         onChange={(v) => updateSettings({ carrierMarker: v as 'arrow' | 'glow' | 'off' })} />
       <Toggle label="Ball landing ring + shadow" value={s.ballAids} onChange={(v) => updateSettings({ ballAids: v })} />

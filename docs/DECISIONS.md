@@ -435,3 +435,26 @@ in a 5-minute quarter (`lateSecs` in flow.ts, never below 20 s).
   - Archetypes and presets: fewer choices, and the points already make you trade off.
   - Free sliders with no budget: everyone would build 99s.
   - Progression/XP between games: there are no seasons yet.
+
+## D28: Looks — sky, crowd, light towers, resolution (2026-12-11, run 2)
+
+- **Sky.** One inside-out sphere that follows the camera. Its texture is painted once at load:
+  - a blue gradient;
+  - about 34 seeded cumulus clusters made of soft radial puffs, flatter toward the horizon.
+  - It replaces drei `<Sky>` (a washed-out gradient). It's one draw call and does no per-pixel noise.
+- **Crowd.** Each fan is a torso silhouette (instanced, in team and mixed colors) plus a head (a second
+  instanced mesh, skin tones), so two draw calls for about 10k fans. Fans vary a little in size, lean
+  and position. The old crowd was flat rectangles, which read as "pixelated".
+- **Light towers** at the four corners. The poles merge into the stands mesh. The lamp panels are one
+  unlit mesh.
+- **Resolution.** New `Graphics` setting:
+  - Auto: up to 2× pixels on computers, 1.5× on phones.
+  - Sharp: up to 2× pixels everywhere.
+  - Fast: 1×.
+  - MSAA stays on. The higher pixel ratio is what removes most of the jaggies on a typical 1× laptop
+    screen.
+- **Rejected:** postprocessing (FXAA/SMAA) passes, which cost a full-screen pass on phones; a real HDR
+  skybox, which needs downloaded art.
+- **Text.** Play-by-play uses names: "#22 Barkley tackled by #52 Smith" (`tagOf`).
+- **Touch labels.** A kick returner gets CATCH. A defender's main button says TACKLE (it said DIVE next to
+  the DIVE button). A return blocker gets only SPRINT.

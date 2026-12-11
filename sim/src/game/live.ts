@@ -2,6 +2,7 @@
 // bodies bumping, the ball (carried, snapped, flying, caught or knocked away), handoffs, tackles and the
 // whistle (tackle, out of bounds, touchdown, safety, incomplete). Scoring, downs and the clock are in
 // flow.ts, which reads `s.play.result`.
+import { tagOf } from '../teams/apply'
 import { BALL, BODY, FIELD, GRAVITY, relYard } from '../constants'
 import { emit } from '../events'
 import { applyHumanMovement } from '../human'
@@ -455,9 +456,9 @@ function endByCarrier(s: GameState, c: Player, kind: 'tackle' | 'sack' | 'outOfB
   const y = relYard(c.z, dir)
   if (y >= 100) return endPlay(s, 'td', c.z, c.x, 'Touchdown!')
   if (offense && relYard(c.z, play.dir) < 0) return endPlay(s, 'safety', c.z, c.x, 'Safety!')
-  const who = `#${c.num}`
+  const who = tagOf(c)
   const reason =
-    kind === 'sack' ? `Sacked by #${by?.num ?? '?'}` : kind === 'outOfBounds' ? `${who} out of bounds` : `${who} tackled${by ? ` by #${by.num}` : ''}`
+    kind === 'sack' ? `Sacked by ${by ? tagOf(by) : '?'}` : kind === 'outOfBounds' ? `${who} out of bounds` : `${who} tackled${by ? ` by ${tagOf(by)}` : ''}`
   endPlay(s, kind, c.z, clamp(c.x, 0, FIELD.WIDTH), reason)
 }
 
