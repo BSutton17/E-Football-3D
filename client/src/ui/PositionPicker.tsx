@@ -6,6 +6,7 @@ import { NFL_BY_ID, creatorOverall, type NflPlayer, type NflTeam, type Pos } fro
 import { useState } from 'react'
 import { CharacterCreator, hasCustom, loadCustom } from './CharacterCreator'
 import { TeamSelect } from './TeamSelect'
+import { MenuBackdrop } from '../render/MenuBackdrop'
 
 export interface GameSetup {
   offPos: Pos
@@ -105,7 +106,9 @@ export function PositionPicker({ onStart, onBack }: { onStart: (s: GameSetup) =>
   }
   if (step === 'teams') {
     return (
-      <div className="screen menu">
+      <div className="screen menu over3d">
+        <MenuBackdrop home={setup.home ? setup.mine : setup.opp} away={setup.home ? setup.opp : setup.mine} />
+        <div className="title-shade even" />
         <div className="menu-card picker wide">
           <h2>Pick the teams</h2>
           <TeamSelect mine={setup.mine} opp={setup.opp} home={setup.home} onChange={(v) => set(v)} />
@@ -118,7 +121,9 @@ export function PositionPicker({ onStart, onBack }: { onStart: (s: GameSetup) =>
     )
   }
   return (
-    <div className="screen menu">
+    <div className="screen menu over3d">
+      <MenuBackdrop home={setup.home ? setup.mine : setup.opp} away={setup.home ? setup.opp : setup.mine} />
+      <div className="title-shade even" />
       <div className="menu-card picker">
         <h2>Pick your positions · {team?.name}</h2>
         <div className="pick-cols">

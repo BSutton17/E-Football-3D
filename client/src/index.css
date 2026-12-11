@@ -439,3 +439,17 @@ table.box td:first-child { text-align: left; opacity: 0.8; }
   .ng-player { padding: 4px 10px; }
   .ng-player b { font-size: 20px; }
 }
+
+/* Setup screens over the stadium backdrop (D31). */
+.screen.menu.over3d { background: #0b1d12; }
+.over3d > .menu-card { position: relative; z-index: 1; }
+.title-shade.even { background: rgba(5,14,9,0.6); }
+/* A centered card taller than the screen scrolls from its top instead of being cut off at both ends. */
+.screen.menu > .menu-card { margin: auto; }
+@media (max-height: 430px) {
+  .picker h2 { font-size: 18px; margin-bottom: 4px; }
+  .pick-cols h3 { margin: 2px 0 4px; }
+  .pick { padding: 3px 10px; margin-bottom: 4px; }
+  .pick-foot { margin-top: 6px; }
+  .pick-foot .btn { padding: 7px 14px; font-size: 15px; }
+}
