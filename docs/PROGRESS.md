@@ -23,7 +23,7 @@ Ticked when it's built and verified, with its decision number.
 - [x] After the whistle players coast, slow down and walk, instead of freezing: D68
 - [x] Pass-target icons show the actual key bound to each slot (computer): D69
 - [x] Numbered throws lead the receiver (accuracy-limited); accuracy matters much less for aimed throws: D70 (verified by sim tests; the browser shot didn't register the pass key press in headless)
-- [ ] Intentional grounding: generous "receiver in the area"
+- [x] Intentional grounding: generous "receiver in the area": D71
 - [ ] Computer defenders react to a QB scramble
 - [ ] Play action and runs: the carrier arrow moves to the back, then back to the QB on play action
 - [ ] QB: double-tap a back's or tight end's number to keep him in to block

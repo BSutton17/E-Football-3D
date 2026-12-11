@@ -307,6 +307,8 @@ export interface PlayState {
   /** For player stats: who threw (−1 none) and who made the tackle (−1 none). */
   passer?: number
   tackler?: number
+  /** Where a forward pass was thrown from, for the intentional-grounding call when it falls (D71). */
+  throwFrom?: { x: number; z: number; inBox: boolean; pressured: boolean; receivers: { x: number; z: number }[] } | null
   /** The human's answer to "accept or decline the penalty" (unset: not asked yet / the coach decides). */
   penaltyChoice?: 'accept' | 'decline'
 }

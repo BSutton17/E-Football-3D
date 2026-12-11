@@ -1615,3 +1615,38 @@ Catching in stride means more yards after the catch and fewer jumped routes. Tha
 - an aimed throw's accuracy spread is under 40% of a numbered one's;
 - on four verticals, numbered throws are caught, most of them with the receiver still above 90% of his
   speed the tick before the catch.
+
+## D71: Intentional grounding only when it is grounding (user request)
+
+**The request:** "Fix intentional grounding half the time it isn't intentional grounding. Be generous
+with how far a reciever can be to be considered 'in the area'."
+
+**What was wrong:**
+- Only the computer QB's throw-away was ever checked.
+- From inside the tackle box it was a 60% coin flip, ignoring receivers and pressure.
+- Human throws were never checked.
+
+**What I did:** the call is now made where the pass comes down, for every incomplete forward pass,
+human or computer, following the NFL rule (NFL-RULES.md). It's grounding only if all of these hold:
+- **Untouched:** a tipped or batted ball is never grounding.
+- **He was getting rid of it to dodge a sack:** at the release, a free rusher was within 3 yd or 0.8 s
+  of him.
+- **In the tackle box** (between where the tackles lined up, ±4.6 yd from the ball), **or short of the
+  line**. Outside the box, a ball that reaches the line is legal.
+- **No eligible receiver in the area,** generously: any WR/TE/RB/FB within **10 yd** of where it came
+  down, counting either where he is then or where he was when it was thrown.
+- The foul spot is where the passer threw from (10 yd or the spot, loss of down; unchanged).
+
+**The computer QB throws it away like a real one:** out of bounds over the head of the receiver working
+nearest a sideline, level with him or a little past. That's legal, because he's in the area. The flight
+time grows with the distance; it used to be a fixed 0.9 s fastball.
+
+**Effect** (6 computer games, about 600 plays): 28 → 23 throw-aways, **15 → 2 grounding calls**. The NFL
+calls it on about 0.1% of plays.
+
+**Test:** grounding.test.ts:
+- flagged: pressured, in the box, nobody within 10 yd;
+- not flagged: a receiver within 10 yd; no pressure; outside the box with the ball past the line.
+
+**Not done:** grounding from the passer's own end zone should be a safety. The penalty walk-off
+doesn't do that yet (it's rare).

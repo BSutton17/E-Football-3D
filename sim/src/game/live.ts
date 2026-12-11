@@ -22,7 +22,7 @@ import { thinkCarrier } from '../ai/carrier'
 import { carrierOf, sinceSnap, stand, steerTo } from '../ai/common'
 import { thinkDefender } from '../ai/defense'
 import { catchPoint, thinkPassPro, thinkRoute, thinkRunBlock, thinkRunnerPreHandoff, thinkScreenBlock } from '../ai/offense'
-import { lookAtRead, planThrow, pressureOn, thinkQb, throwWindup, type ThrowPlan } from '../ai/qb'
+import { lookAtRead, planThrow, pressureOn, rushArrival, thinkQb, throwWindup, type ThrowPlan } from '../ai/qb'
 import { FORMATIONS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
 import { humanJamClick, stepJams } from './jam'
@@ -49,6 +49,14 @@ export function executeThrow(s: GameState, qb: Player, plan: { vx: number; vy: n
   const pressure = clamp(1 - (pressureOn(s, qb) - 1) / 3, 0, 1)
   const sd = throwErrorSd(qb.r.accuracy, pressure, hypot2(qb.vx, qb.vz), aimed)
   const v = applyThrowError(plan, sd, rng)
+  // For the grounding call if it falls incomplete (D71): in the tackle box (between where the tackles
+  // lined up), and was he getting rid of it to dodge a sack?
+  play.throwFrom = {
+    x: qb.x, z: qb.z,
+    inBox: Math.abs(qb.x - s.sit.ballX) < GROUNDING.box,
+    pressured: pressureOn(s, qb) < GROUNDING.pressure || rushArrival(s, qb) < GROUNDING.arrival,
+    receivers: s.players.filter((q) => q.onField && q.team === qb.team && q.id !== qb.id && ELIGIBLE[q.pos]).map((q) => ({ x: q.x, z: q.z })),
+  }
   qb.lookYaw = Math.atan2(v.vx, v.vz)
   launchBall(s.ball, qb, v, sd * 6, target)
   s.ball.forwardPass = (qb.z - play.losZ) * play.dir <= 0.05
@@ -87,21 +95,55 @@ function freeAimThrow(s: GameState, qb: Player, rng: RngState): void {
 
 export { throwWindup } from '../ai/qb'
 
-/** Out of bounds past the line, nowhere near anyone: an incompletion instead of a sack. */
+/**
+ * Throw it away: out of bounds past the line, uncatchable, an incompletion instead of a sack. Like a real
+ * QB he puts it out near a receiver working the sideline, so it isn't grounding (D71).
+ */
 function throwAway(s: GameState, p: Player, rng: RngState): void {
   const play = s.play!
-  const side = p.x < FIELD.CENTER_X ? -1 : 1
+  // The receiver nearest a sideline, downfield of the line: throw it over his head, out of bounds.
+  let best: Player | null = null
+  for (const q of s.players) {
+    if (!q.onField || q.team !== p.team || q.id === p.id || !(q.pos === 'WR' || q.pos === 'TE' || q.pos === 'RB' || q.pos === 'FB')) continue
+    if ((q.z - play.losZ) * play.dir < 0) continue
+    const edge = Math.min(q.x, FIELD.WIDTH - q.x)
+    if (!best || edge < Math.min(best.x, FIELD.WIDTH - best.x)) best = q
+  }
+  const side = best ? (best.x < FIELD.CENTER_X ? -1 : 1) : p.x < FIELD.CENTER_X ? -1 : 1
   const tx = side < 0 ? -3 : FIELD.WIDTH + 3
-  const tz = play.losZ + play.dir * 8
+  const tz = best ? play.losZ + play.dir * clamp((best.z - play.losZ) * play.dir + 2, 3, 18) : play.losZ + play.dir * 8
   const from = releasePoint(p)
-  const T = 0.9
+  const T = 0.6 + Math.hypot(tx - from.x, tz - from.z) / 40
   const k = (1 - Math.exp(-BALL.DRAG * T)) / BALL.DRAG
   const g = GRAVITY / BALL.DRAG
   const v = { vx: (tx - from.x) / k, vz: (tz - from.z) / k, vy: (1.2 - from.y + g * T) / k - g }
-  // From inside the tackle box it's intentional grounding (if the officials see it that way).
-  if (Math.abs(p.x - s.sit.ballX) < 4 && chance(rng, 0.6)) flag(s, 'grounding', p.team, p.z, p.id)
+  // Whether it's grounding is decided where it lands (groundingCheck).
   executeThrow(s, p, v, -1, rng)
   emit(s, 'message', p.id, -1, 'Thrown away')
+}
+
+/**
+ * Intentional grounding (D71, NFL-RULES.md): a pass thrown away to dodge a sack, with no eligible
+ * receiver in the area. Not grounding when:
+ *   - nobody touched it (a tipped ball is never grounding);
+ *   - the passer wasn't under pressure (he wasn't avoiding a sack);
+ *   - he was outside the tackle box and the ball got back to the line;
+ *   - an eligible receiver was in the area (generously: within 10 yd of where it came down).
+ */
+export const GROUNDING = { box: 4.6, pressure: 3.0, arrival: 0.8, area: 10 }
+const ELIGIBLE: Partial<Record<Player['pos'], true>> = { WR: true, TE: true, RB: true, FB: true }
+
+function groundingCheck(s: GameState, b: GameState['ball']): void {
+  const play = s.play!
+  const from = play.throwFrom
+  if (!from || !b.forwardPass || b.touchedBy >= 0 || b.tips > 0 || b.batted || !from.pressured) return
+  const reachedLos = (b.z - play.losZ) * play.dir >= 0
+  if (!from.inBox && reachedLos) return
+  // In the area where it came down: where he is now, or (generously) where he was when it was thrown.
+  const near = (x: number, z: number) => hypot2(x - b.x, z - b.z) < GROUNDING.area
+  const now = s.players.some((q) => q.onField && q.team === s.sit.possession && q.id !== play.passer && ELIGIBLE[q.pos] && near(q.x, q.z))
+  if (now || from.receivers.some((r) => near(r.x, r.z))) return
+  flag(s, 'grounding', s.sit.possession, from.z, play.passer ?? -1)
 }
 
 // ── Human intents ────────────────────────────────────────────────────────────────────────────────
@@ -407,6 +449,7 @@ function updateBall(s: GameState, dt: number, rng: RngState): void {
   if (b.y <= BALL.RADIUS || b.airT > 8) {
     b.y = BALL.RADIUS
     b.state = 'dead'
+    groundingCheck(s, b)
     endPlay(s, 'incomplete', play.losZ, s.sit.ballX, b.batted ? 'Incomplete: knocked down' : 'Incomplete')
   }
 }
