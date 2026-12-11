@@ -458,3 +458,22 @@ in a 5-minute quarter (`lateSecs` in flow.ts, never below 20 s).
 - **Text.** Play-by-play uses names: "#22 Barkley tackled by #52 Smith" (`tagOf`).
 - **Touch labels.** A kick returner gets CATCH. A defender's main button says TACKLE (it said DIVE next to
   the DIVE button). A return blocker gets only SPRINT.
+
+## D29: Player stats (2026-12-11, run 2)
+
+- **What's recorded.** `s.pstats[id]` holds a line per player:
+  - passing: att, comp, yds, TD, INT thrown, sacked;
+  - rushing: att, yds, TD;
+  - receiving: targets, rec, yds, TD;
+  - defense: tackles, sacks, INTs, passes defensed (swats).
+- **Where.** At the same points as the team stats (throw, catch/INT, end of play), so the player lines
+  always add up to the team box score. A test checks this over a full CPU game.
+  - A sack also counts as a tackle, as in NFL scoring.
+  - Like the team stats, plays wiped out by an accepted penalty still count. That's a known simplification.
+- **Where it shows.**
+  - The pause menu shows "your game": one line for each of your two players.
+  - The final screen shows your game too, plus tabs for Team stats and Leaders (passing, rushing,
+    receiving, tackles, and sacks/INTs for each team).
+  - Your own players are highlighted.
+- **Text uses names everywhere:** tackles, sacks, fair catches, downed punts, recoveries, and the
+  fouling player in penalty text.

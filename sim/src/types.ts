@@ -1,3 +1,4 @@
+import type { PlayerStats } from './game/pstats'
 import type { TeamInfo } from './teams/apply'
 import type { Pos, Ratings } from './ratings'
 import type { RngState } from './rng'
@@ -289,6 +290,9 @@ export interface PlayState {
   delayed?: boolean
   /** Hard counts the human QB has used this play (max 2). */
   hardCounts?: number
+  /** For player stats: who threw (−1 none) and who made the tackle (−1 none). */
+  passer?: number
+  tackler?: number
   /** The human's answer to "accept or decline the penalty" (unset: not asked yet / the coach decides). */
   penaltyChoice?: 'accept' | 'decline'
 }
@@ -386,6 +390,8 @@ export interface GameState {
   events: GameEvent[]
   eventSeq: number
   stats: GameStats
+  /** Per-player stats by player id (game/pstats.ts). */
+  pstats: Record<number, PlayerStats>
   /** Seconds left before the next phase change (dead-ball pause, huddle, pre-snap). */
   timer: number
   /** Waiting for a human play call: 'offense' | 'defense' | ''. */

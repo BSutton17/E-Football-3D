@@ -4,6 +4,7 @@
 // Kicks are real plays (kicks.ts). The clock stops and runs the NFL way (research/NFL-RULES.md §6), with
 // a runoff between in-bounds plays standing in for the huddle (D17), a two-minute warning and timeouts
 // scaled to the quarter length, and regular-season overtime (§11).
+import { pstat } from './pstats'
 import { FIELD, RULES, relYard } from '../constants'
 import { emit } from '../events'
 import { clamp } from '../math'
@@ -360,12 +361,29 @@ export function finishPlay(s: GameState): void {
   // Stats.
   const completed = play.catcher >= 0 && carrier && carrier.id === play.catcher && carrier.team === off
   if (!play.turnover && res !== 'incomplete' && play.special !== 'two') {
-    if (res === 'sack') s.stats.sacks[def]++
-    else if (completed) s.stats.passYds[off] += gain
-    else if (carrier && carrier.team === off && (play.handedOff || play.isRun || play.scramble)) {
+    const td = res === 'td' && carrier?.team === off
+    if (res === 'sack') {
+      s.stats.sacks[def]++
+      if (play.tackler !== undefined && play.tackler >= 0) pstat(s, play.tackler).sacks++
+      if (carrier) pstat(s, carrier.id).sacked++
+    } else if (completed) {
+      s.stats.passYds[off] += gain
+      if (play.passer !== undefined && play.passer >= 0) {
+        pstat(s, play.passer).passYds += gain
+        if (td) pstat(s, play.passer).passTd++
+      }
+      pstat(s, carrier.id).recYds += gain
+      if (td) pstat(s, carrier.id).recTd++
+    } else if (carrier && carrier.team === off && (play.handedOff || play.isRun || play.scramble)) {
       s.stats.rushAtt[off]++
       s.stats.rushYds[off] += gain
+      const st = pstat(s, carrier.id)
+      st.rushAtt++
+      st.rushYds += gain
+      if (td) st.rushTd++
     }
+    // A sack is also a tackle, as in the NFL's books.
+    if (play.tackler !== undefined && play.tackler >= 0) pstat(s, play.tackler).tackles++
   }
 
   // Accepted penalties replace the play's result (scores and turnovers included).

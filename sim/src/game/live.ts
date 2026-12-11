@@ -3,6 +3,7 @@
 // whistle (tackle, out of bounds, touchdown, safety, incomplete). Scoring, downs and the clock are in
 // flow.ts, which reads `s.play.result`.
 import { tagOf } from '../teams/apply'
+import { pstat } from './pstats'
 import { BALL, BODY, FIELD, GRAVITY, relYard } from '../constants'
 import { emit } from '../events'
 import { applyHumanMovement } from '../human'
@@ -53,7 +54,10 @@ export function executeThrow(s: GameState, qb: Player, plan: { vx: number; vy: n
   play.passThrown = true
   play.throwT = sinceSnap(s)
   play.catcher = target
+  play.passer = qb.id
   s.stats.passAtt[qb.team]++
+  pstat(s, qb.id).passAtt++
+  if (target >= 0) pstat(s, target).targets++
   emit(s, 'throw', qb.id, target)
 }
 
@@ -361,10 +365,14 @@ function updateBall(s: GameState, dt: number, rng: RngState): void {
       if (p.team === s.sit.possession) {
         play.catcher = p.id
         s.stats.passComp[p.team]++
+        if (play.passer !== undefined && play.passer >= 0) pstat(s, play.passer).passComp++
+        pstat(s, p.id).rec++
         emit(s, 'catch', p.id)
       } else {
         play.turnover = true
         s.stats.ints[p.team]++
+        pstat(s, p.id).ints++
+        if (play.passer !== undefined && play.passer >= 0) pstat(s, play.passer).intThrown++
         emit(s, 'int', p.id, b.thrower, 'Intercepted!')
       }
       // Everyone stops trying to catch.
@@ -375,6 +383,7 @@ function updateBall(s: GameState, dt: number, rng: RngState): void {
       carryBall(s, p)
       return
     }
+    if (out === 'swatted' && c.p.team !== s.sit.possession) pstat(s, c.p.id).pbu++
     emit(s, 'deflect', c.p.id, -1, out)
   }
   if (b.y <= BALL.RADIUS || b.airT > 8) {
@@ -456,6 +465,7 @@ function endByCarrier(s: GameState, c: Player, kind: 'tackle' | 'sack' | 'outOfB
   const y = relYard(c.z, dir)
   if (y >= 100) return endPlay(s, 'td', c.z, c.x, 'Touchdown!')
   if (offense && relYard(c.z, play.dir) < 0) return endPlay(s, 'safety', c.z, c.x, 'Safety!')
+  play.tackler = by && kind !== 'outOfBounds' ? by.id : -1
   const who = tagOf(c)
   const reason =
     kind === 'sack' ? `Sacked by ${by ? tagOf(by) : '?'}` : kind === 'outOfBounds' ? `${who} out of bounds` : `${who} tackled${by ? ` by ${tagOf(by)}` : ''}`

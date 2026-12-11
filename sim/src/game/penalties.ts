@@ -4,6 +4,7 @@
 //   • intentional grounding: a throw-away from inside the tackle box (live.ts);
 //   • false start / offside: rare pre-snap jumps; delay of game: a human QB who never hikes.
 // The fouled team accepts or declines by comparing the two outcomes in yards and downs (D22).
+import { tagOf } from '../teams/apply'
 import { crowdPressure } from './presnap'
 import { RULES, relYard } from '../constants'
 import { emit } from '../events'
@@ -130,7 +131,7 @@ export function enforceAfterPlay(s: GameState, gain: number): boolean {
   const n = walk(s, off, YARDS[f.kind])
   count(s, off, n)
   s.sit.distance = clamp(Math.round(s.sit.distance - n), 1, 99)
-  const by = f.by >= 0 ? ` (#${s.players[f.by].num})` : ''
+  const by = f.by >= 0 ? ` (${tagOf(s.players[f.by]!)})` : ''
   emit(s, 'penalty', f.by, off, `${NAME[f.kind]}${by}: ${Math.abs(Math.round(n))} yards, replay the down`)
   return true
 }

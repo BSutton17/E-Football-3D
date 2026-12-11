@@ -1,6 +1,6 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
-import { attackDir, crowdPressure, DEF_BY_ID, liveArt, newGame, PLAY_BY_ID, submitDecision, tagOf, type GameEvent, type GameState, type Player } from '@efb/sim'
+import { attackDir, crowdPressure, DEF_BY_ID, liveArt, newGame, PLAY_BY_ID, submitDecision, tagOf, leaders, statLine, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
@@ -125,6 +125,41 @@ function BoxScore({ s }: { s: GameState }) {
   )
 }
 
+/** Your two players' games (offense and defense), one line each. */
+function MyGame({ s }: { s: GameState }) {
+  const mine = s.players.filter((p) => p.human)
+  if (!mine.length) return null
+  return (
+    <div className="mygame">
+      {mine.map((p) => (
+        <div key={p.id}>
+          <b>{p.pos} {tagOf(p)}</b>
+          <span>{statLine(s.pstats[p.id])}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Each team's leaders: passing, rushing, receiving, tackles, and big defensive plays. */
+function Leaders({ s }: { s: GameState }) {
+  return (
+    <div className="leaders">
+      {([0, 1] as const).map((t) => (
+        <div key={t}>
+          <h3>{TEAM_COLORS[t].name}</h3>
+          {leaders(s, t).map((l) => (
+            <div key={l.label + l.player.id} className={l.player.human ? 'ld me' : 'ld'}>
+              <small>{l.label}</small>
+              <span>{l.line}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
   if (!p) return []
   const ball = s.ball
@@ -200,6 +235,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
   }, [setup])
   const s = runner.state
   const [paused, setPaused] = useState(false)
+  const [finalTab, setFinalTab] = useState<'team' | 'players'>('team')
   const [showSettings, setShowSettings] = useState(false)
   const [third, setThird] = useState(settings.thirdPerson)
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
@@ -440,7 +476,12 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
           <div className="menu-card">
             <h2>Final{sit.quarter > 5 || s.ot ? ' (OT)' : ''}</h2>
             <p className="final">{TEAM_COLORS[0].name} {sit.score[0]} · {TEAM_COLORS[1].name} {sit.score[1]}</p>
-            <BoxScore s={s} />
+            <MyGame s={s} />
+            <div className="tabs final-tabs">
+              <button className={'tab' + (finalTab === 'team' ? ' on' : '')} onClick={() => setFinalTab('team')}>Team stats</button>
+              <button className={'tab' + (finalTab === 'players' ? ' on' : '')} onClick={() => setFinalTab('players')}>Leaders</button>
+            </div>
+            {finalTab === 'team' ? <BoxScore s={s} /> : <Leaders s={s} />}
             <div className="menu-buttons">
               <button className="btn primary" onClick={onQuit}>Main menu</button>
             </div>
@@ -451,6 +492,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
         <div className="overlay">
           <div className="menu-card">
             <h2>Paused</h2>
+            <MyGame s={s} />
             <div className="menu-buttons">
               <button className="btn primary" onClick={resume}>Resume</button>
               <button className="btn" onClick={() => setThird((v) => !v)}>Camera: {third ? 'Third person' : 'First person'}</button>

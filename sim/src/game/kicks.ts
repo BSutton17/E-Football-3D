@@ -13,6 +13,7 @@
 //   • Field goal / extra point: holder 7 yd back, kicked ~1.3 s after the snap; good if it passes between
 //     the uprights above the crossbar at the end line. A miss gives the ball back at the spot of the kick
 //     (or the 20). Blocks happen when a rusher gets to the kick point.
+import { tagOf as nameTag } from '../teams/apply'
 import { FIELD, absZ, relYard } from '../constants'
 import { emit } from '../events'
 import { clamp, hypot2 } from '../math'
@@ -516,7 +517,7 @@ function updateKickBall(s: GameState, dt: number): void {
         b.carrier = c.p.id
         play.carrier = c.p.id
         emit(s, 'catch', c.p.id)
-        if (play.fairCatch) return endKick(s, 'fairCatch', `Fair catch by #${c.p.num}`)
+        if (play.fairCatch) return endKick(s, 'fairCatch', `Fair catch by ${nameTag(c.p)}`)
         // The coverage may now hit him; the clock of the return starts.
         return
       }
@@ -561,8 +562,8 @@ function updateKickBall(s: GameState, dt: number): void {
     for (const p of s.players) {
       if (!p.onField || p.downT > 0 || hypot2(p.x - b.x, p.z - b.z) > 0.9) continue
       if (p.team === kicking) {
-        if (sp === 'punt' && !muffed) return endKick(s, 'downed', `Downed by #${p.num}`)
-        if ((sp === 'punt' && muffed) || (sp === 'onside' && tenYards)) return endKick(s, 'kickingRecovers', `Recovered by #${p.num}!`)
+        if (sp === 'punt' && !muffed) return endKick(s, 'downed', `Downed by ${nameTag(p)}`)
+        if ((sp === 'punt' && muffed) || (sp === 'onside' && tenYards)) return endKick(s, 'kickingRecovers', `Recovered by ${nameTag(p)}!`)
         continue
       }
       if (sp === 'punt' && !muffed) continue
