@@ -478,27 +478,52 @@ export function tackles(s: GameState, inputs: Inputs, rng: RngState): void {
       const net = (c.mass * cs - d.mass * against) / (c.mass + d.mass)
       const drive = c.ai.tag === 'QB' ? 0.1 : 0.25 + (Math.max(c.r.runPower, c.r.strength * 0.85) / 99) * 0.45
       const fall = clamp(net * 0.35 + drive + (res.angle === 'side' ? 0.35 : res.angle === 'behind' ? 0.7 : 0), -0.8, 3)
-      c.x += ux * fall
-      c.z += uz * fall
+      // The pile slides there together (it used to jump the runner ahead and leave the tackler
+      // yards behind, D60).
+      c.slideX = ux * fall
+      c.slideZ = uz * fall
       // Stopped square, or driven back: he goes down on his back. Otherwise he falls forward, the way
       // he was going.
       c.fall = res.angle === 'square' && net < TACKLE_DOWN.backBelow ? -1 : 1
       if (c.fall > 0) c.yaw = Math.atan2(ux, uz)
     } else c.fall = res.angle === 'behind' ? 1 : -1
+    // Where the runner ends up; the tackler lands on him (his body across the runner's legs), however
+    // far his dive or reach started from.
+    const ex = c.x + c.slideX
+    const ez = c.z + c.slideZ
+    landOn(d, ex, ez, 0.8)
     let piled = 0
     for (const o of s.players) {
       if (piled >= TACKLE_DOWN.pileMax || o === d || !o.onField || o.team === c.team || o.downT > 0 || o.engaged >= 0) continue
       if (hypot2(o.x - c.x, o.z - c.z) > TACKLE_DOWN.pileReach || hypot2(o.vx, o.vz) < 1.5) continue
       o.downT = TACKLE_DOWN.pile
-      o.yaw = Math.atan2(c.x - o.x, c.z - o.z)
       o.fall = 1
+      landOn(o, ex, ez, 1.0)
       piled++
     }
     emit(s, 'hit', d.id, c.id, res.impact.toFixed(2))
     const sack = c.ai.tag === 'QB' && !play.passThrown && !play.handedOff && (c.z - play.losZ) * play.dir < 0 && !play.isRun
+    // The spot is where the slide ends.
+    const [cx, cz] = [c.x, c.z]
+    c.x = ex
+    c.z = ez
     endByCarrier(s, c, sack ? 'sack' : 'tackle', d)
+    c.x = cx
+    c.z = cz
     return
   }
+}
+
+/** A tackler (or a pile-on) falls onto the runner: he slides to `gap` yd short of where the runner
+ *  ends up, facing him. */
+function landOn(o: Player, ex: number, ez: number, gap: number): void {
+  const dx = o.x - ex
+  const dz = o.z - ez
+  const d = hypot2(dx, dz) || 1
+  const g = Math.min(gap, d)
+  o.slideX = ex + (dx / d) * g - o.x
+  o.slideZ = ez + (dz / d) * g - o.z
+  o.yaw = Math.atan2(-dx, -dz)
 }
 
 /** The carrier is down (or out): decide the kind of whistle from where it happened. */

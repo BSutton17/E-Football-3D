@@ -40,6 +40,8 @@ const PUNT_SNAP_DEPTH = 14
 const HOLD_DEPTH = 7
 const PUNT_KICK_T = 2.05
 const FG_KICK_T = 1.3
+/** The kicker's approach: seconds before the kick that he starts his steps (D60). */
+const FG_APPROACH = 0.9
 const KICKOFF_KICK_T = 0.9
 
 type KickKind = Exclude<Special, '' | 'two'>
@@ -183,7 +185,7 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
   for (const p of s.players) if (p.onField) p.ai.role = 'special'
   const me = s.players.find((p) => p.human && p.onField)
   s.humanId = me ? me.id : -1
-  if (me) me.ai.label = me.ai.tag === 'RET' ? 'Returner: catch it and go (Enter = fair catch on a punt)' : me.ai.tag.startsWith('GUN') ? 'Gunner: get down the field and make the tackle' : 'Cover the kick: stay in your lane, make the tackle'
+  if (me) me.ai.label = me.ai.tag === 'RET' ? 'Returner: catch it and go (Enter = fair catch on a punt)' : me.ai.tag.startsWith('GUN') ? 'Gunner: get down the field and make the tackle' : (kind === 'kickoff' || kind === 'onside' ? 'Hold until the ball lands or is caught, then ' : '') + (kind === 'kickoff' || kind === 'onside' ? 'cover your lane and make the tackle' : 'Cover the kick: stay in your lane, make the tackle')
 }
 
 // ── The kick play, tick by tick ────────────────────────────────────────────────────────────────────
@@ -303,6 +305,21 @@ function kick(s: GameState, k: Player): void {
   }
 }
 
+/**
+ * The dynamic kickoff's rule: nobody but the kicker and the returners may move until the ball hits the
+ * ground or a player (a catch included). The human obeys it too (D60).
+ */
+export function kickoffHold(s: GameState): boolean {
+  const play = s.play
+  if (!play) return false
+  const sp = play.special
+  if (sp !== 'kickoff' && sp !== 'onside') return false
+  const b = s.ball
+  const kicked = play.kickT >= 0
+  const landed = b.state === 'loose' || (kicked && b.state === 'dead')
+  return !landed && b.touchedBy < 0 && !carrierOf(s)
+}
+
 /** Kick-play brains. */
 function brain(s: GameState, p: Player, dt: number): void {
   const play = s.play!
@@ -314,15 +331,36 @@ function brain(s: GameState, p: Player, dt: number): void {
   p.catchIntent = 'none'
   p.handsUp = false
   p.tracking = false
+  const sp = play.special
+  const kicked = play.kickT >= 0
+  // The hold and the kick (D60): the holder stays down on one knee with the ball on the spot (he used to
+  // take off with it like a ball carrier), and the kicker steps into it, timed to the kick.
+  if ((sp === 'fg' || sp === 'xp') && (p.ai.tag === 'HOLD' || p.ai.tag === 'K')) {
+    if (p.ai.tag === 'HOLD' && (!kicked || c !== p)) return stand(p)
+    if (p.ai.tag === 'K') {
+      const spotZ = play.losZ - dir * HOLD_DEPTH
+      if (kicked) return t - play.kickT < 0.5 ? steerTo(p, b.x - 0.3, spotZ + dir * 1.6, false, 3) : stand(p)
+      const left = FG_KICK_T - t
+      if (left > FG_APPROACH) return stand(p)
+      // Plant beside the ball (left foot), kicking foot through it, arriving as the ball is kicked.
+      const px = s.sit.ballX - 0.3
+      const pz = spotZ - dir * 0.25
+      const d = hypot2(px - p.x, pz - p.z)
+      const v = Math.min(7, (1.35 * d) / Math.max(0.05, left))
+      p.ai.dvx = d > 0.05 ? ((px - p.x) / d) * v : 0
+      p.ai.dvz = d > 0.05 ? ((pz - p.z) / d) * v : 0
+      p.ai.sprint = false
+      return
+    }
+  }
+  // The punter: catch, a step and a half forward, then the kick (no running with it before the kick).
+  if (sp === 'punt' && p.ai.tag === 'P' && !kicked && c === p) return steerTo(p, p.x, play.losZ - dir * (PUNT_SNAP_DEPTH - 1.5), false, 2)
   if (c === p) {
     // A returner with the ball. In his own end zone on a kick he can't return: down it.
     return thinkCarrier(s, p, dt, s.rng, null)
   }
-  const sp = play.special
-  const kicked = play.kickT >= 0
-  const landed = b.state === 'loose' || (kicked && b.state === 'dead')
   // Kickoffs: nobody but the kicker and the returners moves until the ball lands or is touched.
-  if ((sp === 'kickoff' || sp === 'onside') && !landed && b.touchedBy < 0 && !c) {
+  if (kickoffHold(s)) {
     if (p.ai.tag === 'K' && !kicked) return steerTo(p, b.x, b.z - dir * 0.4, true, 1)
     if (!p.ai.tag.startsWith('RET') || sp === 'onside') return stand(p)
   }
@@ -711,7 +749,9 @@ function humanKickTick(s: GameState, p: Player, input: PlayerInput, dt: number):
     if (c.team === p.team) p.blockT = 0.45
     else if (hypot2(c.x - p.x, c.z - p.z) < 3.2) dive = true
   }
-  if (p.engaged < 0) applyHumanMovement(p, dive === input.dive ? input : { ...input, dive }, dt)
+  // Kickoff: hold your spot until the ball lands or someone touches it (returners excepted).
+  const hold = kickoffHold(s) && !(p.ai.tag.startsWith('RET') && play.special !== 'onside')
+  if (p.engaged < 0) applyHumanMovement(p, dive === input.dive ? input : { ...input, dive }, dt, hold)
   else {
     p.lookYaw = input.lookYaw
     p.lookPitch = input.lookPitch

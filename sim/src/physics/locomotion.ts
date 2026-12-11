@@ -114,6 +114,28 @@ export function locomote(p: Player, dvx: number, dvz: number, sprint: boolean, d
 
 /** Advance position by velocity, apply gravity for airborne players, keep him on the playing surface. */
 export function integrate(p: Player, dt: number, allowOut: boolean): void {
+  if (p.downT > 0 && (p.slideX !== 0 || p.slideZ !== 0)) {
+    // A tackle's slide: the pile covers its yards as one, easing out over about half a second.
+    const f = 1 - Math.exp(-dt * 6)
+    const mx = p.slideX * f
+    const mz = p.slideZ * f
+    p.slideX -= mx
+    p.slideZ -= mz
+    if (Math.abs(p.slideX) + Math.abs(p.slideZ) < 0.01) {
+      p.x += p.slideX
+      p.z += p.slideZ
+      p.slideX = p.slideZ = 0
+    }
+    p.vx = dt > 0 ? mx / dt : 0
+    p.vz = dt > 0 ? mz / dt : 0
+    p.x += mx
+    p.z += mz
+    const margin = allowOut ? 6 : 4
+    p.x = clamp(p.x, -margin, FIELD.WIDTH + margin)
+    p.z = clamp(p.z, -margin, FIELD.LENGTH + margin)
+    return
+  }
+  if (p.downT <= 0) p.slideX = p.slideZ = 0
   if (p.downT > 0) {
     // On the ground: slide to a stop.
     const f = Math.max(0, 1 - 6 * dt)

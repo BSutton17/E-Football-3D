@@ -6,6 +6,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { GameRunner } from '../game/runner'
 import { getSettings } from '../settings'
+import { BALL_ANCHOR } from './Players'
 
 const tmp = { x: 0, y: 0, z: 0 }
 const fwd = new THREE.Vector3()
@@ -20,6 +21,7 @@ export function Ball({ runner }: { runner: GameRunner }) {
   const ball = useRef<THREE.Mesh>(null)
   const shadow = useRef<THREE.Mesh>(null)
   const ring = useRef<THREE.Mesh>(null)
+  const kickRing = useRef<THREE.Mesh>(null)
   const trail = useRef<THREE.InstancedMesh>(null)
   const hist = useMemo(() => ({ pts: new Float32Array(TRAIL * 3), n: 0, head: 0 }), [])
   const parts = useMemo(() => {
@@ -36,6 +38,11 @@ export function Ball({ runner }: { runner: GameRunner }) {
       shadowMat: new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.35, depthWrite: false }),
       ringGeo: new THREE.RingGeometry(0.55, 0.75, 28).rotateX(-Math.PI / 2),
       ringMat: new THREE.MeshBasicMaterial({ color: '#f2c81d', transparent: true, opacity: 0.8, depthWrite: false }),
+      // Kicks: a landing circle that starts big and closes in as the ball comes down (D60).
+      kickGeo: new THREE.RingGeometry(0.86, 1.0, 64).rotateX(-Math.PI / 2),
+      kickMat: new THREE.MeshBasicMaterial({ color: '#f2c81d', transparent: true, opacity: 0.85, depthWrite: false }),
+      kickFillGeo: new THREE.CircleGeometry(0.86, 64).rotateX(-Math.PI / 2),
+      kickFillMat: new THREE.MeshBasicMaterial({ color: '#f2c81d', transparent: true, opacity: 0.14, depthWrite: false }),
       trailGeo,
       trailMat: new THREE.MeshBasicMaterial({ color: '#fff6c8', transparent: true, opacity: 0.55, depthWrite: false }),
     }
@@ -53,6 +60,20 @@ export function Ball({ runner }: { runner: GameRunner }) {
     sh.visible = show && b.y > 0.2
     const p = runner.ballPos(tmp)
     m.position.set(p.x, p.y, p.z)
+    // Carried (and after the whistle, still in his arms): in the crook of the carrier's arm as drawn, so
+    // it goes down with him in a tackle (D60). Not the QB holding it in the pocket or throwing.
+    const holder = (b.state === 'held' || b.state === 'dead') && b.carrier >= 0 ? s.players[b.carrier] : undefined
+    const pocket = holder && holder.ai.tag === 'QB' && holder.ai.role === 'qb' && !s.play?.scramble && holder.downT <= 0
+    // The holder has it on the turf; the punter holds it out in front: the sim's spot is right for both.
+    const kickHold = !!holder && (holder.ai.tag === 'HOLD' || holder.ai.tag === 'P') && (s.play?.kickT ?? -1) < 0
+    const tucked = !!holder && !pocket && !kickHold && holder.move !== 'throw' && BALL_ANCHOR[holder.id * 4 + 3] === 1 && (b.state === 'held' || s.phase === 'dead')
+    if (tucked) {
+      const j = holder.id * 4
+      m.position.set(BALL_ANCHOR[j], BALL_ANCHOR[j + 1], BALL_ANCHOR[j + 2])
+      p.x = m.position.x
+      p.y = m.position.y
+      p.z = m.position.z
+    }
     if (b.state === 'held' && b.carrier >= 0 && s.players[b.carrier].move === 'throw') {
       // The wind-up: the ball comes up from the chest to behind the right ear (matches the arm in
       // Players.tsx; the sim releases it from the release point either way).
@@ -74,10 +95,10 @@ export function Ball({ runner }: { runner: GameRunner }) {
         m.quaternion.copy(q).multiply(qs)
         if (b.wobble > 0.2) m.rotateX(Math.sin(b.spin * 0.5) * b.wobble * 0.25)
       }
-    } else if (b.state === 'held' && b.carrier >= 0) {
-      // Tucked: along the carrier's facing, nose slightly up.
+    } else if ((b.state === 'held' || tucked) && b.carrier >= 0) {
+      // Tucked: along the carrier's facing, nose slightly up (lying flat once he's down).
       const c = s.players[b.carrier]
-      m.rotation.set(-0.35, c.yaw, 0, 'YXZ')
+      m.rotation.set(c.downT > 0 ? -0.05 * c.fall : -0.35, c.yaw, 0, 'YXZ')
     } else {
       m.rotation.set(0, Math.PI / 2, 0)
     }
@@ -106,9 +127,24 @@ export function Ball({ runner }: { runner: GameRunner }) {
     sh.position.set(p.x, 0.02, p.z)
     const k = Math.max(0.4, 1.4 - p.y * 0.05)
     sh.scale.set(k, 1, k)
+    // Kickoffs and punts: always a circle where it comes down, wide while the ball is high and far,
+    // shrinking to a tight ring as it arrives (the user's request).
+    const kr = kickRing.current
+    const special = s.play?.special
+    const kick = special === 'kickoff' || special === 'onside' || special === 'punt'
+    if (kr) {
+      const a = kick && show && b.state === 'air' && !b.batted ? predictArrival(b) : null
+      if (a) {
+        kr.visible = true
+        kr.position.set(a.x, 0.04, a.z)
+        const rad = Math.min(7, 0.9 + a.t * 2.0)
+        kr.scale.set(rad, 1, rad)
+        ;(kr.material as THREE.MeshBasicMaterial).opacity = 0.6 + 0.35 * Math.min(1, 1 / (0.5 + a.t))
+      } else kr.visible = false
+    }
     // Landing ring (Ball aids): where it comes down to catch height.
     const aids = getSettings().ballAids
-    if (aids && b.state === 'air' && !b.batted) {
+    if (aids && b.state === 'air' && !b.batted && !kick) {
       const a = predictArrival(b)
       if (a) {
         rg.visible = true
@@ -124,6 +160,9 @@ export function Ball({ runner }: { runner: GameRunner }) {
       <mesh ref={ball} geometry={parts.geo} material={parts.mat} />
       <mesh ref={shadow} geometry={parts.shadowGeo} material={parts.shadowMat} renderOrder={1} />
       <mesh ref={ring} geometry={parts.ringGeo} material={parts.ringMat} renderOrder={2} />
+      <mesh ref={kickRing} geometry={parts.kickGeo} material={parts.kickMat} renderOrder={2} visible={false}>
+        <mesh geometry={parts.kickFillGeo} material={parts.kickFillMat} renderOrder={2} />
+      </mesh>
       <instancedMesh ref={trail} args={[parts.trailGeo, parts.trailMat, TRAIL]} frustumCulled={false} renderOrder={3} />
     </group>
   )

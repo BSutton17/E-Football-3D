@@ -11,14 +11,16 @@ export interface TeamPaint {
   helmet: string
   pants: string
   trim: string
+  /** Jersey numbers: a color that reads against the jersey. */
+  numbers: string
   endZone: string
   /** Crowd shirt colors for the home stands. */
   fans: string[]
 }
 
 export const TEAM_COLORS: [TeamPaint, TeamPaint] = [
-  { name: 'HOME', city: 'HOME', nick: 'HOME', jersey: '#1f4fbf', helmet: '#16357f', pants: '#c9ccd4', trim: '#ffffff', endZone: '#1b3f96', fans: ['#1f4fbf', '#16357f'] },
-  { name: 'AWAY', city: 'AWAY', nick: 'AWAY', jersey: '#f2f2f2', helmet: '#b3262d', pants: '#b3262d', trim: '#b3262d', endZone: '#9c2228', fans: ['#b3262d'] },
+  { name: 'HOME', city: 'HOME', nick: 'HOME', jersey: '#1f4fbf', helmet: '#16357f', pants: '#c9ccd4', trim: '#ffffff', numbers: '#ffffff', endZone: '#1b3f96', fans: ['#1f4fbf', '#16357f'] },
+  { name: 'AWAY', city: 'AWAY', nick: 'AWAY', jersey: '#f2f2f2', helmet: '#b3262d', pants: '#b3262d', trim: '#b3262d', numbers: '#b3262d', endZone: '#9c2228', fans: ['#b3262d'] },
 ]
 
 function luma(hex: string): number {
@@ -48,12 +50,17 @@ export function paintTeams(teams: [TeamInfo, TeamInfo]): void {
     const darkSecondary = luma(t.secondary) < 0.25
     // A very light primary (e.g. old gold) still needs a readable helmet: darken a touch.
     const helmet = luma(t.primary) > 0.75 ? shade(t.primary, 0.85) : t.primary
+    const jersey = home ? t.primary : '#f4f4f4'
+    // Numbers: white on a color jersey, the team color on white (whichever first reads clearly).
+    const numCands = home ? ['#ffffff', t.secondary, '#111111'] : [t.primary, t.secondary, '#111111']
+    const numbers = numCands.find((c) => Math.abs(luma(c) - luma(jersey)) > 0.4) ?? '#111111'
     TEAM_COLORS[i] = {
       name: t.abbr,
       city: city.toUpperCase(),
       nick: nick.toUpperCase(),
-      jersey: home ? t.primary : '#f4f4f4',
+      jersey,
       helmet,
+      numbers,
       pants: home ? (darkSecondary ? '#e6e6e6' : t.secondary) : darkSecondary ? t.primary : t.secondary === '#FFFFFF' ? t.primary : t.secondary,
       trim: home ? t.secondary : t.primary,
       endZone: shade(t.primary, 0.9),

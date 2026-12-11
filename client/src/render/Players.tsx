@@ -133,14 +133,22 @@ const MASS: Record<Pos, number> = { QB: 220, RB: 215, FB: 245, WR: 200, TE: 250,
 // lying down). plant: 1 = solve knees so both feet stay on the ground for height H.
 // twist: shoulders turned against the hips (running); roll: leaning into a cut; head: head yaw.
 // spread: legs out to the sides (a wide base).
-const F = { H: 0, lean: 1, aL: 2, kL: 3, aR: 4, kR: 5, tL: 6, abL: 7, elL: 8, tR: 9, abR: 10, elR: 11, bp: 12, lift: 13, head: 14, twist: 15, roll: 16, spread: 17 } as const
-const N = 18
+// knees: 1 = hands resting on the thighs just above the knees (solved from the legs as drawn, D60).
+const F = { H: 0, lean: 1, aL: 2, kL: 3, aR: 4, kR: 5, tL: 6, abL: 7, elL: 8, tR: 9, abR: 10, elR: 11, bp: 12, lift: 13, head: 14, twist: 15, roll: 16, spread: 17, knees: 18 } as const
+const N = 19
 
 const cur = new Float32Array(MAX * N)
 const tgt = new Float32Array(N)
 const gait = new Float32Array(MAX)
 const seen = new Uint8Array(MAX)
 const follow = new Float32Array(MAX) // throw follow-through timer
+const handT = new Float32Array(MAX) // the QB's reach held a moment after the handoff
+/**
+ * Where the ball sits when this player carries it (x, y, z, valid): the crook of his right arm, from the
+ * pose as drawn, so the ball goes down with him in a tackle instead of floating off on its own (D60).
+ */
+export const BALL_ANCHOR = new Float32Array(MAX * 4)
+const anchorV = new THREE.Vector3()
 const lastYaw = new Float32Array(MAX)
 
 function setStand() {
@@ -243,15 +251,28 @@ function presnapPose(s: GameState, p: Player, t: number, psT: number, until: num
   const mike = s.players.find((q) => q.onField && q.team !== s.sit.possession && q.ai.tag === 'MIKE')
   if (onOff) {
     const setAt = 1.5 + trait(p, 1) * 0.9
-    const set = psT > setAt || until < 1.3
+    // A computer snap with time to spare (a human on defense, 6–14 s): the offense stays loose, talks
+    // and points, and only gets set in the last couple of seconds. A human QB snaps when he likes, so
+    // then they set on their own rhythm.
+    const set = until === Infinity ? psT > setAt : until < 2.0 + trait(p, 1) * 0.7
+    const loose = !set && until !== Infinity && until > 2.0
+    // Each man's own talk cycle: look at a neighbour, point at a defender, eyes front.
+    const cyc = (t * (0.22 + trait(p, 8) * 0.12) + trait(p, 9)) % 1
+    const defs = s.players.filter((q) => q.onField && q.team !== s.sit.possession && (q.pos === 'LB' || q.pos === 'S'))
+    const pointAt = defs.length ? defs[Math.floor(trait(p, 10) * defs.length) % defs.length] : mike
     const kind = play ? PLAY_BY_ID[play.call.offense]?.kind : undefined
     const longPass = s.sit.distance >= 15 || (s.sit.down >= 3 && s.sit.distance >= 7)
     if (tag === 'OL2') {
-      if (!set && psT < 1.3 && mike && trait(p, 5) < 0.6) {
-        // The center makes the Mike point before he takes the ball.
+      if (!set && ((psT < 1.3 && trait(p, 5) < 0.6) || (loose && cyc < 0.3)) && mike) {
+        // The center makes the Mike point before he takes the ball (and again while they wait).
         stance(0.86, 0.5, 0.25, 0.05)
         arms(0.5, 0.3, 0.5, 0.3)
         lookAt(p, mike.x, mike.z, true)
+      } else if (loose) {
+        // Over the ball, hands on his knees, talking to the guards.
+        stance(0.84, 0.62, 0.2, 0.08)
+        tgt[F.knees] = 1
+        tgt[F.head] = cyc < 0.65 ? (trait(p, 11) < 0.5 ? 0.8 : -0.8) : 0
       } else {
         stance(0.64, 1.25, 0.85, 0.85)
         arms(0.35, 0.15, 0.35, 0.15, 0.05, 0.05)
@@ -260,10 +281,18 @@ function presnapPose(s: GameState, p: Player, t: number, psT: number, until: num
     } else if (tag.startsWith('OL') || (p.pos === 'TE' && Math.abs(p.x - ballX) < 8)) {
       const tackle = tag === 'OL0' || tag === 'OL4'
       const twoPoint = p.pos !== 'TE' && longPass && (tackle || trait(p, 2) < 0.3)
-      if (psT < 0.6 + trait(p, 3) * 0.6) {
-        // Walked up: hands on the thighs until the "down" call.
+      if (psT < 0.6 + trait(p, 3) * 0.6 || loose) {
+        // Walked up: hands on the knees until the "down" call. While they wait, linemen talk: a look
+        // down the line to the next man, now and then a point at a linebacker (who's got whom).
         stance(0.84, 0.62, 0.2, 0.08)
-        arms(0.55, 0.2, 0.55, 0.2, 0.15, 0.15)
+        tgt[F.knees] = 1
+        if (loose) {
+          if (cyc < 0.3) tgt[F.head] = (p.x - ballX) * leftSign > 0 ? -0.85 : 0.85
+          else if (cyc < 0.42 && pointAt && trait(p, 12) < 0.7) {
+            lookAt(p, pointAt.x, pointAt.z, true)
+            tgt[F.knees] = 0.5
+          } else tgt[F.head] = 0.15 * Math.sin(t * 0.6 + p.id)
+        }
       } else if (twoPoint) {
         // Obvious pass: a 2-point, sitting back, hands loaded.
         stance(0.82, 0.5, 0.42, 0.0)
@@ -283,45 +312,73 @@ function presnapPose(s: GameState, p: Player, t: number, psT: number, until: num
       tgt[F.spread] = 0.13 + (trait(p, 4) - 0.5) * 0.05
     } else if (tag === 'QB') {
       const under = (p.z - losZ) * dir > -2
-      if (under) {
+      if (loose) {
+        // Waiting on the snap count: standing tall, surveying the defense, pointing out the Mike or a
+        // blitzer, signalling a receiver, a clap to set it.
+        stance(0.97, 0.1, 0.12, -0.05)
+        arms(0.25, 0.6, 0.25, 0.6)
+        if (cyc < 0.35) tgt[F.head] = Math.sin(t * 0.9 + p.id) * 1.0
+        else if (cyc < 0.5 && pointAt) lookAt(p, pointAt.x, pointAt.z, true)
+        else if (cyc < 0.62) {
+          // A signal to the outside: arm out to one side, head with it.
+          const sgn = trait(p, 13) < 0.5 ? 1 : -1
+          tgt[F.head] = sgn * 1.0
+          if (sgn > 0) arms(1.5, 0.1, 0.25, 0.6, 1.2, 0.1)
+          else arms(0.25, 0.6, 1.5, 0.1, 0.1, 1.2)
+        } else if (cyc < 0.68) {
+          const c = 0.25 + Math.sin(t * 16) * 0.2
+          arms(1.25, 1.0, 1.25, 1.0, -c, -c)
+        } else tgt[F.head] = Math.sin(t * 0.5 + p.id) * 0.4
+      } else if (under) {
         stance(0.82, 0.55, 0.3, 0.2)
         arms(1.15, 0.7, 1.15, 0.7, -0.05, -0.05)
       } else {
-        stance(0.95, 0.18, 0.15, -0.05)
-        arms(0.95, 1.4, 0.95, 1.4, -0.05, -0.05)
+        // In the gun: hands out, low, ready for the snap.
+        stance(0.95, 0.2, 0.15, -0.05)
+        arms(0.7, 0.9, 0.7, 0.9, -0.05, -0.05)
       }
       // Point out the Mike, then eyes to both safeties until the snap.
       if (psT < 1.2 && mike) lookAt(p, mike.x, mike.z, !under)
-      else if (!set) tgt[F.head] = Math.sin(t * 1.1 + p.id) * 0.55
+      else if (!set && !loose) tgt[F.head] = Math.sin(t * 1.1 + p.id) * 0.55
     } else if (p.pos === 'FB' && depth > 4 && Math.abs(p.x - ballX) < 1.5) {
       // An I-formation fullback: a 3-point "down" stance.
       stance(0.66, 1.2, 0.9, 0.6)
       arms(0.6, 0.8, 0.3, 0.05, 0.12, 0.08)
     } else if (p.pos === 'RB' || p.pos === 'FB') {
-      if (trait(p, 2) < 0.65) {
-        // Hands on the thighs.
+      if (loose) {
+        // Standing behind the QB while he makes the calls.
+        stance(0.97, 0.12, 0.1, -0.05)
+        arms(0.2, 0.4, 0.2, 0.4)
+      } else if (trait(p, 2) < 0.65) {
+        // Hands on the knees.
         stance(0.84, 0.72, 0.2, 0.2)
-        arms(0.6, 0.15, 0.6, 0.15, 0.12, 0.12)
+        tgt[F.knees] = 1
       } else {
         stance(0.92, 0.32, 0.2, 0.05)
-        arms(0.55, 1.2, 0.55, 1.2)
+        arms(0.35, 0.55, 0.35, 0.55)
       }
       if (!set) tgt[F.head] = Math.sin(t * 0.8 + p.id * 2) * 0.4
     } else {
       // Receivers: check with the official first (on the line: point to the sideline; off it: an arm
       // back), then sink into a 2-point stagger.
-      if (psT < 0.5 + trait(p, 3) * 0.9) {
+      if (psT < 0.5 + trait(p, 3) * 0.9 || loose) {
         stance(0.97, 0.12, 0.1, -0.05)
         arms(0.2, 0.3, 0.2, 0.3)
         const sideX = p.x < FIELD_W / 2 ? -5 : FIELD_W + 5
         lookAt(p, sideX, losZ - dir * 4, depth < 0.8)
-        if (depth >= 0.8) {
+        if (depth >= 0.8 && psT < 1.6) {
           tgt[F.tR] = -0.6
           tgt[F.elR] = 0.1
         }
+        // Waiting: some put their hands on their hips, eyes to the sideline for the call.
+        if (loose && psT > 1.6) {
+          if (trait(p, 14) < 0.45) arms(0.1, 1.9, 0.1, 1.9, 0.6, 0.6)
+          tgt[F.head] = Math.sin(t * 0.4 + p.id * 1.7) * 0.9
+        }
       } else {
+        // The 2-point stagger: arms hang relaxed, a little bend, hands by the thighs (not up).
         stance(0.88 + (trait(p, 6) - 0.5) * 0.06, 0.42 + (trait(p, 7) - 0.5) * 0.12, 0.42, -0.32)
-        arms(0.45, 1.15, 0.2, 1.3)
+        arms(0.3, 0.55, 0.15, 0.5)
         // Most put the inside foot up; some the outside.
         const upLeft = trait(p, 2) < 0.65 ? !outsideIsLeft : outsideIsLeft
         if (!upLeft) mirrorPose()
@@ -351,7 +408,7 @@ function presnapPose(s: GameState, p: Player, t: number, psT: number, until: num
     const style = trait(p, 2)
     if (moving || (style >= 0.55 && style < 0.9)) {
       stance(0.86, 0.5, 0.4, -0.1)
-      arms(0.75, 1.3, 0.75, 1.3)
+      arms(0.6, 0.9, 0.6, 0.9)
       if (outsideIsLeft) mirrorPose() // inside foot up
     } else if (style < 0.55) {
       // Three-point, outside hand down, outside foot back.
@@ -365,24 +422,25 @@ function presnapPose(s: GameState, p: Player, t: number, psT: number, until: num
       if (outsideIsLeft) mirrorPose()
     }
   } else if (p.pos === 'LB') {
-    if (trait(p, 2) < 0.4) {
+    if (trait(p, 2) < 0.5) {
       stance(0.82, 0.62, 0.22, 0.0)
-      arms(0.58, 0.15, 0.58, 0.15, 0.12, 0.12)
+      tgt[F.knees] = 1
     } else {
+      // Ready, arms loose and low (not held up by the face).
       stance(0.84, 0.5, 0.28, -0.05)
-      arms(0.7, 1.25, 0.7, 1.25)
+      arms(0.4, 0.6, 0.4, 0.6)
     }
     if (!set) tgt[F.head] = Math.sin(t * 0.7 + p.id) * 0.35
     if (idleOn && habit < 0.3) tgt[F.H] += Math.abs(Math.sin(t * 5 + p.id)) * 0.02
   } else if ((tag === 'CB_L' || tag === 'CB_R' || tag === 'NB') && depth < 3) {
-    // Press: feet even under the armpits, hips bent, elbows back, hands up, eyes on his waist.
+    // Press: feet even under the armpits, hips bent, hands at the waist ready to punch, eyes on his.
     stance(0.83, 0.55, 0.18, 0.12)
-    arms(0.95, 1.45, 0.95, 1.45, -0.12, -0.12)
+    arms(0.75, 1.0, 0.75, 1.0, -0.1, -0.1)
     tgt[F.spread] = 0.05
   } else if (tag === 'CB_L' || tag === 'CB_R' || tag === 'NB') {
     // Off: staggered, inside foot back, nose over toes.
     stance(0.88 + (trait(p, 6) - 0.5) * 0.05, 0.42, 0.35, -0.3)
-    arms(0.3, 1.1, 0.3, 1.1)
+    arms(0.25, 0.6, 0.25, 0.6)
     if (!outsideIsLeft) mirrorPose()
   } else {
     // Safeties: taller at depth; feet buzzing as the snap comes.
@@ -442,6 +500,7 @@ function gaitPose(p: Player, ph: number, speed: number, back: boolean) {
 }
 
 function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
+  if (handT[i] > 0) handT[i] -= dt
   const speed = Math.hypot(p.vx, p.vz)
   const fx = Math.sin(p.yaw)
   const fz = Math.cos(p.yaw)
@@ -478,6 +537,35 @@ function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
     tgt[F.kR] = 0.85
     tgt[F.lean] = 0.34
     arms(1.05, 1.25, 1.05, 1.25, -0.1, -0.1)
+  }
+  // The handoff (or the fake): the QB reaches the ball out into the back's belly with both hands, and the
+  // back makes a pocket for it, inside arm up, outside arm low. The QB holds the reach a beat after.
+  const play = s.play
+  const kind = play ? PLAY_BY_ID[play.call.offense]?.kind : undefined
+  if (play && (kind === 'run' || kind === 'pa') && !play.passThrown && s.time - play.snapT < 1.3) {
+    const back = s.players.find((q) => q.onField && q.team === p.team && q.ai.role === 'runner' && q.ai.tag !== 'QB')
+    const qb = p.ai.tag === 'QB' ? p : null
+    if (back && qb) {
+      const d = Math.hypot(back.x - p.x, back.z - p.z)
+      const reach = !play.handedOff || handT[i] > 0
+      if (d < 2.6 && reach && (carrying || handT[i] > 0)) {
+        const to = Math.atan2(back.x - p.x, back.z - p.z) - p.yaw
+        const a = Math.atan2(Math.sin(to), Math.cos(to))
+        tgt[F.twist] = Math.max(-0.9, Math.min(0.9, a * 0.7))
+        tgt[F.head] = Math.max(-1.2, Math.min(1.2, a))
+        const ext = Math.max(0, 1 - Math.max(0, d - 0.9) / 1.7)
+        arms(0.95 + ext * 0.5, 1.5 - ext * 1.1, 0.95 + ext * 0.5, 1.5 - ext * 1.1, -0.12, -0.12)
+        tgt[F.lean] = 0.2
+        if (!play.handedOff) handT[i] = 0.3
+        return
+      }
+    } else if (!qb && p.ai.role === 'runner' && !play.handedOff) {
+      const q = s.players.find((x) => x.onField && x.team === p.team && x.ai.tag === 'QB')
+      if (q && Math.hypot(q.x - p.x, q.z - p.z) < 3) {
+        // The pocket: top arm across the chest, bottom arm across the belly.
+        arms(1.1, 1.9, 0.55, 1.6, -0.1, -0.1)
+      }
+    }
   }
   if (carrying) {
     if (p.ai.tag === 'QB' && !s.play?.scramble && p.ai.role === 'qb') {
@@ -540,6 +628,14 @@ function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
     tgt[F.aL] = 0.6
     tgt[F.aR] = 0.2
   }
+  // Special teams (D60): the hold, and the kick itself.
+  const sp = s.play?.special
+  if (s.play && (sp === 'fg' || sp === 'xp') && p.ai.tag === 'HOLD' && (s.play.kickT < 0 || s.time - s.play.snapT - s.play.kickT < 0.7)) holdPose()
+  if (s.play && (p.ai.tag === 'K' || p.ai.tag === 'P') && sp && sp !== 'two') {
+    const since = s.play.kickT >= 0 ? s.time - s.play.snapT - s.play.kickT : -1
+    if (since >= 0 && since < 0.7) kickPose(since)
+    else if (since < 0 && sp !== 'punt' && Math.hypot(s.ball.x - p.x, s.ball.z - p.z) < 0.9 && speed > 1) kickPose(-0.08)
+  }
   if (p.move === 'dive' || p.move === 'tackle') {
     tgt[F.bp] = 1.2
     arms(2.8, 0.15, 2.8, 0.15, 0.1, 0.1)
@@ -547,6 +643,31 @@ function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
     tgt[F.kL] = tgt[F.kR] = 0.2
   }
   if (p.move === 'stumble') tgt[F.lean] += 0.4
+}
+
+/** The holder on a field goal: down on his right knee, left foot forward, a finger on the ball (D60). */
+function holdPose() {
+  tgt[F.H] = 0
+  tgt[F.aL] = 1.45
+  tgt[F.kL] = 1.55
+  tgt[F.aR] = 0.15
+  tgt[F.kR] = 1.75
+  tgt[F.lean] = 0.45
+  arms(1.0, 0.4, 0.7, 0.2, 0.1, -0.15)
+}
+
+/** A kicker's or punter's leg through the ball: `u` seconds since contact (≤ 0: the plant). */
+function kickPose(u: number) {
+  tgt[F.H] = 0
+  const through = Math.max(0, Math.min(1, (u + 0.08) / 0.16))
+  const settle = Math.max(0, Math.min(1, (u - 0.3) / 0.3))
+  tgt[F.aR] = (-0.7 + 2.5 * through) * (1 - settle) + 0.1 * settle
+  tgt[F.kR] = (1.2 - 1.1 * through) * (1 - settle) + 0.2 * settle
+  tgt[F.aL] = -0.05
+  tgt[F.kL] = 0.25
+  tgt[F.lean] = -0.15 * through * (1 - settle)
+  // Arms out for balance; the left one swings across.
+  arms(1.2, 0.2, 0.6, 0.3, 1.0, 0.9)
 }
 
 // ── Going down and getting up (D57) ─────────────────────────────────────────────────────────────────
@@ -601,6 +722,92 @@ function downPose(p: Player, age: number) {
   }
 }
 
+/**
+ * Hands on the knees: solve one arm (shoulder → elbow → glove) so the glove rests on the top of the
+ * thigh just above the knee, for the hips, lean and legs as drawn. Returns [world angle, abduction,
+ * elbow] in the rig's conventions (side 1 = his left).
+ */
+const ikOut = [0, 0, 0]
+function kneeArm(side: number, H: number, lean: number, a: number, spread: number, sw: number): number[] {
+  // Target: 85% down the thigh, on top of it, in the root frame (y up, z forward).
+  const tx = side * (HIP_W * sw + THIGH * 0.85 * Math.sin(spread))
+  const ty = H - 0.02 - 0.85 * THIGH * Math.cos(a) + 0.07
+  const tz = 0.85 * THIGH * Math.sin(a) + 0.05
+  // Shoulder.
+  const L = TORSO - 0.1
+  const sx = side * SHOULDER_W * sw
+  const sy = H + L * Math.cos(lean)
+  const sz = L * Math.sin(lean)
+  // Into the chest's frame (undo the lean about x).
+  const vx = tx - sx
+  const wy = ty - sy
+  const wz = tz - sz
+  const cy = wy * Math.cos(lean) + wz * Math.sin(lean)
+  const cz = -wy * Math.sin(lean) + wz * Math.cos(lean)
+  // Abduction tilts the arm's plane toward the target; then a 2-bone solve in that plane.
+  const gam = Math.atan2(vx, -cy)
+  const Y = -Math.hypot(vx, cy)
+  const Z = cz
+  const U = UPPER
+  const Fl = FORE + 0.02
+  const d = Math.min(U + Fl - 0.001, Math.max(0.05, Math.hypot(Y, Z)))
+  const cosE = (U * U + Fl * Fl - d * d) / (2 * U * Fl)
+  const el = Math.PI - Math.acos(Math.max(-1, Math.min(1, cosE)))
+  const phi = Math.atan2(Z, -Y)
+  const th = phi - Math.atan2(Fl * Math.sin(el), U + Fl * Math.cos(el))
+  ikOut[0] = th - lean
+  ikOut[1] = gam * side
+  ikOut[2] = el
+  return ikOut
+}
+
+// ── Jersey numbers (D60) ─────────────────────────────────────────────────────────────────────────────
+// One instanced quad per digit, front and back of every jersey (one more draw call for all 22). The
+// digits come from a 10-cell atlas; each instance picks its cell with a `digit` attribute.
+const NUM_PER = 4
+function digitAtlas(): THREE.CanvasTexture {
+  const W = 96
+  const Hh = 128
+  const cv = document.createElement('canvas')
+  cv.width = W * 10
+  cv.height = Hh
+  const g = cv.getContext('2d')!
+  g.fillStyle = '#ffffff'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.font = `900 ${Hh * 0.92}px "Arial Black", "Arial Narrow", Impact, sans-serif`
+  for (let d = 0; d < 10; d++) {
+    g.save()
+    // Block numbers: tall and a little narrow, like the real ones.
+    g.translate(W * d + W / 2, Hh / 2 + 4)
+    g.scale(0.82, 1)
+    g.fillText(String(d), 0, 0)
+    g.restore()
+  }
+  const tex = new THREE.CanvasTexture(cv)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  return tex
+}
+function numberMaterial(): THREE.MeshLambertMaterial {
+  const mat = new THREE.MeshLambertMaterial({ map: digitAtlas(), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader =
+      'attribute float digit;\n' +
+      sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\n  vMapUv.x = (vMapUv.x + digit) / 10.0;\n#endif')
+  }
+  return mat
+}
+/** The torso's front surface (z) at height ~0.32 and across-offset x, before the build scale. */
+const TORSO_R = 0.237
+const TORSO_D = 0.66
+function torsoZ(x: number): number {
+  return TORSO_D * Math.sqrt(Math.max(0.0001, TORSO_R * TORSO_R - x * x))
+}
+function torsoTilt(x: number): number {
+  return Math.atan((TORSO_D * x) / Math.sqrt(Math.max(0.0001, TORSO_R * TORSO_R - x * x)))
+}
+
 const tmpPos = { x: 0, y: 0, z: 0 }
 const root = new THREE.Matrix4()
 const hip = new THREE.Matrix4()
@@ -614,6 +821,13 @@ const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
 
 export function Players({ runner, hideId }: { runner: GameRunner; hideId: number }) {
   const refs = useRef<Record<string, THREE.InstancedMesh | null>>({})
+  const numsRef = useRef<THREE.InstancedMesh | null>(null)
+  const num = useMemo(() => {
+    const geo = new THREE.PlaneGeometry(1, 1)
+    const digit = new THREE.InstancedBufferAttribute(new Float32Array(MAX * NUM_PER), 1)
+    geo.setAttribute('digit', digit)
+    return { geo, digit, mat: numberMaterial() }
+  }, [])
   const colorsApplied = useRef('')
   const clock = useRef(0)
   const psKey = useRef(-1)
@@ -636,6 +850,8 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
     const c = new THREE.Color()
     const counters: Record<string, number> = {}
     for (const k of Object.keys(PARTS)) counters[k] = 0
+    let numN = 0
+    const nums = numsRef.current
     const presnap = (s.phase === 'presnap' || s.phase === 'huddle') && !!s.play && !s.play.special
     // How long this presnap has run, and how long until a computer snap (a human QB snaps when he likes).
     if (s.phase === 'presnap' && s.play && psKey.current !== s.play.noise) {
@@ -659,6 +875,8 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
         const sp = Math.hypot(p.vx, p.vz)
         gait[i] += dt * Math.PI * 2 * (0.9 + sp * 0.17)
         if (sp > 0.25) gaitPose(p, gait[i], sp, false)
+        // The holder kneels at his spot before the snap.
+        if (s.phase === 'presnap' && p.ai.tag === 'HOLD' && (s.play?.special === 'fg' || s.play?.special === 'xp')) holdPose()
         if (s.phase === 'presnap' && p.ai.gest && p.team !== s.sit.possession) {
           // Walking and talking.
           if (p.ai.gest === 1) {
@@ -733,6 +951,30 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
       // The head looks ahead even when the back is flat.
       const neck = -lean * 0.75
       const headYaw = cur[o + F.head] - twist
+      // Numbers, front and back, following the curve of the jersey.
+      if (nums) {
+        const str = String(p.num ?? 0)
+        for (const backSide of [false, true]) {
+          const h = backSide ? 0.25 : 0.19
+          const w = h * 0.62
+          const y = backSide ? 0.31 : 0.3
+          for (let k2 = 0; k2 < str.length && numN < MAX * NUM_PER; k2++) {
+            const read = (k2 - (str.length - 1) / 2) * w * 0.92
+            const x = backSide ? -read : read
+            const z = torsoZ(x) + 0.012
+            const tilt = torsoTilt(x)
+            m.copy(chest).multiply(sc.makeScale(sw, 1, sw)).multiply(t.makeTranslation(x, y, backSide ? -z : z))
+            m.multiply(r.makeRotationY(backSide ? Math.PI - tilt : tilt)).multiply(limb.makeScale(w, h, 1))
+            nums.setMatrixAt(numN, m)
+            num.digit.setX(numN, +str[k2])
+            if (recolor) {
+              c.set(TEAM_COLORS[p.team].numbers)
+              nums.setColorAt(numN, c)
+            }
+            numN++
+          }
+        }
+      }
       const head = () => m.copy(chest).multiply(t.makeTranslation(0, TORSO + 0.2, 0.03)).multiply(r.makeRotationX(neck)).multiply(r.makeRotationY(headYaw))
       place('helmet', i, p, recolor, c, head)
       place('stripe', i, p, recolor, c, head)
@@ -749,17 +991,39 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
         place('shoe', i, p, recolor, c, () => m.copy(limb).multiply(t.makeTranslation(0, -0.03, 0)))
       }
       // Arms: world angle → shoulder angle in the leaned torso's frame.
+      const kw = cur[o + F.knees]
       for (const side of [1, -1]) {
-        const th = cur[o + (side === 1 ? F.tL : F.tR)] + lean
-        const ab = cur[o + (side === 1 ? F.abL : F.abR)]
-        const el = cur[o + (side === 1 ? F.elL : F.elR)]
+        let tw = cur[o + (side === 1 ? F.tL : F.tR)]
+        let ab = cur[o + (side === 1 ? F.abL : F.abR)]
+        let el = cur[o + (side === 1 ? F.elL : F.elR)]
+        if (kw > 0.01) {
+          const ik = kneeArm(side, H, lean, side === 1 ? aL : aR, cur[o + F.spread], sw)
+          tw += (ik[0] - tw) * kw
+          ab += (ik[1] - ab) * kw
+          el += (ik[2] - el) * kw
+        }
+        const th = tw + lean
         limb.copy(chest).multiply(t.makeTranslation(side * SHOULDER_W * sw, TORSO - 0.1, 0))
         limb.multiply(r.makeRotationZ(side * ab)).multiply(r.makeRotationX(-th))
         place('upper', i, p, recolor, c, () => m.copy(limb))
         limb.multiply(t.makeTranslation(0, -UPPER, 0)).multiply(r.makeRotationX(-el))
         place('fore', i, p, recolor, c, () => m.copy(limb))
         place('glove', i, p, recolor, c, () => m.copy(limb).multiply(t.makeTranslation(0, -FORE - 0.02, 0)))
+        if (side === -1) {
+          // The tuck: in the crook of the right arm, against the ribs.
+          anchorV.set(0, -FORE * 0.45, 0.06).applyMatrix4(limb)
+          BALL_ANCHOR[i * 4] = anchorV.x
+          BALL_ANCHOR[i * 4 + 1] = anchorV.y
+          BALL_ANCHOR[i * 4 + 2] = anchorV.z
+          BALL_ANCHOR[i * 4 + 3] = 1
+        }
       }
+    }
+    if (nums) {
+      for (let j = numN; j < nums.count; j++) nums.setMatrixAt(j, HIDDEN)
+      nums.instanceMatrix.needsUpdate = true
+      num.digit.needsUpdate = true
+      if (recolor && nums.instanceColor) nums.instanceColor.needsUpdate = true
     }
     for (const key2 of Object.keys(PARTS)) {
       const mesh = refs.current[key2]
@@ -770,6 +1034,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
     }
 
     function hideAll(_i: number) {
+      BALL_ANCHOR[_i * 4 + 3] = 0
       for (const [k2, part] of Object.entries(PARTS)) {
         const mesh = refs.current[k2]
         for (let n = 0; n < part.per; n++) {
@@ -790,7 +1055,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
         mesh.setColorAt(j, col)
       }
     }
-  })
+  }, -1) // before the ball (it reads BALL_ANCHOR from this frame)
 
   return (
     <group>
@@ -805,6 +1070,14 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
           frustumCulled={false}
         />
       ))}
+      <instancedMesh
+        ref={(el) => {
+          numsRef.current = el
+          if (el && !el.instanceColor) el.setColorAt(0, new THREE.Color('#ffffff'))
+        }}
+        args={[num.geo, num.mat, MAX * NUM_PER]}
+        frustumCulled={false}
+      />
     </group>
   )
 }

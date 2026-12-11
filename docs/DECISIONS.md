@@ -1278,3 +1278,83 @@ QB's cadence, with nothing shown. Without Ready, the computer still snaps after 
 **Tests reseeded** because the games now play out differently:
 - The bench test uses seed 5. On seed 8, the first play became a fumble, so the human was on defense.
 - The interception test runs over 4 seeds instead of 2.
+
+## D60: Bodies, numbers and kicks (a batch of user requests)
+
+**Tackles: the tackler lands on the runner.** The user saw "players getting tackled and the defender
+3 or 4 yards behind them."
+- **Cause:** yards after contact teleported the runner up to 3 yards ahead at the moment of the hit,
+  while the tackler stayed where he was. A dive also starts a tackle from about 2 yards away.
+- **Fix:** the runner, the tackler and the pile-ons now share a slide to where the runner ends up. A new
+  `Player.slideX/Z` field holds the yards still to slide, eased out over about half a second.
+- The tackler slides to 0.8 yd short of the runner, facing him; pile-ons to 1.0 yd.
+- The spot is where the slide ends.
+- `tackle-down.test.ts` now checks that the runner ends within 0.6 yd of the spot, and the tackler within
+  1.3 yd of the runner.
+
+**The ball stays in the runner's arm.** The user said ball carriers "look like they are fumbling during
+tackling animations."
+- **Cause:** the ball was drawn at the sim's spot, dropping under gravity, while the body toppled over
+  on its own timing.
+- **Fix:** Players.tsx now writes the crook of each player's right arm, as drawn, to `BALL_ANCHOR`, and
+  runs its frame first (priority −1). The ball draws there for any carrier, so it goes down with him.
+- Exceptions: the QB in the pocket, a throw, the holder's spot and the punter before the kick.
+
+**Hands on knees, and no hands up before the snap.**
+- A new pose flag, `knees`, solves each arm (shoulder → elbow → glove) so the glove rests on the thigh
+  just above the knee, for the legs and lean as drawn.
+- It's used for backs in the hands-on-knees stance, linemen walked up to the line, and linebackers in
+  that stance.
+- Other players' hands are lowered: receivers' arms hang relaxed with a little bend. Linebackers, off
+  corners, stand-up ends and backs stand loose. Press corners hold their hands at the waist, and the QB
+  in the gun holds his low.
+
+**Life before the snap while you wait on defense.**
+- With the computer's 6–14 s snap wait, the offense now stays loose until about 2–2.7 s before the
+  snap, then gets set. A human QB is unchanged: he still sets on his own rhythm.
+- While loose:
+  - linemen stand with hands on knees, look down the line at each other and sometimes point at a
+    linebacker;
+  - the center points out the Mike;
+  - the QB stands tall, surveys, points, signals a receiver out wide, and claps;
+  - receivers stand, some with hands on hips, and look to the sideline;
+  - the back stands behind the QB.
+- Each player has his own talk cycle.
+
+**The handoff.**
+- In the first 1.3 s of a run or play action, the QB turns his shoulders and head to the back and
+  reaches the ball out with both arms as the back closes. He holds the reach 0.3 s after the exchange.
+- The back makes the pocket: top arm across the chest, bottom arm across the belly.
+
+**Jersey numbers on the jerseys.**
+- One instanced quad per digit, on the front and back of each torso, curving with the torso: 1 draw
+  call for all 22 players.
+- Digits come from a 10-cell canvas atlas, picked by a per-instance `digit` attribute
+  (`onBeforeCompile` shifts the map's UVs).
+- The number color is the first of white / secondary / black that reads against the jersey (home), or
+  primary / secondary / black (away).
+
+**Field goals: the holder holds and the kicker kicks.**
+- **Cause:** the holder is the ball carrier between snap and kick, so the carrier brain ran him
+  downfield with it. The kicker just stood.
+- **Fix:** the holder stays on his spot, drawn on one knee with a finger on the ball. The kicker starts
+  his steps 0.9 s before the kick and arrives beside the ball as it's kicked, with a leg swing and
+  follow-through.
+- Kickoff kickers and punters get the same swing. The punter takes a step and a half and kicks, where
+  the carrier brain used to run him.
+- `fg-hold.test.ts` checks that the holder never moves 0.4 yd before the kick, and that the kicker is
+  within 1.2 yd of the ball at the kick.
+
+**Kickoffs: you can't move until the ball is caught or lands.** I read this as the rule the user wants
+enforced. It is the dynamic kickoff's real rule.
+- Computer players already obeyed it, but a human on the coverage team could run.
+- Now the human holds his spot (he can still look) until the ball lands or is touched. Returners are
+  exempt.
+- The label says so.
+- Tested in `fg-hold.test.ts`.
+
+**The kickoff and punt landing circle.**
+- A yellow ring with a faint fill where the ball comes down, always shown on kicks.
+- Its radius is 0.9 + 2.0 × seconds to landing, capped at 7 yd, so it starts big and closes in as the
+  ball arrives.
+- The Ball aids ring stays for passes.

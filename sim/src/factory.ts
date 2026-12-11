@@ -16,7 +16,7 @@ export function makePlayer(id: number, team: TeamId, unit: Unit, pos: Pos, num: 
   return {
     id, team, unit, pos, num, name: '', ovr: 75, heightIn: 0, r: defaultRatings(pos), mass: MASS_LB[pos], onField: false,
     x: FIELD.CENTER_X, z: 60, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, lookYaw: 0, lookPitch: 0,
-    stamina: 100, sprinting: false, move: 'none', moveT: 0, moveDir: 0, moveCd: 0, downT: 0, fall: 1,
+    stamina: 100, sprinting: false, move: 'none', moveT: 0, moveDir: 0, moveCd: 0, downT: 0, fall: 1, slideX: 0, slideZ: 0,
     handsUp: false, catchIntent: 'none', tracking: false, engaged: -1, engageT: 0, shedT: 0, human: false, charge: 0, handsT: 0, swatT: 0, blockT: 0, rushCd: 0, ai: blankAi(),
   }
 }

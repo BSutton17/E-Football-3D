@@ -163,6 +163,9 @@ export interface Player {
   downT: number
   /** Which way he went down: 1 forward (face down), −1 back (on his back). */
   fall: number
+  /** Yards still to slide on the ground after a tackle (the pile moving as one, D60), eased out. */
+  slideX: number
+  slideZ: number
   /** Reaching for the ball with his hands. */
   handsUp: boolean
   /** What he'll do if the ball reaches his hands: try to catch it, knock it down, or nothing. */

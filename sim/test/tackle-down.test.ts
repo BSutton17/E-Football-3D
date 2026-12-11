@@ -1,5 +1,6 @@
 // D57: after a tackle the bodies stay down through the whistle and get up before the huddle, they
-// don't glide on while down, and the ball stays with the man who had it (it used to hang in the air).
+// don't glide on while down (D60: the pile slides to the spot together, the tackler on the runner),
+// and the ball stays with the man who had it (it used to hang in the air).
 import { describe, expect, it } from 'vitest'
 import { DT } from '../src/constants'
 import { hypot2 } from '../src/math'
@@ -11,7 +12,7 @@ describe('D57: down after the whistle', () => {
     let carried = 0
     for (const seed of [3, 11]) {
       const s = newGame({ seed, human: null, quarterSeconds: 300 })
-      let watch: { carrier: number; tackler: number; t: number; slide: number; x: number; z: number } | null = null
+      let watch: { carrier: number; tackler: number; t: number; slide: number; x: number; z: number; gap: number } | null = null
       for (let i = 0; i < 60 * 60 * 25 && !s.over; i++) {
         if (s.decision) submitDecision(s, s.decision.options[0]!.id)
         const wasLive = s.phase === 'live'
@@ -23,12 +24,15 @@ describe('D57: down after the whistle', () => {
           tackles++
           expect(c.downT).toBeGreaterThan(1.8)
           expect(d.downT).toBeGreaterThan(1.8)
-          watch = { carrier: c.id, tackler: d.id, t: 0, slide: 0, x: c.x, z: c.z }
+          // The spot is where his slide ends (the pile moves as one, D60).
+          watch = { carrier: c.id, tackler: d.id, t: 0, slide: 0, x: play.endX ?? c.x, z: play.endZ ?? c.z, gap: 0 }
         }
         if (watch && s.phase === 'dead') {
           watch.t += DT
           const c = s.players[watch.carrier]
-          watch.slide = Math.max(watch.slide, hypot2(c.x - watch.x, c.z - watch.z))
+          watch.slide = hypot2(c.x - watch.x, c.z - watch.z)
+          // Once the slide is done, the tackler lies on him (not yards behind).
+          if (watch.t > 0.8) watch.gap = Math.max(watch.gap, hypot2(s.players[watch.tackler].x - c.x, s.players[watch.tackler].z - c.z))
           if (s.ball.state === 'held' && s.ball.carrier === c.id) {
             carried++
             // The ball is with him: it comes down with him, onto the turf by his chest.
@@ -40,7 +44,8 @@ describe('D57: down after the whistle', () => {
           // Up before the huddle, and he didn't slide far after the whistle.
           expect(s.players[watch.carrier].downT).toBe(0)
           expect(s.players[watch.tackler].downT).toBe(0)
-          expect(watch.slide).toBeLessThan(2)
+          expect(watch.slide).toBeLessThan(0.6)
+          expect(watch.gap).toBeLessThan(1.3)
           watch = null
         }
       }
