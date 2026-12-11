@@ -1,7 +1,10 @@
 // Who has the ball, and where the ball is:
-//   • the carrier gets a bobbing arrow over his head, or a glow (Settings: Ball carrier marker);
+//   • the carrier gets a bobbing arrow over his head, or a glow (Settings: Ball carrier marker). On play
+//     action it goes to the back at the fake, as at a real handoff, and comes back to the QB a moment
+//     later (D73), so the marker doesn't give the fake away;
 //   • when the ball is in the air and off screen, an arrow at the screen edge points to it. That arrow
 //     is a DOM element (#ball-ind) moved from here so it costs no draw call.
+import { PLAY_BY_ID } from '@efb/sim'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
@@ -23,6 +26,7 @@ function glowTexture(): THREE.Texture {
   return t
 }
 
+const DEV = new URLSearchParams(location.search).get('dev') === '1'
 const v = new THREE.Vector3()
 const tmp = { x: 0, y: 0, z: 0 }
 
@@ -44,7 +48,9 @@ export function Markers({ runner }: { runner: GameRunner }) {
     ring.renderOrder = 1
     const group = new THREE.Group()
     group.add(arrow, glow, ring)
-    return { group, arrow, glow, ring }
+    // The play-action fake: which play, which back took the fake, and until when the marker shows him.
+    const fake = { play: -1, back: -1, until: 0, done: false }
+    return { group, arrow, glow, ring, fake }
   }, [])
 
   useFrame(() => {
@@ -55,8 +61,32 @@ export function Markers({ runner }: { runner: GameRunner }) {
     const mode = getSettings().carrierMarker
     const b = s.ball
     const live = s.phase === 'live'
-    if (live && b.state === 'held' && b.carrier >= 0 && b.carrier !== s.humanId && mode !== 'off') {
-      const i = s.players.findIndex((p) => p.id === b.carrier)
+    // Play action (D73): at the mesh the marker moves to the back for 0.7 s, then back to the QB.
+    const play = s.play
+    const fake = objs.fake
+    let shown = b.carrier
+    if (play && live && PLAY_BY_ID[play.call.offense]?.kind === 'pa') {
+      if (fake.play !== play.noise) {
+        fake.play = play.noise
+        fake.back = -1
+        fake.done = false
+      }
+      const qb = b.carrier >= 0 ? s.players[b.carrier] : null
+      const since = s.time - play.snapT
+      if (qb && qb.ai.tag === 'QB' && !qb.human && !fake.done && fake.back < 0 && since < 1.3) {
+        // The fake: the back passing within reach of the QB.
+        const back = s.players.find((p) => p.onField && p.team === qb.team && p.pos === 'RB' && Math.hypot(p.x - qb.x, p.z - qb.z) < 1.5)
+        if (back) {
+          fake.back = back.id
+          fake.until = s.time + 0.7
+        }
+      }
+      if (fake.back >= 0 && b.carrier === qb?.id && s.time < fake.until && !play.passThrown) shown = fake.back
+      else if (fake.back >= 0) fake.done = true
+    }
+    if (DEV) (window as unknown as { __markerId: number }).__markerId = shown
+    if (live && b.state === 'held' && shown >= 0 && shown !== s.humanId && mode !== 'off') {
+      const i = s.players.findIndex((p) => p.id === shown)
       if (i >= 0) {
         const p = runner.playerPos(i, tmp)
         if (mode === 'arrow') {

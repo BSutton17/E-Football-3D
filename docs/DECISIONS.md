@@ -1684,3 +1684,36 @@ escapes to 2–3 yd. Too stingy, and it ignores that a throw can still come.
 
 **Test:** scramble.test.ts (the roll-out scenario: nearest zone defender at the line < 9 yd, average
 gain < 9 yd).
+
+## D73: The ball-carrier arrow sells the play-action fake (user request)
+
+**The request:** "On play action plays the arrow should go onto the RB until it is back on the QB to
+trick the defense. This means run plays should also have the arrow to make it look real."
+
+**What I did:**
+- **The marker** (arrow or glow over the ball carrier): on play action, when the tailback meshes with
+  the QB (within 1.5 yd, in the first 1.3 s), it jumps to the back for 0.7 s, exactly as it does at a
+  real handoff, and then returns to the QB.
+- Runs already move the marker to the back at the handoff, so for the first beat a run and a PA look
+  the same to a defender.
+- A human QB doesn't get the fake marker, because he knows where the ball is.
+- In dev mode, the id of the marked player is exposed as `window.__markerId` for the screenshot
+  scripts.
+- **The fake itself was broken:**
+  - The QB's fake ended at 0.55 s, but the tailback (6 yd deep in the I) gets there at about 0.9 s,
+    so the QB faked to nobody and dropped.
+  - Now the QB holds the fake until the back arrives (at most 0.95 s), then drops.
+  - The fake hand-off animation (QB reaching into the back's belly, the back's pocket) was only for a
+    back whose role is "runner"; on PA the tailback is a blocker. It now plays on PA too.
+- **More play action:** E-Football-Two's PA plays (PA Crossers, Boot, Shift Boot) were filed as plain
+  passes. They're now play action (the fake, the marker, and linebackers biting on the run look).
+
+**Balance** (PA Shot forced, 180 plays):
+- Before: 16.4 yards per attempt, 21 air yards at the catch. There was no fake, so it was a free deep
+  shot.
+- Fake to 0.95 s: 11.4 yards per attempt, 3.9% sacks, 13 air yards.
+- Rejected: a fake to 1.15 s gave 12% sacks.
+
+**Test:** pa-fake.test.ts: on PA Shot the tailback meshes with the QB, who still has the ball, on more
+than 85% of plays. The marker itself was checked in the browser (dev log: "RB #32 at 1.08 s", then
+"QB #7 at 2.03 s"; screenshots).

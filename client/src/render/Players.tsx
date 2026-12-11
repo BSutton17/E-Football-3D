@@ -531,7 +531,8 @@ function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
   const play = s.play
   const kind = play ? PLAY_BY_ID[play.call.offense]?.kind : undefined
   if (play && (kind === 'run' || kind === 'pa') && !play.passThrown && s.time - play.snapT < 1.3) {
-    const back = s.players.find((q) => q.onField && q.team === p.team && q.ai.role === 'runner' && q.ai.tag !== 'QB')
+    // The back: the ball carrier on a run, the tailback taking the fake on play action (D73).
+    const back = s.players.find((q) => q.onField && q.team === p.team && q.ai.tag !== 'QB' && (q.ai.role === 'runner' || (kind === 'pa' && q.pos === 'RB')))
     const qb = p.ai.tag === 'QB' ? p : null
     if (back && qb) {
       const d = Math.hypot(back.x - p.x, back.z - p.z)
@@ -547,7 +548,7 @@ function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
         if (!play.handedOff) handT[i] = 0.3
         return
       }
-    } else if (!qb && p.ai.role === 'runner' && !play.handedOff) {
+    } else if (!qb && (p.ai.role === 'runner' || (kind === 'pa' && p.pos === 'RB')) && !play.handedOff) {
       const q = s.players.find((x) => x.onField && x.team === p.team && x.ai.tag === 'QB')
       if (q && Math.hypot(q.x - p.x, q.z - p.z) < 3) {
         // The pocket: top arm across the chest, bottom arm across the belly.

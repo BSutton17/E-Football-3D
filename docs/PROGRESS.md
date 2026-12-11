@@ -25,7 +25,7 @@ Ticked when it's built and verified, with its decision number.
 - [x] Numbered throws lead the receiver (accuracy-limited); accuracy matters much less for aimed throws: D70 (verified by sim tests; the browser shot didn't register the pass key press in headless)
 - [x] Intentional grounding: generous "receiver in the area": D71
 - [x] Computer defenders react to a QB scramble: D72
-- [ ] Play action and runs: the carrier arrow moves to the back, then back to the QB on play action
+- [x] Play action and runs: the carrier arrow moves to the back, then back to the QB on play action: D73
 - [ ] QB: double-tap a back's or tight end's number to keep him in to block
 - [ ] Receiver: click to call for the ball (50/75/95% by how open he is, 0.75 s between calls), told
       apart from a jam by context

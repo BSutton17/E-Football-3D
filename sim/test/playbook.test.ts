@@ -17,7 +17,9 @@ function scrimmage(seed: number): GameState {
 describe('playbook (E-Football-Two port)', () => {
   it('has the 131 authored passes and a run from each formation with a back, all with valid formations', () => {
     const efb2 = PLAYBOOK.filter((p) => p.source === 'efb2')
-    expect(efb2.filter((p) => p.kind === 'pass').length).toBe(131)
+    // 131 authored passes, the play-action ones (PA …, boots) marked as such (D73).
+    expect(efb2.filter((p) => p.kind === 'pass' || p.kind === 'pa').length).toBe(131)
+    expect(efb2.filter((p) => p.kind === 'pa').map((p) => p.name).sort()).toEqual(['Boot', 'PA Crossers', 'Shift Boot'])
     expect(efb2.filter((p) => p.kind === 'run').length).toBeGreaterThanOrEqual(15)
     for (const p of PLAYBOOK) {
       const f = FORMATIONS[p.formation]

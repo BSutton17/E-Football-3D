@@ -30,7 +30,8 @@ describe('D57: down after the whistle', () => {
         if (watch && s.phase === 'dead') {
           watch.t += DT
           const c = s.players[watch.carrier]
-          watch.slide = hypot2(c.x - watch.x, c.z - watch.z)
+          // (Only while he's down: once up he walks to the huddle, D68.)
+          if (c.downT > 0) watch.slide = hypot2(c.x - watch.x, c.z - watch.z)
           // Once the slide is done, the tackler lies on him (not yards behind), until they get up and
           // walk off (D68).
           if (watch.t > 0.8 && c.downT > 0 && s.players[watch.tackler].downT > 0) watch.gap = Math.max(watch.gap, hypot2(s.players[watch.tackler].x - c.x, s.players[watch.tackler].z - c.z))

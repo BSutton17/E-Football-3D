@@ -179,7 +179,8 @@ function authoredPlays(): OffPlay[] {
     const quick = deepest <= 7
     const deep = deepest >= 17
     out.push({
-      id: 'a_' + ap.id, name: titleCasePlay(ap.name), formation: ap.f, kind: 'pass', routes, paths, colors, reads, source: 'efb2',
+      // E-Football-Two's play-action plays (PA …, boots) get the run fake (D73).
+      id: 'a_' + ap.id, name: titleCasePlay(ap.name), formation: ap.f, kind: /(^|[^A-Z])PA([^A-Z]|$)|BOOT/.test(ap.name.toUpperCase()) ? 'pa' : 'pass', routes, paths, colors, reads, source: 'efb2',
       drop: quick ? 1 : deep ? 3 : 2, // from the gun: 1-, 3- and 5-step drops are ~1, 2 and 3 yards
       blurb: quick ? 'Ball out fast: quick timing, yards after the catch.' : deep ? `Takes a shot ${Math.round(deepest)} yards down the field. Needs time.` : `Works the middle levels, deepest route ${Math.round(deepest)} yards.`,
       tags: quick ? ['quick', 'short', 'beatsBlitz'] : deep ? ['deep'] : [],

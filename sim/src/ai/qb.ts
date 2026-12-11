@@ -166,7 +166,10 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
   }
   // Dropback (play action fakes toward the back first).
   const dropZ = startZ - dir * call.drop
-  const fake = call.kind === 'pa' && t < 0.55
+  // The fake lasts until the back gets there (about 0.9 s from an I or offset set, D73), then he drops.
+  const back = call.kind === 'pa' ? s.players.find((p) => p.onField && p.team === qb.team && p.pos === 'RB') : undefined
+  const meshing = !!back && t < 0.95 && hypot2(back.x - qb.x, back.z - qb.z) < 1.6
+  const fake = call.kind === 'pa' && (t < 0.55 || (t < 0.95 && !!back && (meshing || (back.z - qb.z) * dir < -0.5)))
   if (fake) steerTo(qb, s.sit.ballX + 0.8, startZ - dir * 1.2, false)
   else if ((qb.z - dropZ) * dir > 0.3) steerTo(qb, qb.x, dropZ, true)
   else {
