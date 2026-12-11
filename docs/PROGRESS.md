@@ -16,7 +16,7 @@ This is the first thing the user reads when they come back, so be specific and h
 Ticked when it's built and verified, with its decision number.
 
 - [x] Disable third person (first person only): D63
-- [ ] Player numbers accurate to real life (Higgins 5, Gesicki 88; check all)
+- [x] Player numbers accurate to real life (Higgins 5, Gesicki 88; check all): D64, plus real heights and weights
 - [ ] Remove the helmet stripe ("mohawk")
 - [ ] Offense always in a ready stance: each man gets down on his own 1–3 s after lining up
 - [ ] Defense can sprint before the snap

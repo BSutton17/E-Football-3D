@@ -3,9 +3,10 @@
 // strength, …) is the position default nudged by the player's overall. Spots E-Football-Two has no player
 // for (the third DE and DT, the fullback when there's no third TE) are generic backups at the team's level.
 import { clamp } from '../math'
-import { defaultRatings, type Pos, type Ratings } from '../ratings'
+import { MASS_LB, defaultRatings, type Pos, type Ratings } from '../ratings'
 import type { GameState, Player, TeamId } from '../types'
 import { NFL_TEAMS, type NflPlayer, type NflTeam } from './nfl'
+import { ROSTER_INFO } from './rosterInfo'
 
 export interface TeamInfo {
   id: string
@@ -105,7 +106,47 @@ export function applyNflTeam(s: GameState, team: TeamId, t: NflTeam): void {
   mine('D', 'CB').forEach((p, i) => put(p, cb[i], t.def))
   mine('D', 'S').forEach((p, i) => put(p, sf[i], t.def))
   mine('D', 'LB').forEach((p, i) => put(p, lb[i], t.def))
+  numberTeam(s, team, t.abbr)
   s.teams[team] = teamInfo(t)
+}
+
+/** Where a player without a known number looks for a free one, in order (the NFL's ranges by position). */
+const NUM_RANGES: Record<Pos, [number, number][]> = {
+  QB: [[1, 19]], K: [[1, 19]], P: [[1, 19]],
+  WR: [[10, 19], [80, 89], [1, 9]], RB: [[20, 39], [1, 9]], FB: [[40, 49], [30, 39]], TE: [[80, 89], [40, 49]],
+  T: [[60, 79], [50, 59]], G: [[60, 79], [50, 59]], C: [[60, 79], [50, 59]],
+  DE: [[90, 99], [50, 79]], DT: [[90, 99], [50, 79]], LB: [[50, 59], [40, 49], [90, 99]],
+  CB: [[20, 39], [1, 9]], S: [[20, 49], [1, 9]],
+}
+
+/** Real jersey numbers, heights and weights (D64), and no two teammates in the same number. */
+function numberTeam(s: GameState, team: TeamId, abbr: string): void {
+  const info = ROSTER_INFO[abbr] ?? {}
+  const used = new Set<number>()
+  const later: Player[] = []
+  for (const p of s.players.filter((q) => q.team === team)) {
+    const r = p.name ? info[p.name] : undefined
+    p.heightIn = r && r[1] ? r[1] : 0
+    p.mass = r && r[2] ? r[2] : MASS_LB[p.pos]
+    if (r && r[0] >= 0 && !used.has(r[0])) {
+      p.num = r[0]
+      used.add(r[0])
+    } else later.push(p)
+  }
+  for (const p of later) {
+    const ranges = NUM_RANGES[p.pos] ?? [[1, 99]]
+    let n = -1
+    for (const [lo, hi] of ranges) {
+      // Start partway into the range so the generic backups don't all wear the lowest numbers.
+      for (let i = 0; i <= hi - lo && n < 0; i++) {
+        const c = lo + ((i + p.id * 3) % (hi - lo + 1))
+        if (!used.has(c)) n = c
+      }
+      if (n >= 0) break
+    }
+    p.num = n >= 0 ? n : p.num
+    used.add(p.num)
+  }
 }
 
 /** "#22 Cook" for play-by-play text, or just "#22" for an unnamed player. */

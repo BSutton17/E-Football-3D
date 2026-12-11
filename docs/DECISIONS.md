@@ -1443,3 +1443,34 @@ the field and stadiums.
 
 **Saved settings:** an old saved `thirdPerson` value or `camera` key is ignored. I didn't add a
 migration, because nothing reads either one.
+
+## D64: Real jersey numbers, heights and weights (user request)
+
+**The request:** "Double check that all player numbers are accurate to real life. Higgins is not 81 (he
+wears 5), and Geseki is not 87 (he wears 88)."
+
+**What was wrong:** no player had his real number. E-Football-Two's rosters carry no numbers, so every
+team wore the same slot numbers (QB 12, WR1 11, WR2 81, TE 87, …).
+
+**What I did:**
+- `scripts/port-numbers.py` reads ESPN's public roster JSON
+  (`site.api.espn.com/apis/site/v2/sports/football/nfl/teams/<abbr>/roster`, 2026 season). It writes
+  `sim/src/teams/rosterInfo.ts`: team → name → [number, height in inches, weight in lb].
+- 962 of the 1,024 named players were on their own team's roster.
+- For about 40 players who have since moved teams, I wrote the number they wore with the game's team
+  into the script by hand (for example Aaron Rodgers 8 for Pittsburgh, DeForest Buckner 99 for
+  Indianapolis).
+- Otherwise a player takes the number he wears on his new team.
+- 17 players (rookies, or players I couldn't place) have no known number. They, and the generic
+  backups, get a free number in the NFL's range for their position.
+- No two teammates share a number.
+- Checked: Higgins 5, Gesicki 88, Chase 1, Burrow 9.
+
+**Real heights and weights came with the numbers, so they're in too.** The game already used them for
+body size (render), eye height, catch reach and mass in contact, but every NFL player had the position
+default. Mass moves a few percent in collisions. The test suite didn't move.
+
+**Rejected:**
+- **Numbers from memory:** too many (1,024) to trust.
+- **Editing the generated nfl.ts:** it is regenerated from E-Football-Two. A separate generated table
+  keeps the two sources apart.
