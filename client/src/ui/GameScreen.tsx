@@ -185,6 +185,10 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
       // (pre-snap, menus) is not a pause.
       if (!isLocked && !input.takeReleasing() && !touch && input.wantLock) setPaused(true)
     }
+    // Clicking away to another window pauses the game (and lets go of the mouse).
+    input.onWindowBlur = () => {
+      if (!touch && runner.state.phase !== 'over') setPaused(true)
+    }
     // A click with the cursor free before the snap hikes the ball (QB).
     input.onFreeClick = () => {
       const st = runner.state
@@ -195,8 +199,17 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
       }
     }
     document.addEventListener('pointerlockchange', onLock)
+    const onHidden = () => {
+      if (document.visibilityState !== 'visible') {
+        input.releaseLock()
+        if (runner.state.phase !== 'over') setPaused(true)
+      }
+    }
+    document.addEventListener('visibilitychange', onHidden)
     return () => {
       document.removeEventListener('pointerlockchange', onLock)
+      document.removeEventListener('visibilitychange', onHidden)
+      input.onWindowBlur = () => {}
       input.detach()
     }
   }, [canvas, touch, runner])

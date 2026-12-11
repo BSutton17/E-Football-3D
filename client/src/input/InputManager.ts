@@ -99,13 +99,22 @@ export class InputManager {
 
   private onBlur = () => {
     this.down.clear()
+    // Leaving the window lets go of the mouse at once.
+    this.releaseLock()
+    this.onWindowBlur()
   }
+
+  /** Called when the window loses focus (GameScreen pauses the game). */
+  onWindowBlur: () => void = () => {}
 
   isLocked() {
     return !!this.el && document.pointerLockElement === this.el
   }
 
+  /** Only ever take the mouse while this window has focus and the tab is visible: otherwise Chrome
+   *  can trap the cursor inside the window while the user is working in another app (a user report). */
   requestLock() {
+    if (!document.hasFocus() || document.visibilityState !== 'visible') return
     if (this.el && !this.isLocked()) {
       try {
         const r = this.el.requestPointerLock() as unknown
