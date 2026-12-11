@@ -467,5 +467,8 @@ export interface GameState {
   ot: { poss: [boolean, boolean] } | null
   /** A break between periods (D78): the end-of-quarter, halftime or overtime screen is up and the game
    *  waits. `t` counts down; `age` counts up (halftime can be skipped once it's been up a moment). */
+  /** The scoreboard clock (D79). Between plays the runoff comes off `sit.clock` at once; this shows it
+   *  running down in real time, and fast after Ready, to where the snap finds it. */
+  clockShow?: number
   periodBreak?: { kind: 'quarter' | 'halftime' | 'overtime'; ended: number; t: number; age: number } | null
 }

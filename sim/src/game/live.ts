@@ -632,6 +632,14 @@ export function stepLive(s: GameState, inputs: Inputs, dt: number): void {
     else brain(s, p, dt, rng)
     if (play.result) return
   }
+  // Victory formation (D79): the QB takes a knee right after the snap and the play is over.
+  if (PLAY_BY_ID[play.call.offense]?.run?.scheme === 'kneel' && s.ball.state === 'held') {
+    const qb = carrierOf(s)
+    if (qb && qb.ai.tag === 'QB' && sinceSnap(s) > 0.45) {
+      qb.vx = qb.vz = 0
+      return endPlay(s, 'tackle', qb.z, qb.x, `${tagOf(qb)} takes a knee`)
+    }
+  }
   // Anyone on the ground (a dive, a broken tackle) slides to a stop instead of gliding on.
   for (const p of s.players) if (p.onField && p.downT > 0) groundSlide(p, dt)
   // Movement for the computer players who aren't locked in a block.

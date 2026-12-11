@@ -24,6 +24,7 @@ import { hardCount, presnapLife } from './presnap'
 import { askDecision, humanDecides } from './decisions'
 import { tagOf } from '../teams/apply'
 import { afterWhistle } from './afterplay'
+import { CLOCK, canKneelOut, endOfHalfKick, runoffFor, saveTimeForKick, timeoutCaller } from './clockplan'
 
 const DEAD_TIME = 2.6
 const HUDDLE_AUTO = 30
@@ -62,6 +63,7 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     if (kickPlay) stepKickLive(s, inputs, dt)
     else stepLive(s, inputs, dt)
     s.sit.clock = Math.max(0, s.sit.clock - dt)
+    s.clockShow = s.sit.clock
     if (s.play?.result) {
       finishPlay(s)
       holdDeadBall(s, dt)
@@ -70,6 +72,7 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
   }
   lookAround(s, inputs)
   idle(s, dt, s.humanId >= 0 ? inputs[s.humanId] : undefined)
+  tickScoreboardClock(s, dt)
   // Between periods (D78): the screen is up and everything waits (players walk off and catch their breath).
   if (s.periodBreak) {
     const b = s.periodBreak
@@ -254,10 +257,41 @@ function humanCalls(s: GameState): '' | 'offense' | 'defense' {
   return ''
 }
 
+/**
+ * The scoreboard clock between plays (D79, user request: "if a play is sped up by clicking Ready, the
+ * clock should accelerate to when the ball would have been snapped"). The huddle runoff has already
+ * come off `sit.clock`; the scoreboard runs down to it in real time, and after Ready it runs there in
+ * the moment before the snap. A new period (the clock reset) just shows.
+ */
+function tickScoreboardClock(s: GameState, dt: number): void {
+  const target = s.sit.clock
+  const shown = s.clockShow ?? target
+  if (shown <= target || s.periodBreak) {
+    s.clockShow = target
+    return
+  }
+  const fast = s.phase === 'presnap' && s.readyCountdown
+  const rate = fast ? (shown - target) / Math.max(dt, s.timer) : 1
+  s.clockShow = Math.max(target, shown - rate * dt)
+}
+
 function startHuddle(s: GameState): void {
   s.phase = 'huddle'
   s.phaseT = 0
   if (s.pending) return startSpecial(s)
+  // The half is about to end and he's in range: kick it now, whatever the down (D79).
+  if (endOfHalfKick(s)) {
+    if (humanDecides(s, s.sit.possession)) {
+      const fgDist = 100 - s.sit.yardLine + 17
+      askDecision(s, {
+        kind: 'fourth', team: s.sit.possession, title: `${Math.ceil(s.sit.clock)} seconds left: your call`,
+        detail: 'Coach says: kick the field goal now.',
+        options: [{ id: 'fg', label: `Field goal (${fgDist} yards)` }, { id: 'go', label: 'Run one more play' }], coach: 'fg',
+      })
+      return
+    }
+    return kickPlay(s, 'fg', s.sit.possession)
+  }
   if (s.sit.down === 4) {
     const choice = fourthDown(s)
     if (humanDecides(s, s.sit.possession)) {
@@ -280,6 +314,9 @@ function callPlays(s: GameState): void {
   s.awaitingCall = humanCalls(s)
   s.timer = HUDDLE_AUTO
   fillCalls(s, false)
+  // Victory formation: the coach kneels it out when the defense can't stop the clock enough (D79).
+  const called = s.nextCall as PlayCall | null
+  if (called && s.awaitingCall !== 'offense' && canKneelOut(s, RUNOFF)) s.nextCall = { ...called, offense: 'kneel', mirror: 1 }
   const call = s.nextCall as PlayCall | null // set by fillCalls
   if (s.awaitingCall && call) {
     s.offers = {
@@ -638,7 +675,6 @@ function oobStopsClock(s: GameState): boolean {
 /** Runoff, the two-minute warning, timeouts, quarter ends, halftime, overtime and the final whistle. */
 function endOfPlayClock(s: GameState): void {
   const q = s.sit.quarter
-  const twoMin = lateSecs(s, 120)
   const half2 = q === 2 || q === 4
   // The 1 minute warning: if the clock crossed 1:00 during the play, it stops now.
   if (half2 && !s.twoMinWarned && s.sit.clock <= WARNING_AT && s.sit.clock > 0) {
@@ -658,24 +694,33 @@ function endOfPlayClock(s: GameState): void {
     }
   }
   if (s.clockRuns && s.sit.clock > 0) {
-    // Timeouts: late in a half, the team that needs time stops the clock.
-    const off = s.sit.possession
-    const def = (1 - off) as TeamId
-    const margin = s.sit.score[off] - s.sit.score[def]
-    const late = (q === 2 || q >= 4) && s.sit.clock <= twoMin * 1.6
-    const who: TeamId | null = !late ? null : margin < 0 ? off : margin >= 0 && margin <= 8 && q >= 4 ? def : null
-    if (who !== null && s.timeouts[who] > 0) {
+    // Timeouts: late in a half, the team that needs time stops the clock (D79, NFL-RULES.md §6a).
+    const who = timeoutCaller(s, RUNOFF)
+    if (who !== null) {
       s.timeouts[who]--
       s.clockRuns = false
       emit(s, 'timeout', -1, who, `Timeout, ${s.teams[who].abbr} (${s.timeouts[who]} left)`)
     }
   }
+  if (s.clockRuns && s.sit.clock > 0) {
+    // In field goal range with the half about to run out: stop it, or the kicking unit hurries on.
+    const save = saveTimeForKick(s, runoffFor(s, RUNOFF))
+    if (save === 'timeout') {
+      const who = s.sit.possession
+      s.timeouts[who]--
+      s.clockRuns = false
+      emit(s, 'timeout', -1, who, `Timeout, ${s.teams[who].abbr} (${s.timeouts[who]} left): setting up the kick`)
+    } else if (save === 'hurry') {
+      s.lastRunoff = Math.max(0, s.sit.clock - CLOCK.leaveForKick)
+      s.sit.clock -= s.lastRunoff
+      s.clockRuns = false
+      emit(s, 'message', -1, -1, 'The field goal unit hurries on')
+    }
+  }
   if (s.clockRuns) {
-    // Hurry-up when trailing late; otherwise the huddle and play clock eat ~14 s (scaled play count, D17).
-    const off = s.sit.possession
-    const trailing = s.sit.score[off] < s.sit.score[1 - off]
-    const hurry = trailing && (q === 2 || q >= 4) && s.sit.clock <= twoMin * 2
-    const runoff = hurry ? RUNOFF * 0.45 : RUNOFF
+    // Hurry-up when behind late, milking it when ahead late; otherwise the huddle and play clock eat
+    // ~14 s (scaled play count, D17).
+    const runoff = runoffFor(s, RUNOFF)
     const before = s.sit.clock
     s.sit.clock = Math.max(0, s.sit.clock - runoff)
     s.lastRunoff = before - s.sit.clock
@@ -802,7 +847,10 @@ export function callTimeout(s: GameState, team: TeamId): boolean {
   }
   if (s.sit.clock <= 0) return false
   s.timeouts[team]--
-  s.sit.clock += s.lastRunoff
+  // The clock stops where the scoreboard shows it: the part of the runoff that hadn't run yet comes back.
+  const shown = s.clockShow ?? s.sit.clock + s.lastRunoff
+  s.sit.clock = clamp(shown, s.sit.clock, s.sit.clock + s.lastRunoff)
+  s.clockShow = s.sit.clock
   s.lastRunoff = 0
   s.clockRuns = false
   emit(s, 'timeout', -1, team, `Timeout, ${s.teams[team].abbr} (${s.timeouts[team]} left)`)

@@ -1898,3 +1898,59 @@ computer-only game (and a player who walked away) should go on by itself, so it 
 - a quarter break holds the game about 5 s with no snap;
 - a halftime click before 1.5 s does nothing, and after it skips;
 - halftime ends on its own at 30 s.
+
+## D79: Ready runs the clock; the computer coaches manage the clock (user request)
+
+**The request:**
+- "If a play is sped up, either on offense or defense by clicking ready, the clock should accelerate
+  to when the ball would have been snapped."
+- "AI coaches should also understand when to chew clock and when to be in hurry up", call timeouts
+  sensibly, and kick end-of-half field goals (researched: NFL-RULES.md §6a).
+
+**The scoreboard clock:**
+- Between plays the game takes its runoff off the clock at the whistle (D17: 14 s, the huddle plus the
+  play clock), so the scoreboard used to jump.
+- Now the scoreboard (`clockShow`) runs down to that value in real time between plays. When you press
+  Ready it runs there in the moment before the snap. So waiting or pressing Ready costs the same game
+  time; Ready only gets you there sooner.
+- A timeout between plays now stops the clock where the scoreboard shows it, and the part of the
+  runoff that hadn't run yet comes back. (Before, the whole runoff came back.)
+
+**The computer coaches** (`clockplan.ts`):
+- **Hurry or milk:**
+  - Behind in the 4th quarter with ≤ 5:00 (real time, scaled to the quarter length): hurry-up,
+    0.45 × runoff. The same with ≤ 10:00 when down two scores or more.
+  - A drive before the half (≤ 2:00, past his own 35): hurry-up.
+  - Ahead in the 4th with ≤ 6:00: milk the clock, 1.35 × runoff (most of the play clock).
+- **Kneel-downs:** a new "Victory (Kneel)" play. The QB takes the snap and goes down at once.
+  - A coach kneels when (4 − down − the defense's timeouts) milked runoffs cover what's left. That's
+    the 2:00 / 1:20 / 0:40 rule for 0 / 1 / 2 timeouts, scaled.
+  - At the end of the 2nd quarter he also kneels from his own side of the field.
+  - A human QB can call it from "All plays"; the coach never picks it otherwise.
+- **End-of-half field goals:** in range (≤ 52 yd) with ≤ 10 s left, the field goal unit comes on
+  whatever the down.
+  - At the end of the game this happens only when tied or down 3 or less.
+  - A human who calls his own plays is asked ("kick now / one more play").
+  - When the runoff would run out the half on a team in range, it calls a timeout or, with none left,
+    the field goal unit hurries on with 3 s left.
+- **Timeouts** after in-bounds plays late in a half:
+  - in the 4th quarter, a trailing offense calls them;
+  - so does a defense behind by one score (≤ 8), unless the offense can already kneel it out;
+  - in the 2nd quarter, an offense driving past midfield calls them.
+
+**Measured** (24 computer games, 5-minute quarters):
+- About one kneel-down per game, at the end (there were none before).
+- 2 end-of-half field goals set up in Q2.
+- Timeouts: 1.5 per game in Q2 and 2.75 in Q4 (before: 1.8 and 2.9).
+- 107 plays per game (109 before); points unchanged within noise.
+
+**Rejected:**
+- Spiking the ball (the hurry-up runoff stands in for it).
+- Running the game clock in real time between plays. The runoff model (D17) keeps the number of plays
+  per game right with short quarters; the scoreboard now shows it as running.
+
+**Tests:**
+- clockplan.test.ts covers the decision rules.
+- clock-flow.test.ts covers the scoreboard running about 1 s per s between plays, Ready catching it
+  up before the snap, a kneel-down late with the defense out of timeouts, and the field goal unit with
+  6 s left.

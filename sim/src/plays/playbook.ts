@@ -6,7 +6,7 @@ import { FORMATIONS, type SlotRole } from './formations'
 import { ROUTE_READY, classifyPath } from './routes'
 
 export type PlayKind = 'run' | 'pass' | 'screen' | 'pa'
-export type RunScheme = 'insideZone' | 'outsideZone' | 'power' | 'counter' | 'draw' | 'dive' | 'sneak'
+export type RunScheme = 'insideZone' | 'outsideZone' | 'power' | 'counter' | 'draw' | 'dive' | 'sneak' | 'kneel'
 
 export interface RunSpec {
   carrier: 'RB' | 'QB'
@@ -79,6 +79,12 @@ export const PLAYBOOK: OffPlay[] = [
     id: 'sneak', name: 'QB Sneak', formation: 'goalLine', kind: 'run', routes: { Y: 'block', Y2: 'block', Z: 'block', FB: 'block', RB: 'block' },
     reads: [], drop: 0, run: { carrier: 'QB', scheme: 'sneak', hole: 0.4 },
     blurb: 'QB pushes behind the center. Inches.', tags: ['short', 'goalLine'],
+  },
+  {
+    // Victory formation (D79): called by the coach's clock management only, never from the menu.
+    id: 'kneel', name: 'Victory (Kneel)', formation: 'goalLine', kind: 'run', routes: { Y: 'block', Y2: 'block', Z: 'block', FB: 'block', RB: 'block' },
+    reads: [], drop: 0, run: { carrier: 'QB', scheme: 'kneel', hole: 0 },
+    blurb: 'Take the snap and take a knee. The clock runs.', tags: [],
   },
   {
     id: 'izPistol', name: 'Pistol Inside Zone', formation: 'pistol', kind: 'run', routes: { X: 'block', SL: 'block', Z: 'block', Y: 'block' },

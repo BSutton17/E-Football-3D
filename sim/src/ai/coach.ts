@@ -51,6 +51,7 @@ function offenseWeights(s: GameState, pass: boolean): [OffPlay, number][] {
     const isPass = play.kind !== 'run'
     if (isPass !== pass) continue
     let w = 1
+    if (play.id === 'kneel') continue // only the clock plan calls it (D79)
     if (play.id === 'sneak') w = short && distance <= 1 && (down >= 3 || goal) ? 3 : 0
     if (play.id === 'diveGoal') w = goal || (short && down >= 3) ? 3 : 0.15
     if (play.tags.includes('goalLine') && !goal && !short) w *= 0.1

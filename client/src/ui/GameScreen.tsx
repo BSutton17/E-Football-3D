@@ -453,7 +453,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
         <b>{sit.score[0]}</b>
         <span className="sb-team" style={{ background: TEAM_COLORS[1].helmet }}>{TEAM_COLORS[1].name}{off === 1 ? ' ●' : ''}</span>
         <b>{sit.score[1]}</b>
-        <span className="sb-q">{sit.quarter > 4 ? 'OT' : `Q${sit.quarter}`} {clock(sit.clock)}</span>
+        <span className="sb-q">{sit.quarter > 4 ? 'OT' : `Q${sit.quarter}`} {clock(s.clockShow ?? sit.clock)}</span>
         <span className="sb-dd">{special ? SPECIAL_LABEL[special] : `${ord} & ${goal ? 'Goal' : sit.distance}`}</span>
         <span className="sb-on">{special === 'kickoff' || special === 'onside' ? '' : ballOn(s)}</span>
         <span className="sb-to" title="Timeouts left">
