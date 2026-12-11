@@ -1482,3 +1482,27 @@ default. Mass moves a few percent in collisions. The test suite didn't move.
 **What I did:** removed the trim-colored ridge over the top of every helmet. Helmets are one solid color
 for now, and it's one draw call fewer. Real helmet designs (stripes where a team really has them, shells,
 masks) come with the uniforms work, from the user's reference images.
+
+## D66: The offense is always in its stance (user request; replaces D60's "loose" offense)
+
+**The request:** the OL, TE, RB and WR should always be in their ready stance, even before everyone is
+ready. Better still, wait 1–3 s, then each player gets into his stance on his own.
+
+**What I did:**
+- Every offensive player but the QB gets a personal "down" time between 1 and 3 s into the presnap,
+  from a per-player trait, so they drop one by one.
+- Before that he does the short walk-up routine:
+  - linemen: hands on knees, a look down the line, now and then a point at a linebacker;
+  - the center: the Mike point;
+  - receivers: a check with the official;
+  - backs: standing behind the QB.
+- After that he holds his stance (3-point, 2-point or hands on knees, as in D41) until the snap, even
+  when a computer snap waits 6–14 s on a human defense.
+- Set receivers and backs keep only a tiny head movement.
+
+**The QB keeps D60's waiting routine** (surveying, pointing, signals, a clap). The QB is the one player
+who really does move around before the snap, and it keeps a long wait from looking frozen.
+
+**Rejected:** timing the 1–3 s from when each player reaches his spot. Most players arrive at about the
+same moment the presnap starts, and anyone who arrives late goes straight into his stance, which reads
+fine.

@@ -18,7 +18,7 @@ Ticked when it's built and verified, with its decision number.
 - [x] Disable third person (first person only): D63
 - [x] Player numbers accurate to real life (Higgins 5, Gesicki 88; check all): D64, plus real heights and weights
 - [x] Remove the helmet stripe ("mohawk"): D65
-- [ ] Offense always in a ready stance: each man gets down on his own 1–3 s after lining up
+- [x] Offense always in a ready stance: each man gets down on his own 1–3 s after lining up: D66
 - [ ] Defense can sprint before the snap
 - [ ] After the whistle players coast, slow down and walk, instead of freezing
 - [ ] Pass-target icons show the actual key bound to each slot (computer)

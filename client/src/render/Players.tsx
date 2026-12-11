@@ -241,12 +241,14 @@ function presnapPose(s: GameState, p: Player, t: number, psT: number, until: num
   tgt[F.spread] = 0.06 + (trait(p, 4) - 0.5) * 0.05
   const mike = s.players.find((q) => q.onField && q.team !== s.sit.possession && q.ai.tag === 'MIKE')
   if (onOff) {
-    const setAt = 1.5 + trait(p, 1) * 0.9
-    // A computer snap with time to spare (a human on defense, 6–14 s): the offense stays loose, talks
-    // and points, and only gets set in the last couple of seconds. A human QB snaps when he likes, so
-    // then they set on their own rhythm.
-    const set = until === Infinity ? psT > setAt : until < 2.0 + trait(p, 1) * 0.7
-    const loose = !set && until !== Infinity && until > 2.0
+    // D66: everyone but the QB gets down on his own, 1–3 s after the presnap starts, and stays in his
+    // stance until the snap however long the wait. Before that: the walk-up routine (linemen talk and
+    // point, receivers check with the official, backs stand behind the QB).
+    // The QB is the one who keeps living while a computer snap waits on a human defense (6–14 s): he
+    // surveys, points and signals, and gets set in the last couple of seconds.
+    const isQb = tag === 'QB'
+    const set = isQb ? (until === Infinity ? psT > 1.5 + trait(p, 1) * 0.9 : until < 2.0 + trait(p, 1) * 0.7) : psT > 1 + trait(p, 1) * 2
+    const loose = isQb && !set && until !== Infinity && until > 2.0
     // Each man's own talk cycle: look at a neighbour, point at a defender, eyes front.
     const cyc = (t * (0.22 + trait(p, 8) * 0.12) + trait(p, 9)) % 1
     const defs = s.players.filter((q) => q.onField && q.team !== s.sit.possession && (q.pos === 'LB' || q.pos === 'S'))
@@ -254,12 +256,12 @@ function presnapPose(s: GameState, p: Player, t: number, psT: number, until: num
     const kind = play ? PLAY_BY_ID[play.call.offense]?.kind : undefined
     const longPass = s.sit.distance >= 15 || (s.sit.down >= 3 && s.sit.distance >= 7)
     if (tag === 'OL2') {
-      if (!set && ((psT < 1.3 && trait(p, 5) < 0.6) || (loose && cyc < 0.3)) && mike) {
-        // The center makes the Mike point before he takes the ball (and again while they wait).
+      if (!set && (psT < 1.3 || cyc < 0.3) && trait(p, 5) < 0.6 && mike) {
+        // The center makes the Mike point before he takes the ball.
         stance(0.86, 0.5, 0.25, 0.05)
         arms(0.5, 0.3, 0.5, 0.3)
         lookAt(p, mike.x, mike.z, true)
-      } else if (loose) {
+      } else if (!set) {
         // Over the ball, hands on his knees, talking to the guards.
         stance(0.84, 0.62, 0.2, 0.08)
         tgt[F.knees] = 1
@@ -272,18 +274,16 @@ function presnapPose(s: GameState, p: Player, t: number, psT: number, until: num
     } else if (tag.startsWith('OL') || (p.pos === 'TE' && Math.abs(p.x - ballX) < 8)) {
       const tackle = tag === 'OL0' || tag === 'OL4'
       const twoPoint = p.pos !== 'TE' && longPass && (tackle || trait(p, 2) < 0.3)
-      if (psT < 0.6 + trait(p, 3) * 0.6 || loose) {
-        // Walked up: hands on the knees until the "down" call. While they wait, linemen talk: a look
-        // down the line to the next man, now and then a point at a linebacker (who's got whom).
+      if (!set) {
+        // Walked up: hands on the knees until he gets down. Meanwhile linemen talk: a look down the
+        // line to the next man, now and then a point at a linebacker (who's got whom).
         stance(0.84, 0.62, 0.2, 0.08)
         tgt[F.knees] = 1
-        if (loose) {
-          if (cyc < 0.3) tgt[F.head] = (p.x - ballX) * leftSign > 0 ? -0.85 : 0.85
-          else if (cyc < 0.42 && pointAt && trait(p, 12) < 0.7) {
-            lookAt(p, pointAt.x, pointAt.z, true)
-            tgt[F.knees] = 0.5
-          } else tgt[F.head] = 0.15 * Math.sin(t * 0.6 + p.id)
-        }
+        if (cyc < 0.3) tgt[F.head] = (p.x - ballX) * leftSign > 0 ? -0.85 : 0.85
+        else if (cyc < 0.42 && pointAt && trait(p, 12) < 0.7) {
+          lookAt(p, pointAt.x, pointAt.z, true)
+          tgt[F.knees] = 0.5
+        } else tgt[F.head] = 0.15 * Math.sin(t * 0.6 + p.id)
       } else if (twoPoint) {
         // Obvious pass: a 2-point, sitting back, hands loaded.
         stance(0.82, 0.5, 0.42, 0.0)
@@ -331,13 +331,13 @@ function presnapPose(s: GameState, p: Player, t: number, psT: number, until: num
       // Point out the Mike, then eyes to both safeties until the snap.
       if (psT < 1.2 && mike) lookAt(p, mike.x, mike.z, !under)
       else if (!set && !loose) tgt[F.head] = Math.sin(t * 1.1 + p.id) * 0.55
-    } else if (p.pos === 'FB' && depth > 4 && Math.abs(p.x - ballX) < 1.5) {
+    } else if (set && p.pos === 'FB' && depth > 4 && Math.abs(p.x - ballX) < 1.5) {
       // An I-formation fullback: a 3-point "down" stance.
       stance(0.66, 1.2, 0.9, 0.6)
       arms(0.6, 0.8, 0.3, 0.05, 0.12, 0.08)
     } else if (p.pos === 'RB' || p.pos === 'FB') {
-      if (loose) {
-        // Standing behind the QB while he makes the calls.
+      if (!set) {
+        // Standing behind the QB while he makes the calls, looking the defense over.
         stance(0.97, 0.12, 0.1, -0.05)
         arms(0.2, 0.4, 0.2, 0.4)
       } else if (trait(p, 2) < 0.65) {
@@ -349,10 +349,11 @@ function presnapPose(s: GameState, p: Player, t: number, psT: number, until: num
         arms(0.35, 0.55, 0.35, 0.55)
       }
       if (!set) tgt[F.head] = Math.sin(t * 0.8 + p.id * 2) * 0.4
+      else tgt[F.head] = 0.12 * Math.sin(t * 0.5 + p.id)
     } else {
       // Receivers: check with the official first (on the line: point to the sideline; off it: an arm
       // back), then sink into a 2-point stagger.
-      if (psT < 0.5 + trait(p, 3) * 0.9 || loose) {
+      if (!set) {
         stance(0.97, 0.12, 0.1, -0.05)
         arms(0.2, 0.3, 0.2, 0.3)
         const sideX = p.x < FIELD_W / 2 ? -5 : FIELD_W + 5
@@ -361,11 +362,6 @@ function presnapPose(s: GameState, p: Player, t: number, psT: number, until: num
           tgt[F.tR] = -0.6
           tgt[F.elR] = 0.1
         }
-        // Waiting: some put their hands on their hips, eyes to the sideline for the call.
-        if (loose && psT > 1.6) {
-          if (trait(p, 14) < 0.45) arms(0.1, 1.9, 0.1, 1.9, 0.6, 0.6)
-          tgt[F.head] = Math.sin(t * 0.4 + p.id * 1.7) * 0.9
-        }
       } else {
         // The 2-point stagger: arms hang relaxed, a little bend, hands by the thighs (not up).
         stance(0.88 + (trait(p, 6) - 0.5) * 0.06, 0.42 + (trait(p, 7) - 0.5) * 0.12, 0.42, -0.32)
@@ -373,7 +369,8 @@ function presnapPose(s: GameState, p: Player, t: number, psT: number, until: num
         // Most put the inside foot up; some the outside.
         const upLeft = trait(p, 2) < 0.65 ? !outsideIsLeft : outsideIsLeft
         if (!upLeft) mirrorPose()
-        if (!set) tgt[F.head] = 0.25 * Math.sin(t * 0.9 + p.id) - 0.2
+        // Eyes in, on the ball, with the odd glance downfield.
+        tgt[F.head] = 0.12 * Math.sin(t * 0.5 + p.id) - 0.2
       }
     }
     tgt[F.lean] += breathe
