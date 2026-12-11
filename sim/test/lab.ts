@@ -18,7 +18,14 @@ export interface PlayRow {
   airYdsAtCatch: number
 }
 
-export function runPlays(seed: number, n: number, opts: { forceOff?: string; forceDef?: string; maxTicks?: number } = {}): { rows: PlayRow[]; s: GameState } {
+export interface KickRow {
+  kind: string
+  outcome: string
+  reason: string
+}
+
+export function runPlays(seed: number, n: number, opts: { forceOff?: string; forceDef?: string; maxTicks?: number } = {}): { rows: PlayRow[]; s: GameState; kicks: KickRow[] } {
+  const kicks: KickRow[] = []
   const s = newGame({ seed, human: null, quarterSeconds: 100000 })
   s.strict = true
   const rows: PlayRow[] = []
@@ -40,6 +47,15 @@ export function runPlays(seed: number, n: number, opts: { forceOff?: string; for
       ticksInPlay++
       if (ticksInPlay > (opts.maxTicks ?? 60 * 25)) throw new Error(`play never ended: ${s.play?.call.offense} vs ${s.play?.call.defense}`)
     }
+    if (before === 'live' && s.phase !== 'live' && s.play && s.play.special !== '' && s.play.special !== 'two') {
+      // Kicks aren't scrimmage plays: keep them out of the offensive numbers.
+      kicks.push({ kind: s.play.special, outcome: s.play.kickOutcome || s.play.result, reason: s.play.reason })
+      evs = []
+      catchAt = NaN
+      ticksInPlay = 0
+      if (s.over) break
+      continue
+    }
     if (before === 'live' && s.phase !== 'live') {
       const p = s.play!
       lastPlay = p
@@ -54,7 +70,7 @@ export function runPlays(seed: number, n: number, opts: { forceOff?: string; for
     if (s.over) break
   }
   void lastPlay
-  return { rows, s }
+  return { rows, s, kicks }
 }
 
 const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0)

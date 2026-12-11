@@ -11,6 +11,95 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-10 ~23:55: Tuning pass and M4 (a full game) mostly done. End of this autonomous run.
+
+### What was built since the M3 entry
+
+- **Engine tuning** (commit a3f7edc):
+  - QB misreads that scale with awareness and pressure, which is where interceptions now come from.
+  - Defenders aim at the ball's high point.
+  - Cover 3 "seam carry" by the hook and curl defenders.
+  - Deep defenders keep their cushion against the receiver's projected depth.
+  - Block sheds build over time in the block, so there are no instant sacks.
+  - Linebackers flow with the back's first step.
+  - Pullers attack their man early.
+  - **Screens work now:**
+    - WR screens are thrown on time.
+    - On HB screens the linemen first run to "convoy" spots.
+    - Tests require both screens to gain yards.
+  - **Lab bug fixed:** it counted interceptions as 0 because an intercepted play ends as a "tackle".
+  - **Fixed:** interceptors and returners ran toward their own goal.
+- **Special teams are real plays** (`sim/src/game/kicks.ts`, D20):
+  - Dynamic kickoffs with returns.
+  - Punts with gunners, jammers, fair catches, touchbacks, downed balls and muffs.
+  - Field goals and extra points that must physically clear the bar between the uprights, plus blocks.
+  - Onside kicks late, and a free kick after a safety.
+  - The extra point is snapped at the 15. The two-point try is a real play from the 2, called by a human
+    QB like any other.
+- **Clock** (D21):
+  - Stops on incompletions, turnovers and scores; out of bounds stops it late in a half.
+  - A two-minute warning.
+  - Coach timeouts, three per half, shown as dots on the scorebug.
+  - Hurry-up runoff when trailing late.
+  - Regular-season overtime: both teams get the ball and the game can end tied.
+  - All thresholds scale with the quarter length.
+- **Penalties** (`sim/src/game/penalties.ts`, D22): holding, defensive pass interference, intentional
+  grounding, false start, offside and delay of game, with the computer accepting or declining.
+- **Client:**
+  - Scorebug labels for kicks (Kickoff, Punt, Field goal, Extra point, 2-pt try), "OT", and timeout dots.
+  - Toasts for scores, timeouts and flags.
+  - A final box score: first downs, passing, rushing, total yards, sacks, INTs, field goals, punts,
+    penalties.
+  - Dev URL params: `&team=1` (start on defense) and `&qs=20` (20-second quarters).
+
+### How it was checked
+
+- `npm run typecheck` passes, **78 tests pass**, and `npm run build` passes. New tests:
+  - **kicks.test.ts:** extra points are good more than 82% of the time; a 55-yard field goal makes 20–80%;
+    punts from the 25 travel 28–55 yards; kickoffs always end.
+  - **full-game.test.ts:** 4 complete computer-vs-computer games reach the final whistle with 60–220
+    snaps; both teams score in at least 3 of 4; there are punts and field goal tries; kickoffs get
+    returned.
+  - Screen and interception-rate tests.
+- **Full games** at seeds 1–4: 3-21, 20-10, 17-10 and 27-7. About 90 snaps a game, 4–7 punts and 3–8
+  penalties per team, and field goals made and missed.
+- **6-seed scrimmage lab, before penalties:**
+
+  | Yards/play | Run YPC | Comp % | Yards/att | Sack % | INT % |
+  |---|---|---|---|---|---|
+  | 5.35 | 3.15 | 53.5 | 7.8 | 7.6 | 1.2 |
+
+  The NFL is about 5.3 yards per play, 4.3 YPC, 65% completions, 7 yards per attempt, a 6.5% sack rate
+  and 2.3% interceptions.
+- **Screenshots I looked at** (`test-results/m3`, `test-results/m4`):
+  - **QB:** the play-call screen (desktop and phone), dropback with icons 1–5 and the phone pass buttons,
+    and the throw and its result.
+  - **CB on defense** (desktop and phone), facing his man.
+  - **The opening kickoff** from the broadcast camera, on desktop and phone.
+  - **The final box score on desktop:** a 0-0 overtime tie in a 10-second-quarter test game. That shot
+    showed the scorebug still saying "Kickoff" after the final, which is now fixed.
+  - The phone final-screen shot was still running when I wrote this; see the end of this entry.
+
+### Known weak spots and not built
+
+- **Completion rate is low (about 54%) and runs are a little weak (about 3.2 YPC).** Draws (about 0.6) and
+  counters (about 1.5) are still poor. Four verticals is still the best call (about 15 yards a play).
+- **The human doesn't play special teams** (watches from the TV camera) and has **no timeout button** and
+  no accept/decline prompt. The coach decides every 4th down, even with a human QB.
+- **No fumbles.** No roughing or offensive PI.
+- **The two-minute offense is simple:** a faster runoff and timeouts. There's no spiking and no deliberate
+  running out of bounds.
+- **Kickoff returns are rarely long.** I didn't measure kick-return averages carefully.
+- **Not checked:** a real phone (touch and frame rate), real mouse pointer lock, and a full-length 5-minute
+  quarter game played by a human in the browser (only computer games were played to the end headlessly).
+
+### What comes next
+
+1. Finish M4: a human timeout key and touch button, the human accept/decline prompt, and letting a human
+   QB choose on 4th down.
+2. Tune completions and the run game.
+3. M5: position-specific play, including returner and gunner for the human.
+
 ## 2026-12-10 ~20:40: M2 (ball) and M3 (11 on 11 with game flow), done with known weak spots
 
 - **What was built:**

@@ -7,7 +7,8 @@ import { emit } from '../events'
 import { applyHumanMovement } from '../human'
 import { clamp, hypot2 } from '../math'
 import { applyThrowError, armSpeed, launchBall, predictArrival, releasePoint, throwErrorSd, flyBall } from '../physics/ball'
-import { findContact, looksAt, resolveContact } from '../physics/catch'
+import { catchFactors, findContact, looksAt, resolveContact } from '../physics/catch'
+import { flag } from './penalties'
 import { startBlocks, updateBlocks, release } from '../physics/engage'
 import { endMove, faceToward, faceVelocity, integrate, locomote, tickMoves, tickStamina } from '../physics/locomotion'
 import { inTackleRange, resolveTackle } from '../physics/tackle'
@@ -95,6 +96,8 @@ function throwAway(s: GameState, p: Player, rng: RngState): void {
   const k = (1 - Math.exp(-BALL.DRAG * T)) / BALL.DRAG
   const g = GRAVITY / BALL.DRAG
   const v = { vx: (tx - from.x) / k, vz: (tz - from.z) / k, vy: (1.2 - from.y + g * T) / k - g }
+  // From inside the tackle box it's intentional grounding (if the officials see it that way).
+  if (Math.abs(p.x - s.sit.ballX) < 4 && chance(rng, 0.6)) flag(s, 'grounding', p.team, p.z, p.id)
   executeThrow(s, p, v, -1, rng)
   emit(s, 'message', p.id, -1, 'Thrown away')
 }
@@ -166,7 +169,7 @@ function brain(s: GameState, p: Player, dt: number, rng: RngState): void {
   const c = carrierOf(s)
   if (p.team !== s.sit.possession) return thinkDefender(s, p)
   if (c === p && p.ai.role !== 'qb') {
-    const behind = (p.z - play.losZ) * play.dir < 0.5
+    const behind = p.team === s.sit.possession && (p.z - play.losZ) * play.dir < 0.5
     return thinkCarrier(s, p, dt, rng, behind ? holeX(s) : null)
   }
   // Interception return: the offense chases the ball.
@@ -237,7 +240,7 @@ function brain(s: GameState, p: Player, dt: number, rng: RngState): void {
 // ── Bodies ───────────────────────────────────────────────────────────────────────────────────────
 
 /** Push overlapping bodies apart (by mass), so players can't run through each other. */
-function separate(s: GameState): void {
+export function separate(s: GameState): void {
   const ps = s.players.filter((p) => p.onField && p.downT <= 0 && p.y < 0.5)
   const minD = BODY.RADIUS * 2 - 0.05
   for (let i = 0; i < ps.length; i++) {
@@ -264,7 +267,7 @@ function separate(s: GameState): void {
 
 // ── The ball ─────────────────────────────────────────────────────────────────────────────────────
 
-function carryBall(s: GameState, c: Player): void {
+export function carryBall(s: GameState, c: Player): void {
   const b = s.ball
   b.x = c.x + Math.sin(c.yaw) * 0.22
   b.z = c.z + Math.cos(c.yaw) * 0.22
@@ -304,6 +307,14 @@ function updateBall(s: GameState, dt: number, rng: RngState): void {
   const onField = s.players.filter((p) => p.onField)
   const c = findContact(b, p0, onField)
   if (c) {
+    // Pass interference: a defender draped on the intended receiver as the ball gets there.
+    if (b.forwardPass && c.p.id === b.intended && c.p.team === s.sit.possession) {
+      const contest = catchFactors(b, c, onField).contest
+      if (contest < 0.8 && chance(rng, (1 - contest) * 0.2)) {
+        const d = onField.filter((q) => q.team !== c.p.team).reduce((a, q) => (hypot2(q.x - c.x, q.z - c.z) < hypot2(a.x - c.x, a.z - c.z) ? q : a))
+        flag(s, 'dpi', d.team, c.z, d.id)
+      }
+    }
     const out = resolveContact(b, c, onField, rng)
     if (out === 'caught') {
       const p = c.p
@@ -367,7 +378,7 @@ function handoff(s: GameState): void {
   }
 }
 
-function tackles(s: GameState, inputs: Inputs, rng: RngState): void {
+export function tackles(s: GameState, inputs: Inputs, rng: RngState): void {
   const play = s.play!
   const c = carrierOf(s)
   if (!c || c.downT > 0) return
@@ -435,7 +446,7 @@ export function endPlay(s: GameState, result: NonNullable<GameState['play']>['re
   emit(s, 'whistle', -1, -1, reason)
 }
 
-function whistles(s: GameState): void {
+export function whistles(s: GameState): void {
   const play = s.play!
   const c = carrierOf(s)
   if (!c) return

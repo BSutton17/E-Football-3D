@@ -84,6 +84,7 @@ export interface AiState {
 
 export type Role =
   | 'idle'
+  | 'special' // special teams (kicks.ts brains)
   | 'qb' // the passer
   | 'runner' // ball carrier on a designed run (before the handoff)
   | 'route' // pass route
@@ -186,7 +187,7 @@ export interface GameEvent {
   kind:
     | 'snap' | 'throw' | 'catch' | 'int' | 'drop' | 'deflect' | 'incomplete' | 'tackle' | 'brokenTackle'
     | 'sack' | 'td' | 'safety' | 'firstDown' | 'turnover' | 'outOfBounds' | 'handoff' | 'juke' | 'spin'
-    | 'whistle' | 'sub' | 'message' | 'hit'
+    | 'whistle' | 'sub' | 'message' | 'hit' | 'kick' | 'bounce' | 'score' | 'timeout' | 'penalty'
   /** Main player involved, −1 none. */
   a: number
   /** Second player involved, −1 none. */
@@ -212,7 +213,7 @@ export interface PlayState {
   progressZ: number
   passThrown: boolean
   /** Set when the play ends. */
-  result: '' | 'tackle' | 'incomplete' | 'td' | 'safety' | 'outOfBounds' | 'int' | 'sack' | 'turnover'
+  result: '' | 'tackle' | 'incomplete' | 'td' | 'safety' | 'outOfBounds' | 'int' | 'sack' | 'turnover' | 'kick'
   /** Yards gained (offense-relative), filled when the play ends. TDs count to the goal line. */
   yards: number
   isRun: boolean
@@ -240,7 +241,43 @@ export interface PlayState {
   scramble: boolean
   /** Seed for this play's perception noise (the QB's misreads), drawn once at line-up. */
   noise: number
+  /** Special teams: '' for a normal scrimmage play. A 'two' is a two-point try (a normal play). */
+  special: Special
+  /** Team doing the blocking (the offense, or the receiving team on a kick return). */
+  blockTeam?: TeamId
+  /** Kicks: when the ball was kicked (s after snap, −1 not yet), how it ended, and fair-catch call. */
+  kickT: number
+  kickOutcome: KickOutcome
+  fairCatch: boolean
+  /** Penalty flags thrown during the play. */
+  flags: Flag[]
+  /** Already flagged for delay of game at this line-up (the next snap comes automatically). */
+  delayed?: boolean
 }
+
+export type FlagKind = 'hold' | 'dpi' | 'grounding' | 'falseStart' | 'offside' | 'delay'
+export interface Flag {
+  kind: FlagKind
+  /** The team that fouled. */
+  team: TeamId
+  /** Where it happened (absolute z), for spot fouls. */
+  spotZ: number
+  by: number
+}
+
+export type Special = '' | 'punt' | 'fg' | 'xp' | 'kickoff' | 'onside' | 'two'
+export type KickOutcome =
+  | ''
+  | 'return' // the returner was tackled / went out: receiving team's ball there
+  | 'touchback'
+  | 'downed' // the ball came to rest untouched (or the kicking team downed it)
+  | 'fairCatch'
+  | 'outOfBounds'
+  | 'short' // kickoff short of the landing zone
+  | 'good'
+  | 'noGood'
+  | 'blocked'
+  | 'kickingRecovers' // muffed punt / onside kick recovered by the kicking team
 
 export interface Situation {
   possession: TeamId
@@ -282,6 +319,12 @@ export interface GameStats {
   sacks: [number, number]
   ints: [number, number]
   tds: [number, number]
+  fgAtt: [number, number]
+  fgMade: [number, number]
+  punts: [number, number]
+  firstDowns: [number, number]
+  penalties: [number, number]
+  penaltyYds: [number, number]
 }
 
 export interface GameState {
@@ -319,4 +362,14 @@ export interface GameState {
   recentCalls: [string[], string[]]
   /** Dev/test switch: computer players' exceptions throw (always on in tests). */
   strict: boolean
+  /** What happens at the next huddle instead of a scrimmage down: a kickoff, a free kick, or the try. */
+  pending: { kind: 'kickoff' | 'safetyKick' | 'try'; team: TeamId } | null
+  /** The next snap is a two-point try (a normal play from the 2). */
+  twoPoint: boolean
+  /** Timeouts left this half, per team. */
+  timeouts: [number, number]
+  /** The two-minute warning has been given this half. */
+  twoMinWarned: boolean
+  /** Overtime: which teams have had the ball (both must, unless a safety ends it). */
+  ot: { poss: [boolean, boolean] } | null
 }

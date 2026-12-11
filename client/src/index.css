@@ -195,3 +195,11 @@ button { font: inherit; color: inherit; }
 
 .radar { position: fixed; right: 10px; top: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.25); z-index: 3; }
 @media (max-height: 430px) { .radar { width: 120px; height: 96px; right: max(8px, env(safe-area-inset-right)); top: 6px; } }
+
+/* Timeouts left on the scorebug, and the final box score. */
+.sb-to { display: flex; flex-direction: column; gap: 0; font-size: 8px; line-height: 9px; letter-spacing: 1px; color: #ffd84d; }
+.sb-to i { font-style: normal; min-height: 9px; }
+table.box { margin: 10px auto 14px; border-collapse: collapse; font-size: 14px; min-width: 300px; }
+table.box th, table.box td { padding: 4px 10px; text-align: right; border-bottom: 1px solid rgba(255,255,255,0.12); }
+table.box td:first-child { text-align: left; opacity: 0.8; }
+@media (max-height: 420px) { table.box { font-size: 11px; margin: 4px auto 8px; } table.box th, table.box td { padding: 2px 8px; } }

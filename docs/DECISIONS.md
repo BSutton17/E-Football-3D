@@ -213,3 +213,59 @@ coverage), and a fixed timer per read (QBs held the ball and sack rates swung be
 At each new presnap, your view snaps to face the way your team attacks. On offense that's downfield; on
 defense it's at the offense. Looking at your own player's body yaw put defenders' cameras sideways.
 
+## D20: Special teams are real plays; the human watches them for now
+
+**Status:** proposed (agent).
+
+Punts, field goals, extra points and kickoffs are live plays in `sim/src/game/kicks.ts`. They use the
+same ball flight, catching, blocking and tackling as a pass play.
+- **Kickoffs** use the 2025 dynamic alignment and its results: an end-zone catch is a touchback to the 35,
+  short of the 20 goes to the 40, and out of bounds goes to the 40.
+- **Punts** have gunners, jammers, fair catches, touchbacks, downed balls and muffs.
+- **Field goals** are good only if the ball physically passes between the uprights above the bar.
+
+Simplifications:
+- **The human doesn't play on special teams yet.** They watch from the broadcast camera. Playing returner
+  or gunner is planned for M5.
+- **Kickoff fair catches aren't modelled.** The research marks that rule as unverified.
+- **Onside kicks use the coach's rule:** trailing by 1–16 late in the 4th quarter. There's no human onside
+  menu yet.
+- **A blocked kick goes to the receiving team at the spot.** There's no scramble for a loose blocked ball.
+- **Two-point tries:** the coach goes for two late, from a simplified chart (margin after the TD of −2, −5,
+  −9, −10, −12, +1 or +5). A human QB calls the two-point play like any other.
+
+**Rejected:** keeping kicks as dice rolls. The user wants real physics in this game, and a kick returned
+by real players makes good first-person play later.
+
+## D21: Clock times scale with the quarter length
+
+**Status:** proposed (agent).
+
+With 5-minute quarters, the real NFL thresholds would cover half the game. So the two-minute warning,
+"out of bounds stops the clock late in a half" (the last 2:00 of the 1st half, the last 5:00 of the 2nd),
+hurry-up and timeout usage are scaled by quarter length ÷ 15 min. That makes the two-minute warning 0:40
+in a 5-minute quarter (`lateSecs` in flow.ts, never below 20 s).
+- The coach calls timeouts late when they help: the trailing offense, or a defense that's ahead by 0–8 in
+  the 4th quarter.
+- Overtime is one period of quarter × 10/15 with 2 timeouts each. Both teams get the ball unless the first
+  drive ends in a safety. It can end tied.
+
+## D22: Penalties come from what happens on the field, and the computer accepts or declines them
+
+**Status:** proposed (agent).
+
+- **Holding:** when a blocker is beaten, he sometimes grabs instead of letting go (3.5% of sheds on
+  passes, 2% on runs). The flag flies and his man stays held.
+- **Defensive pass interference:** comes from the catch contest. The closer a defender is to the intended
+  receiver when the ball arrives, the likelier the flag. It's a spot foul and an automatic first down; in
+  the end zone the ball goes to the 1.
+- **Intentional grounding:** a throwaway from inside the tackle box is flagged 60% of the time. Loss of
+  down, plus 10 yards or the spot, whichever is worse.
+- **Pre-snap fouls:** false start (0.7%) and offside (0.6%) are random. Delay of game is called when a
+  human QB doesn't hike within 25 s. The snap then comes on its own 3 s later.
+- **Accept or decline:** the fouled team keeps whichever outcome is better in yards and downs. Offsetting
+  fouls replay the down. Half-the-distance is enforced.
+- **Not built:** the human accept/decline prompt, roughing, illegal contact, offensive PI and the
+  10-second runoff. The computer's yards-and-downs comparison stands in for an expected-points model.
+- **Tuning:** a full game averages about 4–6 penalties per team (NFL about 6).
+

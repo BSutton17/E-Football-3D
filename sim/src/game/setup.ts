@@ -16,7 +16,7 @@ import { ROUTE_LABEL, ROUTE_READY, buildRoute } from '../plays/routes'
 
 const OFF_ROSTER: [Pos, number][] = [
   ['QB', 12], ['RB', 22], ['RB', 28], ['FB', 44], ['WR', 11], ['WR', 81], ['WR', 13], ['WR', 84], ['TE', 87], ['TE', 88],
-  ['T', 72], ['G', 66], ['C', 60], ['G', 64], ['T', 77],
+  ['T', 72], ['G', 66], ['C', 60], ['G', 64], ['T', 77], ['K', 3], ['P', 5],
 ]
 const DEF_ROSTER: [Pos, number][] = [
   ['DE', 91], ['DE', 97], ['DE', 94], ['DT', 93], ['DT', 98], ['DT', 99], ['LB', 54], ['LB', 52], ['LB', 56], ['LB', 58],
@@ -46,6 +46,8 @@ export function newGame(opts: NewGameOptions): GameState {
   s.quarterLen = s.sit.clock
   s.sit.yardLine = RULES.DRIVE_START
   s.sit.ballX = FIELD.CENTER_X
+  // The opening kickoff: the team that gets the ball first receives.
+  s.pending = { kind: 'kickoff', team: (1 - s.firstPossession) as TeamId }
   for (const team of [0, 1] as TeamId[]) {
     for (const [unit, roster] of [['O', OFF_ROSTER], ['D', DEF_ROSTER]] as [Unit, [Pos, number][]][]) {
       const seen: Record<string, number> = {}
@@ -87,13 +89,13 @@ export function humanPlayer(s: GameState, unit: Unit): Player | undefined {
 
 // ── Lining up a play ─────────────────────────────────────────────────────────────────────────────
 
-interface Need {
+export interface Need {
   pos: Pos
   tag: string
 }
 
 /** Fill a list of position needs from a unit, preferring the human and rested starters. */
-function pickPlayers(s: GameState, team: TeamId, unit: Unit, needs: Need[], humanTag: string | null): Map<Need, Player> {
+export function pickPlayers(s: GameState, team: TeamId, unit: Unit, needs: Need[], humanTag: string | null): Map<Need, Player> {
   const pool = s.players.filter((p) => p.team === team && p.unit === unit)
   const used = new Set<number>()
   const out = new Map<Need, Player>()
@@ -131,7 +133,7 @@ function similar(a: Pos, b: Pos): boolean {
   return groups.some((g) => g.includes(a) && g.includes(b))
 }
 
-function resetForPlay(p: Player): void {
+export function resetForPlay(p: Player): void {
   p.onField = false
   p.vx = p.vz = p.vy = p.y = 0
   p.move = 'none'
@@ -313,6 +315,7 @@ export function setupPlay(s: GameState): void {
     call, losZ, dir, snapT: -1, progressZ: losZ, passThrown: false, result: '', yards: 0, isRun: play.kind === 'run',
     isScreen: play.kind === 'screen', receivers: rec.slice(0, 5), carrier: -1, handedOff: false, sackT: 0, endZ: losZ,
     endX: bx, reason: '', throwT: -1, catcher: -1, firstDown: false, turnover: false, tacklers: 0, lastHitT: -9, scramble: false, noise: (random(s.rng) * 0x7fffffff) | 0,
+    special: '', kickT: -1, kickOutcome: '', fairCatch: false, flags: [],
   }
   // Which player the human drives this play (−1 = on the sideline / not in this formation).
   s.humanId = s.players.find((p) => p.human && p.onField)?.id ?? -1

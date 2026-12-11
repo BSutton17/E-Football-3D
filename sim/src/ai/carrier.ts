@@ -38,7 +38,8 @@ function laneScore(s: GameState, c: Player, yaw: number, goalDir: 1 | -1, defend
 
 export function thinkCarrier(s: GameState, c: Player, dt: number, rng: RngState, aimX: number | null): void {
   const play = s.play!
-  const dir = play.dir
+  // A returner (interception, kick) runs the other way.
+  const dir = (c.team === s.sit.possession ? play.dir : -play.dir) as 1 | -1
   c.ai.t -= dt
   const defenders = s.players.filter((p) => p.onField && p.team !== c.team)
   if (c.ai.t <= 0) {

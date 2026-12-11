@@ -5,7 +5,7 @@
 // pocket here moves physically rather than by a scripted timer.
 import { clamp, hypot2 } from '../math'
 import { random, type RngState } from '../rng'
-import type { GameState, Player } from '../types'
+import type { GameState, Player, TeamId } from '../types'
 
 export const ENGAGE_DIST = 1.0
 const SEP = 0.95
@@ -25,12 +25,17 @@ function canBeBlocked(d: Player): boolean {
   return d.onField && d.downT <= 0 && d.shedT <= 0 && d.engaged < 0 && d.y < 0.2
 }
 
+/** Which team is blocking this play: the offense, except on kick returns (the receiving team). */
+export function blockingTeam(s: GameState): TeamId {
+  return s.play?.blockTeam ?? s.sit.possession
+}
+
 /** Start new engagements between blockers and defenders whose bodies meet. */
 export function startBlocks(s: GameState): void {
   const play = s.play
   if (!play) return
   for (const b of s.players) {
-    if (b.team !== s.sit.possession) continue
+    if (b.team !== blockingTeam(s)) continue
     if (!canBlock(s, b)) continue
     let best: Player | null = null
     let bestD = ENGAGE_DIST
@@ -90,7 +95,7 @@ export function updateBlocks(s: GameState, dt: number, rng: RngState, humanShed:
   const pass = !play.isRun && !(s.ball.state === 'held' && s.players[s.ball.carrier]?.ai.tag !== 'QB')
   const carrier = s.ball.state === 'held' ? s.players[s.ball.carrier] : null
   for (const b of s.players) {
-    if (b.engaged < 0 || b.team !== s.sit.possession) continue
+    if (b.engaged < 0 || b.team !== blockingTeam(s)) continue
     const d = s.players[b.engaged]
     if (!d || d.team === b.team) continue
     if (!d.onField || d.downT > 0 || b.downT > 0) {
@@ -118,6 +123,12 @@ export function updateBlocks(s: GameState, dt: number, rng: RngState, humanShed:
     if (help) lambda *= 0.5
     if (d.human && humanShed(d)) lambda *= 2.2
     if (random(rng) < lambda * dt) {
+      // Beaten: some blockers grab instead of letting go (holding). The flag flies; the defender stays held.
+      if (!play.special && play.flags.every((f) => f.kind !== 'hold') && random(rng) < (pass ? 0.035 : 0.02)) {
+        play.flags.push({ kind: 'hold', team: b.team, spotZ: b.z, by: b.id })
+        s.events.push({ seq: ++s.eventSeq, tick: s.tick, kind: 'penalty', a: b.id, b: b.team, text: 'FLAG' })
+        continue
+      }
       // Shed: the defender slips off to one side.
       const side = (b.x - d.x) * play.dir >= 0 ? -1 : 1
       d.x += side * 0.35

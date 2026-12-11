@@ -33,7 +33,7 @@ describe('game flow', () => {
 
   it('a human receiver never gets the call: the coach calls and the ball is snapped automatically', () => {
     const s = newGame({ seed: 5, human: { team: 0, offPos: 'WR', defPos: 'CB' }, quarterSeconds: 300 })
-    until(s, () => s.phase === 'live')
+    until(s, () => s.phase === 'live' && s.play?.special === '')
     expect(s.phase).toBe('live')
     expect(s.players[s.humanId].pos).toBe('WR')
   })
@@ -56,7 +56,7 @@ describe('game flow', () => {
     for (let i = 0; i < 60 * 120 && plays < 6; i++) {
       const before = s.phase
       step(s, {}, DT)
-      if (before === 'live' && s.phase !== 'live') plays++
+      if (before === 'live' && s.phase !== 'live' && s.play?.special === '') plays++
       lastSeq = s.eventSeq
     }
     expect(plays).toBe(6)
@@ -65,12 +65,12 @@ describe('game flow', () => {
 
   it('a gassed human is benched by the coach, and comes back once rested', () => {
     const s = newGame({ seed: 8, human: { team: 0, offPos: 'WR', defPos: 'CB' }, quarterSeconds: 300 })
-    until(s, () => s.phase === 'live')
+    until(s, () => s.phase === 'live' && s.play?.special === '')
     s.players[s.humanId].stamina = 10
     const me = s.humanId
     until(s, () => s.phase !== 'live')
     expect(s.human!.benchedOff).toBe(true)
-    until(s, () => s.phase === 'presnap')
+    until(s, () => s.phase === 'presnap' && s.play?.special === '' && s.sit.possession === 0)
     expect(s.players[me].onField).toBe(false)
     expect(s.humanId).toBe(-1)
     // Rest on the sideline until he's back.

@@ -1,13 +1,14 @@
 // The game around the plays: dead ball → huddle (play calls) → pre-snap → live → dead … with downs,
 // scoring, the clock, quarters, halftime, fourth-down kicks and the coach's fatigue substitutions.
 //
-// M3 simplifications (see DECISIONS.md D17): kickoffs are touchbacks to the 25, punts and field goals
-// are resolved by the numbers rather than played, and the extra point is automatic at 94%.
+// Kicks are real plays (kicks.ts). The clock stops and runs the NFL way (research/NFL-RULES.md §6), with
+// a runoff between in-bounds plays standing in for the huddle (D17), a two-minute warning and timeouts
+// scaled to the quarter length, and regular-season overtime (§11).
 import { FIELD, RULES, relYard } from '../constants'
 import { emit } from '../events'
 import { clamp } from '../math'
 import { faceToward, integrate, locomote, tickMoves } from '../physics/locomotion'
-import { gauss, random } from '../rng'
+import { random } from '../rng'
 import type { GameState, PlayCall, TeamId } from '../types'
 import type { Inputs } from '../step'
 import { coachCall, chooseDefense, chooseOffense, fourthDown } from '../ai/coach'
@@ -15,6 +16,8 @@ import { DEF_BY_ID } from '../plays/defense'
 import { PLAY_BY_ID } from '../plays/playbook'
 import { attackDir, humanPlayer, setupPlay } from './setup'
 import { snap, stepLive } from './live'
+import { setupKick, snapKick, stepKickLive } from './kicks'
+import { enforceAfterPlay, preSnapFoul } from './penalties'
 
 const DEAD_TIME = 2.6
 const HUDDLE_AUTO = 30
@@ -28,7 +31,9 @@ const RETURN_AT = 70
 export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
   if (s.phase === 'over') return idle(s, dt)
   if (s.phase === 'live') {
-    stepLive(s, inputs, dt)
+    const kickPlay = s.play && s.play.special !== '' && s.play.special !== 'two'
+    if (kickPlay) stepKickLive(s, inputs, dt)
+    else stepLive(s, inputs, dt)
     s.sit.clock = Math.max(0, s.sit.clock - dt)
     if (s.play?.result) finishPlay(s)
     return
@@ -52,12 +57,24 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
   }
   if (s.phase === 'presnap') {
     const hq = s.humanId >= 0 ? s.players[s.humanId] : null
-    const humanQb = hq && hq.ai.tag === 'QB' && hq.team === s.sit.possession
+    const kickPlay = !!s.play && s.play.special !== '' && s.play.special !== 'two'
+    const humanQb = !kickPlay && hq && hq.ai.tag === 'QB' && hq.team === s.sit.possession
+    const delay = !!humanQb && s.phaseT > PRESNAP_HUMAN_MAX && !inputs[hq!.id]?.hike
     const hike = humanQb ? !!inputs[hq.id]?.hike || s.phaseT > PRESNAP_HUMAN_MAX : s.timer <= 0
+    if (hike && !kickPlay && s.play?.special !== 'two' && preSnapFoul(s, delay && !s.play?.delayed)) {
+      // No play: line up again from the new spot (after a delay of game, the snap comes on its own).
+      lineUp(s)
+      if (delay && s.play) {
+        s.play.delayed = true
+        s.phaseT = PRESNAP_HUMAN_MAX - 3
+      }
+      return
+    }
     if (hike) {
       s.phase = 'live'
       s.phaseT = 0
-      snap(s)
+      if (kickPlay) snapKick(s)
+      else snap(s)
     }
   }
 }
@@ -106,12 +123,10 @@ function humanCalls(s: GameState): '' | 'offense' | 'defense' {
 function startHuddle(s: GameState): void {
   s.phase = 'huddle'
   s.phaseT = 0
-  if (s.sit.down === 4 && kickInstead(s)) {
-    if (!s.over) {
-      s.phase = 'dead'
-      s.timer = DEAD_TIME
-    }
-    return
+  if (s.pending) return startSpecial(s)
+  if (s.sit.down === 4) {
+    const choice = fourthDown(s)
+    if (choice !== 'go') return kickPlay(s, choice, s.sit.possession)
   }
   s.nextCall = null
   s.awaitingCall = humanCalls(s)
@@ -143,8 +158,67 @@ export function submitCall(s: GameState, side: 'offense' | 'defense', id: string
   return true
 }
 
+/** Line up a kick and go straight to the pre-snap (nobody calls a play for a kick). */
+function kickPlay(s: GameState, kind: 'punt' | 'fg' | 'xp' | 'kickoff' | 'onside', team: TeamId): void {
+  s.nextCall = null
+  s.awaitingCall = ''
+  setupKick(s, kind, team)
+  s.phase = 'presnap'
+  s.phaseT = 0
+  s.timer = PRESNAP_CPU + 0.6
+  if (s.human) emit(s, 'sub', -1, -1, kind === 'punt' ? 'Punt team' : kind === 'fg' ? 'Field goal team' : kind === 'xp' ? 'Extra point' : kind === 'onside' ? 'Onside kick!' : 'Kickoff')
+}
+
+/** Kickoffs, free kicks and the try after a touchdown. */
+function startSpecial(s: GameState): void {
+  const pd = s.pending!
+  s.pending = null
+  s.sit.ballX = FIELD.CENTER_X
+  if (pd.kind === 'try') {
+    s.sit.possession = pd.team
+    if (goForTwo(s, pd.team)) {
+      s.twoPoint = true
+      s.sit.yardLine = 98
+      s.sit.down = 1
+      s.sit.distance = 2
+      emit(s, 'message', -1, -1, 'Going for two')
+      s.nextCall = null
+      s.awaitingCall = humanCalls(s)
+      s.timer = HUDDLE_AUTO
+      fillCalls(s, false)
+      return
+    }
+    s.sit.yardLine = 85 // snapped at the 15
+    return kickPlay(s, 'xp', pd.team)
+  }
+  s.sit.yardLine = pd.kind === 'safetyKick' ? 20 : 35
+  return kickPlay(s, onsideNow(s, pd.team) ? 'onside' : 'kickoff', pd.team)
+}
+
+/** The two-point chart (simplified): late, go for two when the margin after the TD calls for it. */
+function goForTwo(s: GameState, team: TeamId): boolean {
+  const d = s.sit.score[team] - s.sit.score[1 - team]
+  const late = s.sit.quarter >= 4 || (s.sit.quarter === 3 && s.sit.clock < s.quarterLen * 0.3)
+  return late && [-2, -5, -9, -10, -12, 1, 5].includes(d)
+}
+
+/** Onside: trailing late by one or two scores. */
+function onsideNow(s: GameState, team: TeamId): boolean {
+  const d = s.sit.score[team] - s.sit.score[1 - team]
+  return s.sit.quarter >= 4 && s.sit.clock < lateSecs(s, 150) && d < 0 && d >= -16
+}
+
+/** A real-NFL time (s) scaled to this game's quarter length (a 2:00 warning is 0:40 in 5-min quarters). */
+export function lateSecs(s: GameState, real: number): number {
+  return Math.max(20, Math.round((real * s.quarterLen) / 900))
+}
+
 function lineUp(s: GameState): void {
   setupPlay(s)
+  if (s.twoPoint && s.play) {
+    s.play.special = 'two'
+    s.twoPoint = false
+  }
   s.phase = 'presnap'
   s.phaseT = 0
   s.timer = PRESNAP_CPU
@@ -167,16 +241,15 @@ function flip(s: GameState, yardLine: number): void {
   s.sit.ballX = FIELD.CENTER_X
 }
 
-function kickoffTo(s: GameState, receiving: TeamId): void {
-  s.sit.possession = receiving
-  s.sit.yardLine = RULES.DRIVE_START
-  s.sit.down = 1
-  s.sit.distance = RULES.FIRST_DOWN_YARDS
-  s.sit.ballX = FIELD.CENTER_X
+/** Score points and tell everyone. */
+function score(s: GameState, team: TeamId, pts: number, text: string, who = -1): void {
+  s.sit.score[team] += pts
+  emit(s, 'score', who, team, text)
 }
 
 export function finishPlay(s: GameState): void {
   const play = s.play!
+  if (play.special && play.special !== 'two') return finishKick(s)
   const off = s.sit.possession
   const def = (1 - off) as TeamId
   const dir = play.dir
@@ -194,7 +267,7 @@ export function finishPlay(s: GameState): void {
 
   // Stats.
   const completed = play.catcher >= 0 && carrier && carrier.id === play.catcher && carrier.team === off
-  if (!play.turnover && res !== 'incomplete') {
+  if (!play.turnover && res !== 'incomplete' && play.special !== 'two') {
     if (res === 'sack') s.stats.sacks[def]++
     else if (completed) s.stats.passYds[off] += gain
     else if (carrier && carrier.team === off && (play.handedOff || play.isRun || play.scramble)) {
@@ -203,22 +276,36 @@ export function finishPlay(s: GameState): void {
     }
   }
 
+  // Accepted penalties replace the play's result (scores and turnovers included).
+  if (play.special !== 'two' && enforceAfterPlay(s, gain)) {
+    s.clockRuns = false
+    return endOfPlayClock(s)
+  }
+
+  // The two-point try: one snap from the 2, then the kickoff.
+  if (play.special === 'two') {
+    const team = carrier ? carrier.team : off
+    if (res === 'td' && team === off) score(s, off, RULES.TWO_POINT_POINTS, 'Two-point conversion is GOOD', carrier?.id)
+    else if (res === 'td') score(s, team, RULES.TWO_POINT_POINTS, 'Defensive two-point return!', carrier?.id)
+    else emit(s, 'message', -1, -1, 'Two-point try fails')
+    s.pending = { kind: 'kickoff', team: off }
+    return endOfPlayClock(s)
+  }
+
   // Scoring plays.
   if (res === 'td') {
     const team = carrier ? carrier.team : off
-    s.sit.score[team] += RULES.TD_POINTS
     s.stats.tds[team]++
-    const xp = random(s.rng) < 0.94
-    if (xp) s.sit.score[team] += RULES.XP_POINTS
-    emit(s, 'td', carrier?.id ?? -1, -1, `Touchdown! ${xp ? 'Extra point good.' : 'Extra point no good.'}`)
-    kickoffTo(s, (1 - team) as TeamId)
+    score(s, team, RULES.TD_POINTS, 'Touchdown!', carrier?.id ?? -1)
+    emit(s, 'td', carrier?.id ?? -1, -1, 'Touchdown!')
+    s.sit.possession = team
+    s.pending = { kind: 'try', team }
     return endOfPlayClock(s)
   }
   if (res === 'safety') {
-    s.sit.score[def] += RULES.SAFETY_POINTS
+    score(s, def, RULES.SAFETY_POINTS, 'Safety!')
     emit(s, 'safety', -1, -1, 'Safety!')
-    kickoffTo(s, def)
-    s.sit.yardLine = 35 // a free kick lands further up than a kickoff
+    s.pending = { kind: 'safetyKick', team: off }
     return endOfPlayClock(s)
   }
 
@@ -230,7 +317,6 @@ export function finishPlay(s: GameState): void {
     flip(s, yl)
     s.sit.ballX = clamp(play.endX, FIELD.HASH_LEFT, FIELD.HASH_RIGHT)
     emit(s, 'turnover', carrier?.id ?? -1, -1, 'Interception')
-    s.clockRuns = res !== 'outOfBounds'
     return endOfPlayClock(s)
   }
 
@@ -238,12 +324,14 @@ export function finishPlay(s: GameState): void {
   if (res !== 'incomplete') {
     s.sit.yardLine = clamp(Math.round(Math.min(endYL, 99)), 1, 99)
     s.sit.ballX = play.endX
-    s.clockRuns = res === 'tackle' || res === 'sack'
+    // In bounds, the clock keeps running; out of bounds it stops late in a half (NFL-RULES §6).
+    s.clockRuns = res === 'tackle' || res === 'sack' || (res === 'outOfBounds' && !oobStopsClock(s))
   }
   if (gain >= s.sit.distance) {
     s.sit.down = 1
     s.sit.distance = Math.min(RULES.FIRST_DOWN_YARDS, 100 - s.sit.yardLine)
     play.firstDown = true
+    s.stats.firstDowns[off]++
     emit(s, 'firstDown', -1, -1, 'First down')
   } else {
     s.sit.down++
@@ -251,29 +339,186 @@ export function finishPlay(s: GameState): void {
     if (s.sit.down > RULES.DOWNS) {
       emit(s, 'turnover', -1, -1, 'Turnover on downs')
       flip(s, 100 - s.sit.yardLine)
+      s.clockRuns = false
     }
   }
   endOfPlayClock(s)
 }
 
-/** Runoff, quarter ends, halftime, the final whistle, and the human's fatigue subs. */
+/** After a kick play: points, who has the ball and where. */
+function finishKick(s: GameState): void {
+  const play = s.play!
+  const kicking = s.sit.possession
+  const recv = (1 - kicking) as TeamId
+  const dir = play.dir
+  const sp = play.special
+  const out = play.kickOutcome
+  s.phase = 'dead'
+  s.phaseT = 0
+  s.timer = DEAD_TIME
+  s.clockRuns = false
+  const carrier = play.carrier >= 0 ? s.players[play.carrier] : null
+  if (sp === 'fg' || sp === 'xp') {
+    const dist = 100 - s.sit.yardLine + 17
+    if (out === 'good') {
+      score(s, kicking, sp === 'xp' ? RULES.XP_POINTS : RULES.FG_POINTS, sp === 'xp' ? 'Extra point is good' : `${dist}-yard field goal is GOOD`)
+      s.stats.fgMade[kicking] += sp === 'fg' ? 1 : 0
+    } else {
+      emit(s, 'message', -1, -1, `${sp === 'xp' ? 'Extra point' : `${dist}-yard field goal`} is NO GOOD (${play.reason})`)
+    }
+    if (sp === 'fg') s.stats.fgAtt[kicking]++
+    if (sp === 'xp' || out === 'good') {
+      s.pending = { kind: 'kickoff', team: kicking }
+      return endOfPlayClock(s)
+    }
+    // Missed field goal: the other team takes over at the spot of the kick, or the 20.
+    flip(s, Math.max(20, 100 - (s.sit.yardLine - 7)))
+    return endOfPlayClock(s)
+  }
+  if (sp === 'punt') s.stats.punts[kicking]++
+  // A return touchdown.
+  if (play.result === 'td' && carrier) {
+    s.stats.tds[carrier.team]++
+    score(s, carrier.team, RULES.TD_POINTS, 'Return touchdown!', carrier.id)
+    emit(s, 'td', carrier.id, -1, 'Touchdown!')
+    s.sit.possession = carrier.team
+    s.pending = { kind: 'try', team: carrier.team }
+    return endOfPlayClock(s)
+  }
+  const rdir = (-dir) as 1 | -1
+  const spot = (z: number) => clamp(Math.round(relYard(z, rdir)), 1, 99)
+  let yl = 25
+  let text = ''
+  switch (out) {
+    case 'touchback':
+      yl = sp === 'punt' ? 20 : play.reason === 'Downed in the end zone' ? 20 : 35
+      text = `Touchback: ball at the ${yl}`
+      break
+    case 'short':
+    case 'outOfBounds':
+      yl = sp === 'punt' ? spot(play.endZ) : 40
+      text = sp === 'punt' ? `Punt out of bounds at the ${yl}` : `Kick ${out === 'short' ? 'short' : 'out of bounds'}: ball at the 40`
+      break
+    case 'fairCatch':
+    case 'downed':
+      yl = spot(play.endZ)
+      text = out === 'fairCatch' ? `Fair catch at the ${yl}` : `Punt downed at the ${yl}`
+      break
+    case 'blocked':
+      yl = spot(play.endZ)
+      text = 'Blocked kick!'
+      break
+    case 'kickingRecovers': {
+      // The kicking team keeps it (muffed punt or onside kick): first down at the spot.
+      s.sit.yardLine = clamp(Math.round(relYard(play.endZ, dir)), 1, 99)
+      s.sit.down = 1
+      s.sit.distance = Math.min(RULES.FIRST_DOWN_YARDS, 100 - s.sit.yardLine)
+      s.sit.ballX = FIELD.CENTER_X
+      emit(s, 'turnover', -1, -1, sp === 'onside' ? 'Onside kick recovered!' : 'Muffed punt recovered by the kicking team!')
+      return endOfPlayClock(s)
+    }
+    default:
+      // A return ended by a tackle or out of bounds.
+      yl = spot(play.endZ)
+      text = `Return to the ${yl > 50 ? 'opponent ' + (100 - yl) : yl}`
+  }
+  s.sit.possession = kicking
+  flip(s, yl)
+  s.sit.ballX = out === 'touchback' || out === 'short' ? FIELD.CENTER_X : clamp(play.endX, FIELD.HASH_LEFT, FIELD.HASH_RIGHT)
+  emit(s, 'message', -1, -1, text)
+  void recv
+  endOfPlayClock(s)
+}
+
+/** Out of bounds stops the clock in the last 2:00 of the first half and the last 5:00 of the second. */
+function oobStopsClock(s: GameState): boolean {
+  const q = s.sit.quarter
+  return (q === 2 && s.sit.clock <= lateSecs(s, 120)) || (q >= 4 && s.sit.clock <= lateSecs(s, 300))
+}
+
+/** Runoff, the two-minute warning, timeouts, quarter ends, halftime, overtime and the final whistle. */
 function endOfPlayClock(s: GameState): void {
-  if (s.clockRuns) s.sit.clock = Math.max(0, s.sit.clock - RUNOFF)
+  const q = s.sit.quarter
+  const twoMin = lateSecs(s, 120)
+  const half2 = q === 2 || q === 4
+  // The two-minute warning: if the clock crossed 2:00 during the play, it stops now.
+  if (half2 && !s.twoMinWarned && s.sit.clock <= twoMin && s.sit.clock > 0) {
+    s.twoMinWarned = true
+    s.clockRuns = false
+    emit(s, 'message', -1, -1, 'Two-minute warning')
+  }
+  if (s.clockRuns && s.sit.clock > 0) {
+    // Timeouts: late in a half, the team that needs time stops the clock.
+    const off = s.sit.possession
+    const def = (1 - off) as TeamId
+    const margin = s.sit.score[off] - s.sit.score[def]
+    const late = (q === 2 || q >= 4) && s.sit.clock <= twoMin * 1.6
+    const who: TeamId | null = !late ? null : margin < 0 ? off : margin >= 0 && margin <= 8 && q >= 4 ? def : null
+    if (who !== null && s.timeouts[who] > 0) {
+      s.timeouts[who]--
+      s.clockRuns = false
+      emit(s, 'timeout', -1, who, `Timeout, ${who === 0 ? 'Home' : 'Away'} (${s.timeouts[who]} left)`)
+    }
+  }
+  if (s.clockRuns) {
+    // Hurry-up when trailing late; otherwise the huddle and play clock eat ~14 s (scaled play count, D17).
+    const off = s.sit.possession
+    const trailing = s.sit.score[off] < s.sit.score[1 - off]
+    const hurry = trailing && (q === 2 || q >= 4) && s.sit.clock <= twoMin * 2
+    const runoff = hurry ? RUNOFF * 0.45 : RUNOFF
+    const before = s.sit.clock
+    s.sit.clock = Math.max(0, s.sit.clock - runoff)
+    if (half2 && !s.twoMinWarned && before > twoMin && s.sit.clock <= twoMin) {
+      s.sit.clock = twoMin
+      s.twoMinWarned = true
+      emit(s, 'message', -1, -1, 'Two-minute warning')
+    }
+  }
+  // Overtime: game over once both teams have had the ball and someone leads (or a first-possession
+  // safety), or when the period runs out (a tie).
+  if (s.ot) {
+    s.ot.poss[s.sit.possession] = true
+    const [a, b] = s.sit.score
+    if ((s.ot.poss[0] && s.ot.poss[1] && a !== b && !s.pending) || (s.pending?.kind === 'safetyKick')) return final(s)
+  }
   if (s.sit.clock <= 0) {
+    if (s.pending?.kind === 'try') {
+      // The try is still played after time runs out.
+      fatigueSubs(s)
+      return
+    }
     s.sit.quarter++
     if (s.sit.quarter > 4) {
-      s.phase = 'over'
-      s.over = true
-      emit(s, 'message', -1, -1, 'Final')
+      const tied = s.sit.score[0] === s.sit.score[1]
+      if (!tied || s.sit.quarter > 5) return final(s)
+      // Overtime: one shorter period, coin toss, two timeouts each.
+      s.ot = { poss: [false, false] }
+      s.sit.clock = Math.round((s.quarterLen * 10) / 15)
+      s.timeouts = [2, 2]
+      s.twoMinWarned = false
+      const winner = (random(s.rng) < 0.5 ? 0 : 1) as TeamId
+      s.pending = { kind: 'kickoff', team: (1 - winner) as TeamId }
+      emit(s, 'message', -1, -1, 'Overtime!')
+      fatigueSubs(s)
       return
     }
     s.sit.clock = s.quarterLen
     if (s.sit.quarter === 3) {
-      kickoffTo(s, (1 - s.firstPossession) as TeamId)
+      // Halftime: the team that received first kicks off.
+      s.pending = { kind: 'kickoff', team: s.firstPossession }
+      s.timeouts = [3, 3]
+      s.twoMinWarned = false
       emit(s, 'message', -1, -1, 'Halftime')
     } else emit(s, 'message', -1, -1, `End of quarter ${s.sit.quarter - 1}`)
   }
   fatigueSubs(s)
+}
+
+function final(s: GameState): void {
+  s.phase = 'over'
+  s.over = true
+  s.pending = null
+  emit(s, 'message', -1, -1, 'Final')
 }
 
 /** D13: the coach sits the human when he's gassed, and sends him back once he's caught his breath. */
@@ -292,42 +537,6 @@ function fatigueSubs(s: GameState): void {
       emit(s, 'sub', p.id, -1, 'Coach: "You\'re back in."')
     }
   }
-}
-
-// ── Fourth down kicks (resolved by the numbers in M3) ───────────────────────────────────────────
-
-function kickInstead(s: GameState): boolean {
-  const choice = fourthDown(s)
-  if (choice === 'go') return false
-  const off = s.sit.possession
-  const rng = s.rng
-  if (choice === 'punt') {
-    const net = clamp(41 + gauss(rng) * 6, 25, 60)
-    const land = s.sit.yardLine + net
-    if (land >= 100) {
-      flip(s, 20)
-      emit(s, 'message', -1, -1, `Punt: touchback`)
-    } else {
-      flip(s, 100 - land)
-      emit(s, 'message', -1, -1, `Punt: ${Math.round(net)} yards net`)
-    }
-    s.clockRuns = true
-    endOfPlayClock(s)
-    return true
-  }
-  const dist = 100 - s.sit.yardLine + 17
-  const pMake = dist < 30 ? 0.98 : dist < 40 ? 0.93 : dist < 50 ? 0.82 : dist < 56 ? 0.64 : 0.35
-  if (random(rng) < pMake) {
-    s.sit.score[off] += RULES.FG_POINTS
-    emit(s, 'message', -1, -1, `${dist}-yard field goal is GOOD`)
-    kickoffTo(s, (1 - off) as TeamId)
-  } else {
-    emit(s, 'message', -1, -1, `${dist}-yard field goal is no good`)
-    flip(s, Math.max(20, 100 - (s.sit.yardLine - 7)))
-  }
-  s.clockRuns = false
-  endOfPlayClock(s)
-  return true
 }
 
 export { attackDir }

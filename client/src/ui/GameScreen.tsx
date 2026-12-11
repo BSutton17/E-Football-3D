@@ -53,9 +53,46 @@ function eventText(s: GameState, e: GameEvent): { text: string; big: boolean } |
       return { text: e.text, big: e.kind === 'turnover' || e.kind === 'safety' }
     case 'whistle':
       return { text: e.text, big: false }
+    case 'score':
+      // The touchdown itself is announced by its 'td' event.
+      return e.text.includes('ouchdown') ? null : { text: e.text, big: true }
+    case 'timeout':
+      return { text: e.text, big: false }
+    case 'penalty':
+      return { text: e.text === 'FLAG' ? 'FLAG on the play' : e.text, big: e.text !== 'FLAG' }
     default:
       return null
   }
+}
+
+const SPECIAL_LABEL: Record<string, string> = { punt: 'Punt', fg: 'Field goal', xp: 'Extra point', kickoff: 'Kickoff', onside: 'Onside kick', two: '2-pt try' }
+
+/** The final box score: the numbers a broadcast shows at the end. */
+function BoxScore({ s }: { s: GameState }) {
+  const st = s.stats
+  const rows: [string, (t: 0 | 1) => string][] = [
+    ['First downs', (t) => String(st.firstDowns[t])],
+    ['Passing', (t) => `${st.passComp[t]}/${st.passAtt[t]}, ${st.passYds[t]} yd`],
+    ['Rushing', (t) => `${st.rushAtt[t]} for ${st.rushYds[t]} yd`],
+    ['Total yards', (t) => String(st.passYds[t] + st.rushYds[t])],
+    ['Sacks', (t) => String(st.sacks[t])],
+    ['Interceptions', (t) => String(st.ints[t])],
+    ['Field goals', (t) => `${st.fgMade[t]}/${st.fgAtt[t]}`],
+    ['Punts', (t) => String(st.punts[t])],
+    ['Penalties', (t) => `${st.penalties[t]}-${st.penaltyYds[t]}`],
+  ]
+  return (
+    <table className="box">
+      <thead>
+        <tr><th /><th>{TEAM_COLORS[0].name}</th><th>{TEAM_COLORS[1].name}</th></tr>
+      </thead>
+      <tbody>
+        {rows.map(([k, f]) => (
+          <tr key={k}><td>{k}</td><td>{f(0)}</td><td>{f(1)}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  )
 }
 
 function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
@@ -105,7 +142,8 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
     return new GameRunner(newGame({
       seed,
       human: { team, offPos: setup.offPos, defPos: setup.defPos },
-      quarterSeconds: Math.round(getSettings().quarterMinutes * 60),
+      // Dev: ?qs=20 makes quarters 20 s long (to reach the final whistle quickly in tests).
+      quarterSeconds: Number(q.get('qs')) || Math.round(getSettings().quarterMinutes * 60),
     }))
   }, [setup])
   const s = runner.state
@@ -193,6 +231,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
   const off = s.sit.possession
   const sit = s.sit
   const ord = ['1st', '2nd', '3rd', '4th'][sit.down - 1] ?? ''
+  const special = s.play && (s.phase === 'presnap' || s.phase === 'live') ? s.play.special : ''
   const goal = sit.yardLine + sit.distance >= 100
   const held = input.heldPass()
   const myUnitBenched = s.human && (s.human.team === off ? s.human.benchedOff : s.human.benchedDef)
@@ -207,9 +246,13 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
         <b>{sit.score[0]}</b>
         <span className="sb-team" style={{ background: TEAM_COLORS[1].helmet }}>{TEAM_COLORS[1].name}{off === 1 ? ' ●' : ''}</span>
         <b>{sit.score[1]}</b>
-        <span className="sb-q">Q{Math.min(4, sit.quarter)} {clock(sit.clock)}</span>
-        <span className="sb-dd">{ord} &amp; {goal ? 'Goal' : sit.distance}</span>
-        <span className="sb-on">{ballOn(s)}</span>
+        <span className="sb-q">{sit.quarter > 4 ? 'OT' : `Q${sit.quarter}`} {clock(sit.clock)}</span>
+        <span className="sb-dd">{special ? SPECIAL_LABEL[special] : `${ord} & ${goal ? 'Goal' : sit.distance}`}</span>
+        <span className="sb-on">{special === 'kickoff' || special === 'onside' ? '' : ballOn(s)}</span>
+        <span className="sb-to" title="Timeouts left">
+          <i>{'●'.repeat(s.timeouts[0])}</i>
+          <i>{'●'.repeat(s.timeouts[1])}</i>
+        </span>
       </div>
       {me && s.phase !== 'over' && (
         <div className="assignment">
@@ -251,8 +294,9 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
       {s.phase === 'over' && (
         <div className="overlay">
           <div className="menu-card">
-            <h2>Final</h2>
+            <h2>Final{sit.quarter > 5 || s.ot ? ' (OT)' : ''}</h2>
             <p className="final">{TEAM_COLORS[0].name} {sit.score[0]} · {TEAM_COLORS[1].name} {sit.score[1]}</p>
+            <BoxScore s={s} />
             <div className="menu-buttons">
               <button className="btn primary" onClick={onQuit}>Main menu</button>
             </div>

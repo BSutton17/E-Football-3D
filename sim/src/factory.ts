@@ -29,7 +29,7 @@ export function makeBall(): Ball {
 export function emptyStats(): GameStats {
   return {
     plays: 0, passAtt: [0, 0], passComp: [0, 0], passYds: [0, 0], rushAtt: [0, 0], rushYds: [0, 0],
-    sacks: [0, 0], ints: [0, 0], tds: [0, 0],
+    sacks: [0, 0], ints: [0, 0], tds: [0, 0], fgAtt: [0, 0], fgMade: [0, 0], punts: [0, 0], firstDowns: [0, 0], penalties: [0, 0], penaltyYds: [0, 0],
   }
 }
 
@@ -42,6 +42,7 @@ export function baseState(seed: number): GameState {
     },
     humanId: -1, human: null, play: null, nextCall: null, events: [], eventSeq: 0, stats: emptyStats(),
     timer: 0, awaitingCall: '', over: false, quarterLen: 300, clockRuns: false, firstPossession: 0, recentCalls: [[], []],
+    pending: null, twoPoint: false, timeouts: [3, 3], twoMinWarned: false, ot: null,
     strict: false,
   }
 }

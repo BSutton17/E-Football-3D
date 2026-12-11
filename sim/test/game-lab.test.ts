@@ -41,7 +41,7 @@ describe('computer vs computer lab', () => {
   }
 
   it('interceptions happen, but rarely', () => {
-    const sum = summarize([1, 2, 3].flatMap((seed) => runPlays(seed, 200).rows))
+    const sum = summarize([1, 2, 3, 4, 5, 6].flatMap((seed) => runPlays(seed, 200).rows))
     expect(sum.ints).toBeGreaterThan(0)
     expect(sum.ints / sum.passAtt).toBeLessThan(0.05)
   }, 120000)
