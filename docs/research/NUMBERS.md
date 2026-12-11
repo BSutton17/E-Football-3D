@@ -198,3 +198,44 @@ With short quarters (5 minutes), scale the play counts down. E-Football-Two's `c
   https://www.ncaa.com/news/trackfield-outdoor-men/article/2024-10-26/can-fastest-nfl-players-beat-ncaa-track-stars-heres-what-numbers-say
 - Time to throw (2.86 s in 2025, range 2.55–3.30):
   https://www.pff.com/news/nfl-quarterbacks-are-holding-the-ball-longer-than-ever-the-trends-behind-time-to-throw/
+
+## Height and weight by position (for the player builder)
+
+Computed from the 2026 ESPN rosters of all 32 teams (the same data as D64): 2,400+ players.
+Heights are in inches, weights in lb. p5–p95 is the range 90% of players fall in.
+
+| Pos | n | Height p5 / median / p95 (min–max) | Weight p5 / median / p95 (min–max) |
+|---|---|---|---|
+| QB | 111 | 72 / 75 / 77 (70–78) | 205 / 219 / 236 (192–252) |
+| RB | 176 | 68 / 71 / 73 (67–75) | 195 / 210 / 230 (185–252) |
+| FB | 19 | 72 / 74 / 76 (72–76) | 234 / 250 / 296 (230–300) |
+| WR | 321 | 68 / 73 / 76 (67–78) | 171 / 197 / 222 (155–235) |
+| TE | 185 | 75 / 77 / 78 (74–80) | 236 / 250 / 264 (225–271) |
+| OT | 197 | 76 / 78 / 80 (75–82) | 303 / 315 / 340 (287–380) |
+| G | 165 | 75 / 77 / 79 (74–80) | 301 / 315 / 334 (280–380) |
+| C | 82 | 74 / 76 / 78 (71–79) | 292 / 306 / 320 (290–325) |
+| DE | 155 | 74 / 76 / 78 (73–80) | 243 / 265 / 301 (222–336) |
+| DT | 229 | 73 / 75 / 78 (71–79) | 282 / 307 / 338 (269–373) |
+| LB | 359 | 72 / 74 / 77 (70–79) | 224 / 238 / 266 (207–285) |
+| CB | 281 | 69 / 72 / 74 (68–77) | 179 / 192 / 205 (170–215) |
+| S | 197 | 70 / 72 / 75 (68–76) | 190 / 203 / 216 (180–232) |
+| K | 38 | 69 / 72 / 76 (67–77) | 171 / 192 / 220 (156–245) |
+| P | 38 | 71 / 74 / 77 (71–77) | 194 / 214 / 246 (190–265) |
+
+**Size and athleticism** (for "height and weight cap the stats"):
+- **Weight costs speed.** Combine 40 times get slower with weight. One fit for receivers is
+  40 ≈ 4.13 − 0.0125·height(in) + 0.00485·weight(lb), so +10 lb ≈ +0.05 s. One paper reports a 0.83
+  correlation between 40 time and weight.
+- **Speed Score** = weight × 200 / (40 time)⁴ rewards being fast for your size. About 105 is the
+  benchmark for a good back.
+- **In the game:** a builder should trade size for speed and agility. Heavier means higher
+  strength/blocking/run-power caps and lower speed/acceleration/agility caps. Taller means better
+  catching radius (catch/jump) and a lower agility cap. The builder ranges are the p5–p95 above
+  (min–max as hard limits).
+
+Sources:
+- [PFF: weight-adjusted 40 times](https://www.pff.com/fantasy-football-metrics-that-matter-learning-from-weight-adjusted-40-times/)
+- [ESPN: Speed Score](https://www.espn.com/nfl/news/story?id=3337822)
+- [Football Perspective: combine](https://footballperspective.com/tag/combine)
+- [Emerging Investigators: 40 vs weight](https://emerginginvestigators.org/articles/24-208/pdf)
+- [NFL.com: 2026 combine 40 times by position](https://www.nfl.com/news/2026-nfl-combine-best-and-average-40-yard-dash-times-by-position)

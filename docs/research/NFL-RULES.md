@@ -141,6 +141,49 @@ These are the rules as of the 2026 season, written for implementation. Each sect
   - With short quarters, **run time off between plays** the way E-Football-Two's `chewClock.js` does, so
     a game has a realistic number of plays.
 
+### 6a. Clock management (strategy), for the computer coaches
+
+**A leading team milks the clock:**
+- It runs more than it passes, keeps the carrier in bounds (the middle of the field), and snaps with
+  the play clock nearly out (up to ~40 s off between plays).
+- **Victory formation:** the offense can kneel out the game when the defense can't stop the clock
+  enough. At the snap of first down, roughly:
+  - clock under 2:00 with the defense out of timeouts;
+  - under 1:20 with one timeout left;
+  - under 0:40 with two timeouts left.
+  Each kneel takes about 40 s if the defense doesn't use a timeout.
+
+**A trailing team saves time:**
+- No-huddle (hurry-up). Throws to the sideline, and runners get out of bounds.
+- Incomplete passes stop the clock.
+- A spike (costs a down) or a timeout after an in-bounds play.
+
+**End of a half, in field goal range:**
+- A team tied or down 1–2 at the end of the game, or anyone at the end of the 2nd quarter, runs the
+  clock down and stops it with about 5 s or less, then kicks.
+- With a 10-second runoff in play and ≤10 s left, the half simply ends, so the timeout must come
+  first.
+
+**Timeouts:**
+- Analytics (Brian Burke for ESPN; Michael Lopez, NFL) value a second-half timeout at about 3% win
+  probability. Timeouts used before the last few minutes of a half are mostly wasted.
+- So save them for the end of each half:
+  - the offense uses them to stop the clock when it needs time;
+  - the defense, when the opponent leads late, uses them after the opponent's in-bounds plays to get
+    the ball back.
+
+**The clock after out of bounds:** in the NFL it restarts on the ready-for-play signal, except in the
+last 2:00 of the first half and the last 5:00 of the game, when it waits for the snap.
+
+Sources:
+- [Wikipedia: Clock management](https://en.wikipedia.org/wiki/Clock_management) (its strategy section
+  is unsourced, so treat it as convention).
+- [The Ringer on NFL timeouts (Lopez, Burke)](https://www.theringer.com/nfl/2023/1/12/23552113/nfl-timeouts-playoff-coaches-mike-mccarthy-pete-carroll-kevin-oconnell).
+- [Beasley, timeouts on final drives (USF)](https://core.ac.uk/download/216977964.pdf).
+- [Sharp Football pace data](https://www.sharpfootballanalysis.com/stats-nfl/nfl-team-pace-stats/):
+  neutral-situation pace is about 24–29 s per play from snap to snap. That includes the play
+  itself.
+
 ## 7. Kickoffs (the "dynamic kickoff", 2024+, revised 2025 and 2026)
 
 **The alignment** (all **unverified on exact counts**; check the rulebook):
