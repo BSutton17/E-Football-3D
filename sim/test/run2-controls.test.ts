@@ -47,6 +47,27 @@ describe('run 2 controls and decisions', () => {
     expect((me.z - losZ) * dir).toBeGreaterThan(0.5)
   })
 
+  it('a human defender can sprint before the snap (D67), and it costs stamina', () => {
+    const s = defensePresnap(4)
+    const me = s.players[s.humanId]
+    const dir = s.play!.dir
+    // Back away from the line: walking tops out near 3.2 yd/s, a sprint goes well past it.
+    let walk = 0
+    for (let i = 0; i < 60 && s.phase === 'presnap'; i++) {
+      step(s, { [me.id]: { ...neutralInput(me.lookYaw), moveZ: dir } }, DT)
+      walk = Math.max(walk, Math.hypot(me.vx, me.vz))
+    }
+    expect(walk).toBeLessThan(3.4)
+    const st0 = me.stamina
+    let run = 0
+    for (let i = 0; i < 90 && s.phase === 'presnap'; i++) {
+      step(s, { [me.id]: { ...neutralInput(me.lookYaw), moveZ: dir, sprint: true } }, DT)
+      run = Math.max(run, Math.hypot(me.vx, me.vz))
+    }
+    expect(run).toBeGreaterThan(5.5)
+    expect(me.stamina).toBeLessThan(st0)
+  })
+
   it('a human QB throws with a click, harder with more power on the bar', () => {
     const speeds: number[] = []
     for (const power of [0.3, 1]) {

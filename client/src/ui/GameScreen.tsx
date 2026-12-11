@@ -166,7 +166,9 @@ function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
   const offense = p.team === s.sit.possession
   const sprint: TouchButton = { id: 'sprint', label: 'SPRINT', cls: 'b-sprint' }
   if (s.phase === 'presnap') {
-    return p.ai.tag === 'QB' && offense ? [{ id: 'hike', label: 'HIKE', cls: 'b-hike' }] : []
+    if (p.ai.tag === 'QB' && offense) return [{ id: 'hike', label: 'HIKE', cls: 'b-hike' }]
+    // Defenders can move before the snap, sprinting too (D67).
+    return !offense && s.play && !s.play.special ? [sprint] : []
   }
   if (hasBall && p.ai.tag === 'QB' && !s.play?.passThrown && !s.play?.handedOff && (p.z - (s.play?.losZ ?? 0)) * (s.play?.dir ?? 1) <= 0) {
     const n = s.play?.receivers.length ?? 0

@@ -8,7 +8,7 @@ import { pstat } from './pstats'
 import { BALL, FIELD, RULES, relYard } from '../constants'
 import { emit } from '../events'
 import { clamp } from '../math'
-import { faceToward, groundSlide, integrate, locomote, tickMoves } from '../physics/locomotion'
+import { faceToward, groundSlide, integrate, locomote, maxSpeed, tickMoves, tickStamina } from '../physics/locomotion'
 import { brakeAccel } from '../ratings'
 import { random } from '../rng'
 import type { GameState, PlayCall, PlayerInput, TeamId } from '../types'
@@ -133,13 +133,17 @@ function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
     tickMoves(p, dt)
     let mx = 0
     let mz = 0
+    let sprint = false
     if (p.human && p.id === s.humanId) {
       // Look around freely. Defenders may move before the snap (no false starts on defense) but must
       // stay out of the neutral zone; offensive players are set.
       faceToward(p, p.lookYaw, dt)
       const inp = moveInput
       if (inp && s.phase === 'presnap' && s.play && p.team !== s.sit.possession && s.play.special === '') {
-        const sp = 3.2
+        // A walk, or with sprint held a full sprint (D67): a safety can race down late to show blitz, a
+        // corner can bail to depth. It costs stamina like any sprint.
+        sprint = inp.sprint && Math.hypot(inp.moveX, inp.moveZ) > 0.1
+        const sp = sprint ? maxSpeed(p, true) : 3.2
         mx = inp.moveX * sp
         mz = inp.moveZ * sp
         // Depth on the defense's side of the ball; never closer than the neutral zone allows.
@@ -152,7 +156,7 @@ function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
     // Computer defenders before the snap walk, shift and talk (presnapLife already moved them). Anyone
     // still down from the play slides to a stop and stays put until he gets up (D57).
     if (p.downT > 0) groundSlide(p, dt)
-    else if (!(p.team === lifeTeam && !p.human)) locomote(p, mx, mz, false, dt)
+    else if (!(p.team === lifeTeam && !p.human)) locomote(p, mx, mz, sprint, dt)
     integrate(p, dt, true)
     if (p.human && p.id === s.humanId && s.phase === 'presnap' && s.play && p.team !== s.sit.possession && s.play.special === '') {
       // Never into the neutral zone.
@@ -161,7 +165,9 @@ function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
         if (p.vz * s.play.dir < 0) p.vz = 0
       }
     }
-    p.stamina = Math.min(100, p.stamina + 3 * dt)
+    if (p.human && p.id === s.humanId) p.sprinting = sprint
+    if (sprint) tickStamina(p, dt)
+    else p.stamina = Math.min(100, p.stamina + 3 * dt)
   }
   holdDeadBall(s, dt)
 }

@@ -1506,3 +1506,17 @@ who really does move around before the snap, and it keeps a long wait from looki
 **Rejected:** timing the 1–3 s from when each player reaches his spot. Most players arrive at about the
 same moment the presnap starts, and anyone who arrives late goes straight into his stance, which reads
 fine.
+
+## D67: Defenders can sprint before the snap (user request)
+
+**The request:** "On defense you should be able to sprint pre snap."
+
+**What I did:**
+- Holding sprint before the snap now gives a full sprint (rating speed, tired legs slower). Without it,
+  the old 3.2 yd/s walk is unchanged.
+- A presnap sprint drains stamina like any sprint. Standing or walking recovers it as before.
+- The rule against entering the neutral zone still holds, including the stopping-distance check (D46).
+  The faster you come at the line, the earlier you must stop asking to go forward.
+- Phones get a SPRINT button before the snap when you're on defense (scrimmage downs only).
+
+**Test:** run2-controls: a walk stays under 3.4 yd/s; a sprint goes over 5.5 yd/s and costs stamina.
