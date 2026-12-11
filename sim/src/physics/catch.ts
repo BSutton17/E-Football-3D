@@ -10,6 +10,7 @@
 //   • ball hitting the body instead of the hands (body catches are less reliable).
 // A ball that isn't secured BOUNCES OFF with real velocity, and can be caught by someone else (tips,
 // tipped interceptions). See docs/research/CATCHING-TACKLING-PLAYCALLING.md.
+import { CREATOR_SIZE } from '../teams/custom'
 import { BODY } from '../constants'
 import { clamp, hypot2, segPointClosest } from '../math'
 import { gauss, range, type RngState } from '../rng'
@@ -33,7 +34,9 @@ export interface Contact {
 export function handsOf(p: Player): { cx: number; cy: number; cz: number; reach: number } {
   const fx = Math.sin(p.yaw)
   const fz = Math.cos(p.yaw)
-  let cy = p.y + BODY.SHOULDER
+  // A created player's height (D27) moves his shoulders: each inch over the position's usual height is about 0.024 yd higher.
+  const tall = p.heightIn ? (p.heightIn - (CREATOR_SIZE[p.pos]?.h ?? 74)) / 36 * 0.85 : 0
+  let cy = p.y + BODY.SHOULDER + tall
   let fwd = 0.12
   if (p.move === 'dive') {
     cy = p.y + 0.55
@@ -41,7 +44,7 @@ export function handsOf(p: Player): { cx: number; cy: number; cz: number; reach:
   }
   if (p.downT > 0) cy = 0.3
   const ready = p.handsUp ? 1 : 0.62
-  const reach = BODY.ARM * ready + (clamp(p.r.catching, 0, 99) / 99) * 0.1 + (p.move === 'dive' ? 0.35 : 0)
+  const reach = (BODY.ARM + tall * 0.4) * ready + (clamp(p.r.catching, 0, 99) / 99) * 0.1 + (p.move === 'dive' ? 0.35 : 0)
   return { cx: p.x + fx * fwd, cy, cz: p.z + fz * fwd, reach }
 }
 

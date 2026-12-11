@@ -9,6 +9,7 @@ import { Scene } from '../render/Scene'
 import { paintTeams, TEAM_COLORS } from '../render/teamColors'
 import { codeLabel, getSettings, isTouchDevice, updateSettings, useSettings } from '../settings'
 import { DevOverlay, StaminaBar, useTicker } from './Hud'
+import { loadCustom } from './CharacterCreator'
 import { PlayArtSvg } from './PlayArt'
 import { PlayCall } from './PlayCall'
 import { Radar } from './Radar'
@@ -179,7 +180,10 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
     const g = newGame({
       seed,
       teams,
-      human: { team, offPos: setup.offPos, defPos: setup.defPos },
+      human: {
+        team, offPos: setup.offPos, defPos: setup.defPos,
+        custom: [...(setup.createOff ? [loadCustom(setup.offPos)] : []), ...(setup.createDef ? [loadCustom(setup.defPos)] : [])],
+      },
       // Dev: ?qs=20 makes quarters 20 s long (to reach the final whistle quickly in tests).
       quarterSeconds: Number(q.get('qs')) || Math.round(getSettings().quarterMinutes * 60),
     })

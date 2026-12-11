@@ -413,3 +413,25 @@ in a 5-minute quarter (`lateSecs` in flow.ts, never below 20 s).
 - **Logos:** a color badge with the abbreviation, as in E-Football-Two. No licensed marks are drawn.
 - The flow is now Play → teams → positions → kickoff. The last choices are saved.
 - Dev: `?home=BUF&away=KC`.
+
+## D27: Character creator — take over the starter or build your own (2026-12-11, run 2)
+
+- **Choice per side.** On the positions step, each side has "Take over <starter>" or "My player".
+  The first time you pick "My player" for a position, the creator opens. Created players are saved per
+  position in localStorage (`efb3d.custom`).
+- **Points, Madden/2K style.** Each position has 8 ratings that matter (`CREATOR_RATINGS`).
+  - Each starts 14 below the position default.
+  - You get 170 points. A point costs 1 up to 80, 2 from 80 to 90, and 3 above 90.
+  - So you can be elite at two or three things (WR: 96 speed, 90 catching costs 64) or good at
+    everything, not both. A fully spent player comes out around 78–82 OVR, below a real star.
+  - OVR is a weighted mean: the position's first rating counts most.
+- **Size.**
+  - Height is ±4 in around the position's usual height. It raises the hands and adds a little reach for
+    catches (`physics/catch.ts`), the camera eye, and the drawn body.
+  - Weight is ±30 lb. Every 6 lb adds 1 strength and every 10 lb costs 1 speed. Mass feeds collisions.
+- **Validation.** The sim (`applyCustom`) re-applies the budget in list order, so an edited localStorage
+  can't make a 99-everything player. This matters for online play later.
+- **Rejected:**
+  - Archetypes and presets: fewer choices, and the points already make you trade off.
+  - Free sliders with no budget: everyone would build 99s.
+  - Progression/XP between games: there are no seasons yet.

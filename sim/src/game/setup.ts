@@ -11,6 +11,7 @@ import { DEF_BY_ID, FRONT_ROLES, ZONES, deepSlide, type DefRole } from '../plays
 import { FORMATIONS, OL_SPOTS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
 import { NFL_BY_ID, applyNflTeam } from '../teams/apply'
+import { applyCustom, type CustomPlayer } from '../teams/custom'
 import { ROUTE_LABEL, ROUTE_READY, buildRoute } from '../plays/routes'
 
 // ── Rosters ──────────────────────────────────────────────────────────────────────────────────────
@@ -34,7 +35,7 @@ function vary(p: Player, rng: RngState, depth: number): void {
 export interface NewGameOptions {
   seed: number
   /** Null = computer vs computer (headless labs). */
-  human: { team: TeamId; offPos: Pos; defPos: Pos } | null
+  human: { team: TeamId; offPos: Pos; defPos: Pos; custom?: CustomPlayer[] } | null
   quarterSeconds?: number
   /** NFL team ids [home, away] (teams/nfl.ts). Missing = generic Home/Away. */
   teams?: [string, string]
@@ -79,7 +80,12 @@ export function newGame(opts: NewGameOptions): GameState {
     for (const unit of ['O', 'D'] as Unit[]) {
       const pos = unit === 'O' ? h.offPos : h.defPos
       const p = s.players.find((q) => q.team === h.team && q.unit === unit && q.pos === pos)
-      if (p) p.human = true
+      if (p) {
+        p.human = true
+        // A created player takes the starter's place (D27).
+        const c = opts.human.custom?.find((q) => q.pos === pos)
+        if (c) applyCustom(p, c)
+      }
     }
   }
   return s

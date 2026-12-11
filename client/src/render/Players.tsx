@@ -370,7 +370,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
       const lean = cur[o + F.lean]
 
       // Build: root (position, facing, whole-body pitch) → hips → torso → limbs.
-      const hIn = HEIGHT_IN[p.pos] + (((p.id * 37) % 5) - 2) * 0.5
+      const hIn = p.heightIn || HEIGHT_IN[p.pos] + (((p.id * 37) % 5) - 2) * 0.5
       const sy = hIn / 74
       const sw = Math.max(0.88, Math.min(1.22, Math.sqrt(MASS[p.pos] / 235)))
       root.makeTranslation(pos.x, pos.y + cur[o + F.lift], pos.z)

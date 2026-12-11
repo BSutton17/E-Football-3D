@@ -1,6 +1,6 @@
 // First-person camera: eye height by position, a small head bob, a wider field of view at a sprint,
 // dropped low when the player is on the ground. Third person (behind + above) is a setting/toggle.
-import { EYE_HEIGHT, crowdPressure } from '@efb/sim'
+import { CREATOR_SIZE, EYE_HEIGHT, crowdPressure } from '@efb/sim'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRef } from 'react'
 import * as THREE from 'three'
@@ -75,7 +75,7 @@ export function CameraRig({ runner, thirdPerson }: { runner: GameRunner; thirdPe
     const bobY = Math.abs(Math.sin(bob.current)) * amp * 2 - amp
     const bobX = Math.sin(bob.current) * amp * 0.6
 
-    let eye = EYE_HEIGHT[p.pos]
+    let eye = EYE_HEIGHT[p.pos] + (p.heightIn ? (p.heightIn - (CREATOR_SIZE[p.pos]?.h ?? 74)) / 36 * 0.9 : 0)
     if (p.downT > 0) eye = 0.45
     else if (p.move === 'dive') eye = 0.9
     else if (p.engaged >= 0) eye -= 0.25

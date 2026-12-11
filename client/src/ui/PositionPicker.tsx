@@ -1,8 +1,10 @@
 // Before kickoff: pick the teams (D26), then your two positions, one on offense and one on defense
 // (VISION.md). The QB calls the offense and the middle linebacker calls the defense (D13). You take
-// over that team's starter at each position; his name and overall are shown.
-import { NFL_BY_ID, type NflPlayer, type NflTeam, type Pos } from '@efb/sim'
+// over that team's starter at each position (his name and overall are shown), or play as a player you
+// built in the character creator (D27).
+import { NFL_BY_ID, creatorOverall, type NflPlayer, type NflTeam, type Pos } from '@efb/sim'
 import { useState } from 'react'
+import { CharacterCreator, hasCustom, loadCustom } from './CharacterCreator'
 import { TeamSelect } from './TeamSelect'
 
 export interface GameSetup {
@@ -13,11 +15,14 @@ export interface GameSetup {
   opp: string
   /** Is your team the home team? */
   home: boolean
+  /** Play as your created player instead of the starter, per side. */
+  createOff: boolean
+  createDef: boolean
 }
 
 const SAVED = 'efb3d.setup'
 export function savedSetup(): GameSetup {
-  const d: GameSetup = { offPos: 'WR', defPos: 'CB', mine: 'BUF', opp: 'KC', home: true }
+  const d: GameSetup = { offPos: 'WR', defPos: 'CB', mine: 'BUF', opp: 'KC', home: true, createOff: false, createDef: false }
   try {
     const v = JSON.parse(localStorage.getItem(SAVED) ?? '{}') as Partial<GameSetup>
     return { ...d, ...v, mine: v.mine && NFL_BY_ID[v.mine] ? v.mine : d.mine, opp: v.opp && NFL_BY_ID[v.opp] ? v.opp : d.opp }
@@ -53,15 +58,50 @@ const DEF: { pos: Pos; label: string; note: string }[] = [
 export function PositionPicker({ onStart, onBack }: { onStart: (s: GameSetup) => void; onBack: () => void }) {
   const [setup, setSetup] = useState<GameSetup>(savedSetup)
   const [step, setStep] = useState<'teams' | 'positions'>('teams')
+  const [editing, setEditing] = useState<{ pos: Pos; label: string; side: 'off' | 'def' } | null>(null)
   const team = NFL_BY_ID[setup.mine]
   const set = (v: Partial<GameSetup>) => setSetup((s) => ({ ...s, ...v }))
   const start = () => {
     localStorage.setItem(SAVED, JSON.stringify(setup))
     onStart(setup)
   }
+  const mineOn = (pos: Pos) => (OFF.some((o) => o.pos === pos) ? setup.createOff && setup.offPos === pos : setup.createDef && setup.defPos === pos)
   const who = (pos: Pos) => {
+    if (mineOn(pos)) {
+      const c = loadCustom(pos)
+      return <span className="pick-who mine">{c.name} #{c.num} · {creatorOverall(pos, c.ratings)} OVR · your player</span>
+    }
     const p = starterAt(team, pos)
     return p ? <span className="pick-who">{p[0]} · {p[2]} OVR</span> : null
+  }
+  /** Starter or your own player, for the chosen position on one side. */
+  const whoSwitch = (side: 'off' | 'def') => {
+    const pos = side === 'off' ? setup.offPos : setup.defPos
+    const label = (side === 'off' ? OFF : DEF).find((o) => o.pos === pos)?.label ?? pos
+    const on = side === 'off' ? setup.createOff : setup.createDef
+    const flag = side === 'off' ? 'createOff' : 'createDef'
+    const starter = starterAt(team, pos)
+    return (
+      <div className="who-switch">
+        <button className={on ? '' : 'on'} onClick={() => set({ [flag]: false })}>Take over {starter ? starter[0].split(' ').slice(-1)[0] : 'starter'}</button>
+        <button className={on ? 'on' : ''} onClick={() => (on || !hasCustom(pos) ? setEditing({ pos, label, side }) : set({ [flag]: true }))}>{on ? 'Edit my player' : 'My player'}</button>
+        {on ? null : (
+          <button className="who-create" onClick={() => setEditing({ pos, label, side })}>Create…</button>
+        )}
+      </div>
+    )
+  }
+  if (editing) {
+    return (
+      <CharacterCreator
+        pos={editing.pos}
+        label={editing.label}
+        onDone={(saved) => {
+          if (saved) set(editing.side === 'off' ? { createOff: true } : { createDef: true })
+          setEditing(null)
+        }}
+      />
+    )
   }
   if (step === 'teams') {
     return (
@@ -91,6 +131,7 @@ export function PositionPicker({ onStart, onBack }: { onStart: (s: GameSetup) =>
                 <small>{o.note}</small>
               </button>
             ))}
+            {whoSwitch('off')}
           </div>
           <div>
             <h3>Defense</h3>
@@ -101,6 +142,7 @@ export function PositionPicker({ onStart, onBack }: { onStart: (s: GameSetup) =>
                 <small>{o.note}</small>
               </button>
             ))}
+            {whoSwitch('def')}
           </div>
         </div>
         <div className="pick-foot">

@@ -131,6 +131,8 @@ export interface Player {
   name: string
   /** Overall rating shown on the player card. */
   ovr: number
+  /** Height in inches (0 = the position's typical height). */
+  heightIn: number
   r: Ratings
   /** Mass in pounds (momentum in collisions). */
   mass: number
