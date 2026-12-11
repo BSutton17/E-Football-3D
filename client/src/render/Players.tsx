@@ -98,14 +98,6 @@ function maskGeo() {
   return mergeGeometries([bar(-0.03, 0.2), bar(-0.1, 0.185), mid])!
 }
 
-/** A stripe over the top of the helmet, front to back. */
-function stripeGeo() {
-  const g = new THREE.TorusGeometry(0.182, 0.022, 4, 18, Math.PI * 0.85)
-  g.rotateY(Math.PI / 2)
-  g.rotateX(-Math.PI * 0.05)
-  return g
-}
-
 const PARTS: Record<string, Part> = {
   // Hips: rounded, a bit wider than deep.
   pelvis: { geo: trunkGeo([[0, -0.13], [0.15, -0.11], [0.21, -0.02], [0.2, 0.08], [0.17, 0.13], [0, 0.14]], 0.72, 0.02), per: 1, color: (t) => TEAM_COLORS[t].pants },
@@ -113,7 +105,6 @@ const PARTS: Record<string, Part> = {
   torso: { geo: trunkGeo([[0, -0.02], [0.19, 0], [0.2, 0.12], [0.235, 0.3], [0.25, 0.44], [0.2, 0.54], [0, 0.56]], 0.66), per: 1, color: (t) => TEAM_COLORS[t].jersey },
   pads: { geo: padsGeo(), per: 1, color: (t) => TEAM_COLORS[t].jersey },
   helmet: { geo: ellipsoid(0.175, 0.17, 0.19, 0, 0, 0.005, 16, 12), per: 1, color: (t) => TEAM_COLORS[t].helmet },
-  stripe: { geo: stripeGeo(), per: 1, color: (t) => TEAM_COLORS[t].trim },
   mask: { geo: maskGeo(), per: 1, color: () => '#c4c4c4' },
   thigh: { geo: limbGeo(0.115, 0.112, 0.082, THIGH, 0.3), per: 2, color: (t) => TEAM_COLORS[t].pants },
   shin: { geo: limbGeo(0.078, 0.084, 0.052, SHIN, 0.3), per: 2, color: (t) => TEAM_COLORS[t].trim === '#ffffff' ? TEAM_COLORS[t].jersey : '#f0f0f0' },
@@ -1042,7 +1033,6 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
       }
       const head = () => m.copy(chest).multiply(t.makeTranslation(0, TORSO + 0.2, 0.03)).multiply(r.makeRotationX(neck)).multiply(r.makeRotationY(headYaw))
       place('helmet', i, p, recolor, c, head)
-      place('stripe', i, p, recolor, c, head)
       place('mask', i, p, recolor, c, head)
       // Legs (side −1 = the player's right, at −x when he faces +z).
       for (const side of [1, -1]) {

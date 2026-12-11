@@ -1474,3 +1474,11 @@ default. Mass moves a few percent in collisions. The test suite didn't move.
 - **Numbers from memory:** too many (1,024) to trust.
 - **Editing the generated nfl.ts:** it is regenerated from E-Football-Two. A separate generated table
   keeps the two sources apart.
+
+## D65: No helmet stripe (user request)
+
+**The request:** "Remove the mohawk from the helmets."
+
+**What I did:** removed the trim-colored ridge over the top of every helmet. Helmets are one solid color
+for now, and it's one draw call fewer. Real helmet designs (stripes where a team really has them, shells,
+masks) come with the uniforms work, from the user's reference images.
