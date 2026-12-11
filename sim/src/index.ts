@@ -22,3 +22,4 @@ export { decider, humanDecides, OFFENSE_DECIDER_ORDER, DEFENSE_DECIDER_ORDER } f
 export { snap, stepLive, endPlay, executeThrow } from './game/live'
 export { setupKick, snapKick, stepKickLive } from './game/kicks'
 import './game/mode'
+export * from './plays/art'

@@ -291,3 +291,46 @@ in a 5-minute quarter (`lateSecs` in flow.ts, never below 20 s).
 - **D12:** a Surface Pro is a touch screen but used like a computer, so **Settings has a Touch controls
   option (Auto / On / Off)**.
 - D6, D7, D15, D16, D18, D19: approved as written.
+
+## D24: The play-call screen and the bigger playbook (2026-12-11, run 2)
+
+**Status:** proposed (made while the user was away).
+
+- **Three cards, like E-Football-Two's PlayPicker.** The QB (offense) or the Mike (defense) sees three
+  calls with play art filling the screen. The coach's own call comes first and is marked. "All plays" opens
+  the whole book, with filters, as a scrolling grid of art. The three never scroll.
+  - Offense: the coach's call plus two more from **different formations**. A run and a pass are both on
+    the menu unless the situation rules one out (pass rate above 85% or below 20%).
+  - Defense: always **one zone, one man and one pressure** (E-Football-Two recommend.js). The coach's call
+    fills its bucket.
+  - Rejected: ranking the whole book and taking the top three. E-Football-Two learned this gives three
+    shades of the same answer.
+- **The playbook port.** The 131 authored pass plays and 18 formations were copied from E-Football-Two's
+  `authored.json` into `sim/src/plays/authored.ts` by `scripts/port-authored.mjs`. That game's folder is
+  only read, never changed.
+  - The routes keep their exact points.
+  - Each route is also *named* after the nearest route-tree route (`classifyPath`). The name drives the
+    label, the QB's timing and whether the receiver settles or keeps running.
+  - Red routes are read first and blue (check-down) last.
+  - E-Football-Two's 16 authored runs are only a formation label, so each of its formations with a back
+    gets a run from this game's schemes instead: inside zone, outside zone, draw and counter, in rotation.
+  - The book now has 168 plays. The hand-tuned core plays are weighted 5× (passes) and 2× (runs), so they
+    still come up next to the ported ones.
+- **Shotgun drops** for the ported plays are 1, 2 or 3 yards (quick, mid, deep). With 3–5-yard drops from
+  the gun, the sack rate was 13–14%; it's now about 10%.
+- **Seven more defensive calls,** named after E-Football-Two shells: Cover 6, Sam Blitz, Mid Blitz, Will
+  Blitz 1, Safety Blitz, Nickel Blitz and Creeper (simulated pressure). That makes 17.
+  - E-Football-Two's 3-4, 5-3, 3-3-5 and dime fronts were **not** ported. The roster and the alignment
+    code only know 4-3 and nickel. That's a later step.
+- **Play-art orientation.** Each card matches the player's first-person view:
+  - the offense sees downfield up, with the QB's right on the right;
+  - the defense sees the same picture turned 180°.
+  - Checked in a screenshot: the X receiver is at the right edge of the card, with the sideline on his
+    right in 3D.
+- **The pre-snap card** (top left, Settings → "Play card before the snap") is drawn from the real
+  alignment, with your own route, block, zone or man line highlighted.
+  - It never shows the other side's assignments: the offense sees where defenders stand, but not their
+    zones, and the defense never sees the routes.
+  - Rejected: showing everything. It would tell the QB the coverage.
+- **OL mirror fix:** linemen now mirror with the play. Before, a flipped Power or Counter pulled the
+  *playside* guard.

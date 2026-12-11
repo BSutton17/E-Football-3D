@@ -360,8 +360,14 @@ function returnerFor(s: GameState): Player | null {
   const arr = b.state === 'air' ? predictArrival(b, CATCH_HEIGHT) : { x: b.x, z: b.z, t: 0 }
   if (!arr) return rets[0]
   // A human returner is THE return man: the other deep man leaves it to him unless he's well away.
+  // But a loose ball he isn't going after (standing still) is anyone's: never leave it lying there.
   const h = rets.find((q) => q.human)
-  if (h && hypot2(h.x - arr.x, h.z - arr.z) < 9) return h
+  const idle = h && b.state === 'loose' && hypot2(h.vx, h.vz) < 0.8
+  if (h && !idle && hypot2(h.x - arr.x, h.z - arr.z) < 9) return h
+  if (idle) {
+    const ai = rets.filter((q) => !q.human)
+    if (ai.length) return ai.reduce((a, q) => (hypot2(q.x - arr.x, q.z - arr.z) < hypot2(a.x - arr.x, a.z - arr.z) ? q : a))
+  }
   return rets.reduce((a, q) => (hypot2(q.x - arr.x, q.z - arr.z) < hypot2(a.x - arr.x, a.z - arr.z) ? q : a))
 }
 

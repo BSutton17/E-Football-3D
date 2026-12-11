@@ -78,3 +78,44 @@ export function buildRoute(name: string, startX: number, startZ: number, losZ: n
   }
   return pts
 }
+
+/**
+ * Name an authored (point-by-point) route after the route-tree route it most resembles, from the
+ * receiver's own view: `pts` are [dx, dd] offsets from his alignment and `outward` is +1 when +dx points
+ * at his own sideline. The name drives the label, when the quarterback expects him open, and whether he
+ * settles at the end or keeps running.
+ */
+export function classifyPath(pts: readonly (readonly [number, number])[], outward: number): string {
+  if (!pts.length) return 'block'
+  const last = pts[pts.length - 1]
+  const prev = pts.length > 1 ? pts[pts.length - 2] : ([0, 0] as const)
+  const d = last[1]
+  const legO = (last[0] - prev[0]) * outward // lateral of the last leg, + = toward his sideline
+  const legD = last[1] - prev[1]
+  const o = last[0] * outward
+  const maxD = Math.max(...pts.map((q) => q[1]))
+  if (maxD <= 1.2) {
+    if (d < -0.3 && legO > 0) return o > 7 ? 'swing' : 'bubble'
+    if (d < -0.3) return 'slip'
+    return o > 3 ? 'flat' : o < -3 ? 'drag' : 'check_down'
+  }
+  // Comes back toward the quarterback at the end: hitch / curl / comeback.
+  if (legD < -0.8 && Math.abs(legO) < Math.abs(legD) * 2.2) {
+    if (maxD < 7.5) return 'hitch'
+    return legO > 0.8 && maxD >= 11 ? 'comeback' : 'curl'
+  }
+  if (d >= 17) {
+    if (Math.abs(legO) < legD * 0.25) return o < -4 ? 'seam' : 'go'
+    if (legO > 0) return pts.length >= 3 && pts[0][1] < 2 ? 'wheel' : 'corner'
+    return Math.abs(legO) > legD * 1.2 ? 'deep_cross' : 'post'
+  }
+  if (d < 4) return legO > 0 ? (o > 4 ? 'flat' : 'quick_out') : o < -4 ? 'drag' : 'check_down'
+  if (d < 7.5) {
+    if (legO > 2) return 'quick_out'
+    if (legO < -2) return pts.length === 2 && pts[0][1] < 3.5 ? 'slant' : 'drag'
+    return 'hitch'
+  }
+  if (legO > 2.5) return 'out'
+  if (legO < -2.5) return legD > 3 ? (d >= 12 ? 'deep_cross' : 'slant') : d >= 9 ? 'dig' : 'cross'
+  return d >= 12 ? 'seam' : 'curl'
+}

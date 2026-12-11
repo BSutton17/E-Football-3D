@@ -96,6 +96,8 @@ export interface Settings {
   carrierMarker: 'arrow' | 'glow' | 'off'
   /** Everyone's zone or man assignment drawn on the field when you're on defense. */
   coverageAids: boolean
+  /** The play card in the corner before the snap, with your own job highlighted. */
+  presnapArt: boolean
   /** Double-tap window for spins, ms. */
   doubleTapMs: number
   showFps: boolean
@@ -117,6 +119,7 @@ export const DEFAULT_SETTINGS: Settings = {
   routeFreeLook: true,
   carrierMarker: 'arrow',
   coverageAids: true,
+  presnapArt: true,
   doubleTapMs: 280,
   showFps: import.meta.env.DEV,
 }

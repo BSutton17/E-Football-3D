@@ -178,7 +178,7 @@ export function setupPlay(s: GameState): void {
   for (const [n, p] of offPicked) {
     const need = n as (typeof offNeeds)[number]
     // OL slots mirror too, so "left tackle" stays the man on the left as drawn.
-    const dx = need.tag.startsWith('OL') ? need.dx : need.dx * m
+    const dx = need.dx * m
     p.onField = true
     p.x = clamp(bx + dx, 1, FIELD.WIDTH - 1)
     p.z = losZ - dir * need.depth
@@ -295,7 +295,10 @@ export function setupPlay(s: GameState): void {
     }
     p.ai.role = 'route'
     p.ai.routeName = rname
-    p.ai.route = buildRoute(rname, p.x, p.z, losZ, dir, bx)
+    const path = play.paths?.[tag as keyof typeof play.paths]
+    p.ai.route = path
+      ? path.map(([dx, dd]) => ({ x: clamp(p.x + dx * m, 1, FIELD.WIDTH - 1), z: p.z + dir * dd }))
+      : buildRoute(rname, p.x, p.z, losZ, dir, bx)
     p.ai.ready = ROUTE_READY[rname] ?? 2
     p.ai.label = `Route: ${ROUTE_LABEL[rname] ?? rname}`
   }

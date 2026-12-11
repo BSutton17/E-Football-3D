@@ -4,8 +4,8 @@
 import { FIELD } from '../constants'
 import { random, type RngState } from '../rng'
 import type { GameState, PlayCall } from '../types'
-import { DEF_CALLS } from '../plays/defense'
-import { PLAYBOOK, type OffPlay } from '../plays/playbook'
+import { DEF_BY_ID, DEF_CALLS, defKind } from '../plays/defense'
+import { PLAYBOOK, PLAY_BY_ID, type OffPlay } from '../plays/playbook'
 
 function weighted<T>(rng: RngState, items: [T, number][]): T {
   const total = items.reduce((a, [, w]) => a + Math.max(0, w), 0)
@@ -39,12 +39,13 @@ export function passRate(s: GameState): number {
   return p
 }
 
-export function chooseOffense(s: GameState, rng: RngState): { id: string; mirror: 1 | -1 } {
+/** Situational weight for every play of one kind (pass or run). */
+function offenseWeights(s: GameState, pass: boolean): [OffPlay, number][] {
   const { down, distance, yardLine } = s.sit
   const mem = memory(s)[s.sit.possession]
-  const pass = random(rng) < passRate(s)
   const goal = yardLine >= 97
   const short = distance <= 2
+  const toGoal = 100 - yardLine
   const candidates: [OffPlay, number][] = []
   for (const play of PLAYBOOK) {
     const isPass = play.kind !== 'run'
@@ -59,30 +60,73 @@ export function chooseOffense(s: GameState, rng: RngState): { id: string; mirror
       if (play.tags.includes('quick') || play.kind === 'screen') w *= down >= 3 ? 0.6 : 1
     }
     if (goal && play.tags.includes('deep')) w *= 0.2
+    // Authored routes can't run through the back of the end zone (E-Football-Two recommend.js).
+    if (play.paths && toGoal < 20) {
+      const deepest = Math.max(...Object.values(play.paths).flatMap((p) => p!.map((q) => q[1])))
+      if (deepest > toGoal + 8) w *= 0.15
+    }
     if (play.kind === 'screen') w *= 0.55
     if (play.kind === 'pa' && down <= 2 && distance <= 10) w *= 1.5
     if (play.kind === 'pa' && down >= 3) w *= 0.3
+    // The core book is hand-tuned for this engine; keep it in the mix next to the 150 ported plays.
+    if (play.source !== 'efb2') w *= pass ? 5 : 2
     if (mem.includes(play.id)) w *= 0.25
     candidates.push([play, w])
   }
-  const play = weighted(rng, candidates.length ? candidates : [[PLAYBOOK[0], 1]])
-  mem.push(play.id)
-  if (mem.length > 3) mem.shift()
-  // Mirror toward the wide side of the field most of the time (more room for the play side).
-  const wide: 1 | -1 = s.sit.ballX < FIELD.CENTER_X - 0.5 ? 1 : s.sit.ballX > FIELD.CENTER_X + 0.5 ? -1 : random(rng) < 0.5 ? 1 : -1
-  const mirror: 1 | -1 = random(rng) < 0.7 ? wide : (-wide as 1 | -1)
-  return { id: play.id, mirror }
+  return candidates
 }
 
-export function chooseDefense(s: GameState, rng: RngState): string {
+/** Mirror toward the wide side of the field most of the time (more room for the play side). */
+function pickMirror(s: GameState, rng: RngState): 1 | -1 {
+  const wide: 1 | -1 = s.sit.ballX < FIELD.CENTER_X - 0.5 ? 1 : s.sit.ballX > FIELD.CENTER_X + 0.5 ? -1 : random(rng) < 0.5 ? 1 : -1
+  return random(rng) < 0.7 ? wide : (-wide as 1 | -1)
+}
+
+export function chooseOffense(s: GameState, rng: RngState): { id: string; mirror: 1 | -1 } {
+  const pass = random(rng) < passRate(s)
+  const candidates = offenseWeights(s, pass)
+  const play = weighted(rng, candidates.length ? candidates : [[PLAYBOOK[0], 1]])
+  const mem = memory(s)[s.sit.possession]
+  mem.push(play.id)
+  if (mem.length > 3) mem.shift()
+  return { id: play.id, mirror: pickMirror(s, rng) }
+}
+
+/**
+ * The three plays on the play-call screen (E-Football-Two's shortlist): the coach's own call first, then
+ * two more from DIFFERENT formations, so three cards are three real choices. A run and a pass are both on
+ * the menu unless the situation rules one out.
+ */
+export function offerOffense(s: GameState, rng: RngState, coachId: string): string[] {
+  const out = [coachId]
+  const forms = new Set([PLAY_BY_ID[coachId]?.formation])
+  const rate = passRate(s)
+  const coachPass = PLAY_BY_ID[coachId]?.kind !== 'run'
+  const wantPass = [!coachPass, random(rng) < rate]
+  if (rate > 0.85) wantPass[0] = true
+  if (rate < 0.2) wantPass[0] = false
+  for (const pass of wantPass) {
+    const pool = offenseWeights(s, pass).filter(([p]) => !out.includes(p.id) && !forms.has(p.formation))
+    if (!pool.length) continue
+    const p = weighted(rng, pool)
+    out.push(p.id)
+    forms.add(p.formation)
+  }
+  return out
+}
+
+function defenseWeights(s: GameState): Record<string, number> {
   const { down, distance, yardLine, quarter, clock, score, possession } = s.sit
-  const w: Record<string, number> = { cover3: 30, cover1: 15, cover2: 12, cover4: 12, tampa2: 8, cover3n: 9, cover2man: 7, fireZone: 5, cover0: 2, goalLine: 0 }
+  const w: Record<string, number> = { cover3: 26, cover1: 13, cover2: 11, cover4: 11, tampa2: 7, cover3n: 8, cover2man: 6, fireZone: 4, cover0: 2, goalLine: 0, cover6: 7, samBlitz: 3, midBlitz: 3, willBlitz: 3, safetyBlitz: 2, nickelBlitz: 2, creeper: 3 }
   if (down >= 3 && distance >= 7) {
     w.cover1 += 8
     w.cover2man += 8
     w.fireZone += 6
     w.cover0 += 4
     w.cover4 += 6
+    w.willBlitz += 4
+    w.nickelBlitz += 3
+    w.creeper += 4
   }
   if (distance <= 2) {
     w.cover1 += 10
@@ -103,7 +147,29 @@ export function chooseDefense(s: GameState, rng: RngState): string {
     w.cover2 += 10
     w.cover0 = 0
   }
+  return w
+}
+
+export function chooseDefense(s: GameState, rng: RngState): string {
+  const w = defenseWeights(s)
   return weighted(rng, DEF_CALLS.map((d) => [d.id, w[d.id] ?? 1] as [string, number]))
+}
+
+/** Three defensive calls: always one zone, one man and one pressure (E-Football-Two recommend.js), the
+ *  coach's own call in its bucket. */
+export function offerDefense(s: GameState, rng: RngState, coachId: string): string[] {
+  const w = defenseWeights(s)
+  const coachKind = DEF_BY_ID[coachId] ? defKind(DEF_BY_ID[coachId]) : ''
+  const out: string[] = []
+  for (const kind of ['zone', 'man', 'blitz'] as const) {
+    if (kind === coachKind) {
+      out.push(coachId)
+      continue
+    }
+    const pool = DEF_CALLS.filter((d) => defKind(d) === kind && (w[d.id] ?? 1) > 0).map((d) => [d.id, w[d.id] ?? 1] as [string, number])
+    if (pool.length) out.push(weighted(rng, pool))
+  }
+  return out
 }
 
 export function coachCall(s: GameState, rng: RngState): PlayCall {

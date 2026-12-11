@@ -1,7 +1,9 @@
 // The offensive playbook. Pass concepts are ported from E-Football-Two (ai/playbook/concepts.js), runs
 // follow SCHEMES.md §3, and the screens follow docs/research/CATCHING-TACKLING-PLAYCALLING.md §4.
 // Plays are written for the formation as drawn; the coach may MIRROR a play (flip left/right).
-import type { SlotRole } from './formations'
+import { AUTH_FORMATIONS, AUTH_PLAYS } from './authored'
+import { FORMATIONS, type SlotRole } from './formations'
+import { ROUTE_READY, classifyPath } from './routes'
 
 export type PlayKind = 'run' | 'pass' | 'screen' | 'pa'
 export type RunScheme = 'insideZone' | 'outsideZone' | 'power' | 'counter' | 'draw' | 'dive' | 'sneak'
@@ -23,6 +25,13 @@ export interface OffPlay {
   formation: string
   kind: PlayKind
   routes: Partial<Record<SlotRole, string>>
+  /** Authored point routes ([dx right as drawn, dd downfield] from the man's alignment); the matching
+   *  `routes` entry then only names the route (label, timing, settle-or-keep-running). */
+  paths?: Partial<Record<SlotRole, readonly (readonly [number, number])[]>>
+  /** Route colour in the play art: red = primary read, blue = the back / check-down. */
+  colors?: Partial<Record<SlotRole, 'red' | 'blue'>>
+  /** Where the play came from, for the play browser. */
+  source?: 'core' | 'efb2'
   /** The QB's progression (pass plays), first read first. */
   reads: SlotRole[]
   /** Yards the QB drops from his alignment (pass), or the fake depth (pa). */
@@ -130,5 +139,76 @@ export const PLAYBOOK: OffPlay[] = [
     blurb: 'The outside receiver comes back inside behind a wall of blockers.', tags: ['quick', 'beatsBlitz'],
   },
 ]
+
+// ── E-Football-Two's authored pass plays (131), plus a run from each of its formations ───────────────
+const RUN_SCHEMES: { scheme: 'insideZone' | 'outsideZone' | 'counter' | 'draw'; name: string; hole: number; blurb: string; pullers?: number[] }[] = [
+  { scheme: 'insideZone', name: 'Inside Zone', hole: 2.4, blurb: 'Zone step playside; the back reads the first down lineman past the center.' },
+  { scheme: 'outsideZone', name: 'Outside Zone', hole: 7.5, blurb: 'Stretch to the edge, one cut up the first crease.' },
+  { scheme: 'draw', name: 'HB Draw', hole: 0.8, blurb: 'Show pass, let the rush run upfield, late handoff up the middle.' },
+  { scheme: 'counter', name: 'Counter', hole: 3.4, pullers: [1], blurb: 'Step one way, follow the pulling guard back the other.' },
+]
+
+function authoredPlays(): OffPlay[] {
+  const out: OffPlay[] = []
+  for (const ap of AUTH_PLAYS) {
+    const f = FORMATIONS[ap.f]
+    const af = AUTH_FORMATIONS[ap.f]
+    if (!f?.slots || !af) continue
+    const routes: Partial<Record<SlotRole, string>> = {}
+    const paths: Partial<Record<SlotRole, readonly (readonly [number, number])[]>> = {}
+    const colors: Partial<Record<SlotRole, 'red' | 'blue'>> = {}
+    let deepest = 0
+    for (const [slot, , ] of af.spots) {
+      const role = f.slots[slot]
+      const a = ap.a[slot]
+      if (!a || a === 'block' || !a.pts.length) {
+        routes[role] = 'block'
+        continue
+      }
+      const dx = af.spots.find((q) => q[0] === slot)![1]
+      routes[role] = classifyPath(a.pts, dx >= 0 ? 1 : -1)
+      paths[role] = a.pts
+      if (a.c) colors[role] = a.c
+      deepest = Math.max(deepest, ...a.pts.map((q) => q[1]))
+    }
+    // Progression: red routes, then the others by how soon they're open, the blue check-down last.
+    const rank = (r: SlotRole) => (colors[r] === 'red' ? 0 : colors[r] === 'blue' ? 2 : 1)
+    const reads = (Object.keys(paths) as SlotRole[]).sort((a, b) => rank(a) - rank(b) || (ROUTE_READY[routes[a]!] ?? 2) - (ROUTE_READY[routes[b]!] ?? 2))
+    const quick = deepest <= 7
+    const deep = deepest >= 17
+    out.push({
+      id: 'a_' + ap.id, name: titleCasePlay(ap.name), formation: ap.f, kind: 'pass', routes, paths, colors, reads, source: 'efb2',
+      drop: quick ? 1 : deep ? 3 : 2, // from the gun: 1-, 3- and 5-step drops are ~1, 2 and 3 yards
+      blurb: quick ? 'Ball out fast: quick timing, yards after the catch.' : deep ? `Takes a shot ${Math.round(deepest)} yards down the field. Needs time.` : `Works the middle levels, deepest route ${Math.round(deepest)} yards.`,
+      tags: quick ? ['quick', 'short', 'beatsBlitz'] : deep ? ['deep'] : [],
+    })
+  }
+  let i = 0
+  for (const [id, af] of Object.entries(AUTH_FORMATIONS)) {
+    const f = FORMATIONS[id]
+    if (!f?.slots || !af.spots.some((q) => q[0] === 'RB1')) continue
+    const sch = RUN_SCHEMES[i++ % RUN_SCHEMES.length]
+    const routes: Partial<Record<SlotRole, string>> = {}
+    for (const [slot] of af.spots) if (slot !== 'RB1') routes[f.slots[slot]] = sch.scheme === 'draw' && slot.startsWith('WR') ? 'go' : 'block'
+    // Run to the side the back is NOT offset to (a gun back takes the handoff across the quarterback).
+    const rb = af.spots.find((q) => q[0] === 'RB1')!
+    const side = rb[1] > 0.5 ? -1 : 1
+    out.push({
+      id: 'a_run_' + id, name: sch.name, formation: id, kind: 'run', routes, reads: [], drop: 0, source: 'efb2',
+      run: { carrier: 'RB', scheme: sch.scheme, hole: sch.hole * side, ...(sch.pullers ? { pullers: side === 1 ? [1] : [3] } : {}) },
+      blurb: sch.blurb, tags: sch.scheme === 'draw' ? ['beatsBlitz'] : sch.scheme === 'insideZone' ? ['short'] : [],
+    })
+  }
+  return out
+}
+
+function titleCasePlay(name: string): string {
+  return name
+    .split(' ')
+    .map((w) => (w.length <= 2 || /^[A-Z]{1,2}-?$/.test(w) ? w : w[0] + w.slice(1).toLowerCase()))
+    .join(' ')
+}
+
+PLAYBOOK.push(...authoredPlays())
 
 export const PLAY_BY_ID: Record<string, OffPlay> = Object.fromEntries(PLAYBOOK.map((p) => [p.id, p]))

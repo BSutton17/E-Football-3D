@@ -143,25 +143,55 @@ button { font: inherit; color: inherit; }
 .final { font-size: 22px; font-weight: 800; }
 
 /* Play call */
-.playcall-wrap { align-items: stretch; padding: 16px; }
-.playcall { background: rgba(10,24,16,0.96); border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; width: 100%;
-  max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; max-height: 100%; }
-.pc-head { display: flex; align-items: baseline; gap: 14px; padding: 12px 16px 6px; }
-.pc-head h2 { margin: 0; font-size: 20px; }
+.playcall-wrap { align-items: stretch; padding: 12px; }
+.playcall { background: rgba(8,20,13,0.97); border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; width: 100%;
+  max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; max-height: 100%; min-height: 0; }
+.pc-head { display: flex; align-items: baseline; gap: 14px; padding: 10px 16px 6px; }
+.pc-head h2 { margin: 0; font-size: 20px; letter-spacing: 0.5px; }
 .pc-sit { opacity: 0.85; }
 .pc-timer { margin-left: auto; font-weight: 800; color: var(--accent); }
-.pc-tools { display: flex; gap: 6px; padding: 0 16px 8px; }
-.pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; padding: 4px 16px; overflow-y: auto; }
-.pc-card { text-align: left; display: flex; flex-direction: column; gap: 2px; background: rgba(255,255,255,0.06);
-  border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 8px 10px; cursor: pointer; color: inherit; font: inherit; }
-.pc-card:hover { background: rgba(255,255,255,0.14); }
-.pc-card.coach { border-color: var(--accent); }
-.pc-card b { font-size: 15px; }
-.pc-kind { font-size: 10px; font-weight: 800; letter-spacing: 1px; opacity: 0.85; }
-.k-run .pc-kind { color: #7fd17f; } .k-pass .pc-kind, .k-pa .pc-kind { color: #7fb4ff; } .k-screen .pc-kind { color: #ffb15c; } .k-def .pc-kind { color: #ff8a80; }
+.pc-tools { display: flex; gap: 6px; padding: 0 16px 8px; flex-wrap: wrap; }
+/* Three suggestions fill the screen and never scroll (E-Football-Two PlayPicker). */
+.pc-three { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 4px 14px; }
+.pc-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); grid-auto-rows: 200px;
+  gap: 8px; padding: 4px 14px; overflow-y: auto; }
+.pcard { text-align: left; display: flex; flex-direction: column; min-height: 0; background: rgba(255,255,255,0.05); padding: 0;
+  border: 2px solid rgba(255,255,255,0.14); border-radius: 10px; cursor: pointer; color: inherit; font: inherit; overflow: hidden;
+  transition: transform 0.08s, border-color 0.08s; }
+.pcard:hover { border-color: rgba(255,255,255,0.6); transform: translateY(-2px); }
+.pcard.coach { border-color: var(--accent); }
+.pcard-art { position: relative; flex: 1; min-height: 0; background: #2e7d32; }
+.pcard-art .play-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pcard-coach { position: absolute; top: 6px; left: 6px; background: var(--accent); color: #111; font-size: 10px; font-weight: 900;
+  letter-spacing: 1px; padding: 2px 6px; border-radius: 4px; }
+.pcard-text { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px 8px; background: rgba(0,0,0,0.35); }
+.pcard b { font-size: 14px; }
+.pcard.big b { font-size: 18px; }
+.pc-kind { font-size: 10px; font-weight: 800; letter-spacing: 1px; opacity: 0.9; }
+.k-run .pc-kind { color: #7fd17f; } .k-pass .pc-kind, .k-pa .pc-kind { color: #7fb4ff; } .k-screen .pc-kind { color: #ffb15c; }
+.k-zone .pc-kind { color: #7fb4ff; } .k-man .pc-kind { color: #d7dde0; } .k-blitz .pc-kind { color: #ff6e6e; }
 .pc-form { font-size: 12px; opacity: 0.75; }
-.pc-blurb { font-size: 12px; opacity: 0.85; }
-.pc-foot { padding: 10px 16px 14px; display: flex; justify-content: flex-end; }
+.pc-blurb { font-size: 12px; opacity: 0.85; line-height: 1.3; }
+.pc-foot { padding: 8px 14px 12px; display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-height: 430px) {
+  .playcall-wrap { padding: 4px max(6px, env(safe-area-inset-right)) 4px max(6px, env(safe-area-inset-left)); }
+  .pc-head { padding: 4px 10px 2px; } .pc-head h2 { font-size: 15px; }
+  .pc-three { gap: 6px; padding: 2px 8px; }
+  .pcard-text { padding: 3px 8px 4px; } .pcard.big b { font-size: 14px; } .pc-blurb { display: none; }
+  .pc-foot { padding: 4px 8px 6px; }
+  .pc-grid { grid-auto-rows: 150px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
+
+/* The play card before the snap: your own job highlighted. */
+.presnap-art { position: fixed; left: max(10px, env(safe-area-inset-left)); top: 10px; width: 330px; height: 236px; z-index: 3;
+  border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.3); background: #2e7d32; pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
+.presnap-art .play-art { width: 100%; height: calc(100% - 20px); display: block; }
+.presnap-art .pa-title { height: 20px; font-size: 11px; font-weight: 700; padding: 3px 8px; background: rgba(0,0,0,0.6); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+@media (max-height: 430px) { .presnap-art { width: 196px; height: 146px; top: 6px; left: calc(max(10px, env(safe-area-inset-left)) + 48px); } }
+.pa-me-ring { animation: paPulse 1s ease-in-out infinite; }
+@keyframes paPulse { 50% { stroke-opacity: 0.25; } }
 
 /* Position picker */
 .picker { max-width: 760px; width: 100%; }

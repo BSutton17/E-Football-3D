@@ -11,7 +11,7 @@ import { faceToward, integrate, locomote, tickMoves } from '../physics/locomotio
 import { random } from '../rng'
 import type { GameState, PlayCall, PlayerInput, TeamId } from '../types'
 import type { Inputs } from '../step'
-import { coachCall, chooseDefense, chooseOffense, fourthDown } from '../ai/coach'
+import { coachCall, chooseDefense, chooseOffense, fourthDown, offerDefense, offerOffense } from '../ai/coach'
 import { DEF_BY_ID } from '../plays/defense'
 import { PLAY_BY_ID } from '../plays/playbook'
 import { attackDir, humanPlayer, setupPlay } from './setup'
@@ -181,6 +181,13 @@ function callPlays(s: GameState): void {
   s.awaitingCall = humanCalls(s)
   s.timer = HUDDLE_AUTO
   fillCalls(s, false)
+  const call = s.nextCall as PlayCall | null // set by fillCalls
+  if (s.awaitingCall && call) {
+    s.offers = {
+      offense: s.awaitingCall === 'offense' ? offerOffense(s, s.rng, call.offense) : [],
+      defense: s.awaitingCall === 'defense' ? offerDefense(s, s.rng, call.defense) : [],
+    }
+  }
 }
 
 /** The coach fills whatever the human isn't calling. */

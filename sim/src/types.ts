@@ -364,6 +364,8 @@ export interface GameState {
   timer: number
   /** Waiting for a human play call: 'offense' | 'defense' | ''. */
   awaitingCall: '' | 'offense' | 'defense'
+  /** The three calls offered on the play-call screen (coach's call first for offense). */
+  offers: { offense: string[]; defense: string[] }
   /** The final whistle has blown. */
   over: boolean
   /** Length of a quarter (s). */

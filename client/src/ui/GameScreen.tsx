@@ -1,6 +1,6 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
-import { attackDir, newGame, PLAY_BY_ID, submitDecision, type GameEvent, type GameState, type Player } from '@efb/sim'
+import { attackDir, DEF_BY_ID, liveArt, newGame, PLAY_BY_ID, submitDecision, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
@@ -9,6 +9,7 @@ import { Scene } from '../render/Scene'
 import { TEAM_COLORS } from '../render/teamColors'
 import { codeLabel, getSettings, isTouchDevice, updateSettings, useSettings } from '../settings'
 import { DevOverlay, StaminaBar, useTicker } from './Hud'
+import { PlayArtSvg } from './PlayArt'
 import { PlayCall } from './PlayCall'
 import { Radar } from './Radar'
 import type { GameSetup } from './PositionPicker'
@@ -343,6 +344,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
         </div>
       )}
       {settings.minimap && s.play && <Radar runner={runner} />}
+      {settings.presnapArt && me && s.phase === 'presnap' && s.play && !special && <PresnapCard s={s} me={me} />}
       {!me && s.play && (s.phase === 'presnap' || s.phase === 'live') && !calling && (
         <div className="assignment watching">
           {myUnitBenched && mine ? `On the sideline catching your breath · stamina ${Math.round(mine.stamina)}%` : 'Watching this play'}
@@ -476,6 +478,21 @@ function PowerBar({ touch, upKey, downKey }: { touch: boolean; upKey: string; do
       </div>
       <b>{pct}</b>
       {!touch && <small>{upKey}/{downKey}</small>}
+    </div>
+  )
+}
+
+/** The play art before the snap, from the real alignment, with the human's own job highlighted. */
+function PresnapCard({ s, me }: { s: GameState; me: Player }) {
+  const onOffense = me.team === s.sit.possession
+  const art = useMemo(() => liveArt(s, onOffense ? 'off' : 'def'), [s.play?.call.offense, s.play?.call.defense, s.play?.losZ, me.id, onOffense, Math.round(s.timer * 4)])
+  if (!art || !s.play) return null
+  const dir = s.play.dir
+  const name = onOffense ? PLAY_BY_ID[s.play.call.offense]?.name : DEF_BY_ID[s.play.call.defense]?.name
+  return (
+    <div className="presnap-art">
+      <div className="pa-title">{name} · {me.ai.label}</div>
+      <PlayArtSvg art={art} fx={onOffense ? -dir : dir} fy={onOffense ? 1 : -1} me={String(me.id)} />
     </div>
   )
 }

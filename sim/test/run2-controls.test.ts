@@ -122,4 +122,15 @@ describe('special teams (D23)', () => {
     const receiving = s.human!.team !== s.sit.possession
     expect(me.ai.tag).toBe(receiving ? 'RET' : 'COV3')
   })
+
+  it('a returner who stands still never leaves a kickoff lying there: every opening kickoff ends', () => {
+    for (const seed of [3, 5, 7, 9, 11]) {
+      for (const offPos of ['QB', 'WR'] as const) {
+        const s = newGame({ seed, human: { team: 0, offPos, defPos: 'LB' }, quarterSeconds: 300 })
+        until(s, () => s.phase === 'live' && s.play?.special === 'kickoff')
+        const ended = until(s, () => s.phase !== 'live', () => ({}), 60 * 25)
+        expect(ended, `seed ${seed} ${offPos}`).toBe(true)
+      }
+    }
+  })
 })

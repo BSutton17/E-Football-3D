@@ -41,7 +41,7 @@ export function baseState(seed: number): GameState {
       ballX: FIELD.CENTER_X, score: [0, 0],
     },
     humanId: -1, human: null, play: null, nextCall: null, events: [], eventSeq: 0, stats: emptyStats(),
-    timer: 0, awaitingCall: '', over: false, quarterLen: 300, clockRuns: false, firstPossession: 0, recentCalls: [[], []],
+    timer: 0, awaitingCall: '', offers: { offense: [], defense: [] }, over: false, quarterLen: 300, clockRuns: false, firstPossession: 0, recentCalls: [[], []],
     pending: null, twoPoint: false, timeouts: [3, 3], twoMinWarned: false, readyCountdown: false, decision: null, ot: null,
     strict: false,
   }

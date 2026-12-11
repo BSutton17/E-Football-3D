@@ -1,14 +1,72 @@
-// The play-call screen (D13): shown in the huddle when the human is the QB (offense) or the Mike
-// linebacker (defense). Everyone else gets the coach's call. The coach's own choice is preselected.
-import { DEF_CALLS, FORMATIONS, PLAYBOOK, submitCall, type GameState } from '@efb/sim'
-import { useState } from 'react'
+// The play-call screen (D13, rebuilt after E-Football-Two's PlayPicker): shown in the huddle when the human
+// is the QB (offense) or the Mike linebacker (defense). Three suggested calls with their play art fill the
+// screen, the coach's pick first; "All plays" opens the whole book. Everyone else gets the coach's call.
+import {
+  DEF_BY_ID, DEF_CALLS, FORMATIONS, PLAYBOOK, PLAY_BY_ID, attackDir, defKind, defenseArt, offenseArt, submitCall,
+  type GameState, type PlayArt,
+} from '@efb/sim'
+import { useMemo, useState } from 'react'
+import { PlayArtSvg } from './PlayArt'
 
 const KIND_LABEL: Record<string, string> = { run: 'RUN', pass: 'PASS', pa: 'PLAY ACTION', screen: 'SCREEN' }
+type Filter = 'all' | 'run' | 'pass' | 'screen' | 'core'
+
+interface CardInfo {
+  id: string
+  name: string
+  sub: string
+  badge: string
+  badgeClass: string
+  blurb: string
+  art: PlayArt
+}
+
+function offCard(id: string, mirror: 1 | -1): CardInfo | null {
+  const p = PLAY_BY_ID[id]
+  if (!p) return null
+  return {
+    id, name: p.name, sub: FORMATIONS[p.formation]?.name ?? p.formation, badge: KIND_LABEL[p.kind], badgeClass: 'k-' + p.kind,
+    blurb: p.blurb, art: offenseArt(id, mirror),
+  }
+}
+
+function defCard(id: string): CardInfo | null {
+  const d = DEF_BY_ID[id]
+  if (!d) return null
+  const k = defKind(d)
+  return { id, name: d.name, sub: d.front === 'nickel' ? 'Nickel' : '4-3', badge: k.toUpperCase(), badgeClass: 'k-' + k, blurb: d.blurb, art: defenseArt(id) }
+}
 
 export function PlayCall({ state, onDone }: { state: GameState; onDone: () => void }) {
   const side = state.awaitingCall
-  const [mirror, setMirror] = useState<1 | -1>(1)
-  const [filter, setFilter] = useState<'all' | 'run' | 'pass' | 'screen'>('all')
+  const [flip, setFlip] = useState<1 | -1>(1)
+  const [browse, setBrowse] = useState(false)
+  const [filter, setFilter] = useState<Filter>('all')
+  const coach = state.nextCall
+  const offDir = attackDir(state, state.sit.possession)
+  // The coach's preferred side for this snap; Flip turns every card over.
+  const mirror = ((coach?.mirror ?? 1) * flip) as 1 | -1
+  // Offense view: downfield up, the QB's right on the right. Defense: the same picture turned around.
+  const fx = side === 'offense' ? -offDir : offDir
+  const fy = side === 'offense' ? 1 : -1
+
+  const offers = side === 'offense' ? state.offers.offense : side === 'defense' ? state.offers.defense : []
+  const offerKey = offers.join(',')
+  const suggested = useMemo(
+    () => offers.map((id) => (side === 'offense' ? offCard(id, mirror) : defCard(id))).filter((c): c is CardInfo => !!c),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [offerKey, side, mirror],
+  )
+  const all = useMemo((): CardInfo[] => {
+    if (!browse) return []
+    if (side === 'defense') return DEF_CALLS.map((d) => defCard(d.id)).filter((c): c is CardInfo => !!c)
+    return PLAYBOOK.filter((p) =>
+      filter === 'all' ? true : filter === 'core' ? p.source !== 'efb2' : filter === 'pass' ? p.kind === 'pass' || p.kind === 'pa' : p.kind === filter,
+    )
+      .map((p) => offCard(p.id, mirror))
+      .filter((c): c is CardInfo => !!c)
+  }, [browse, filter, side, mirror])
+
   if (!side) return null
   const sit = state.sit
   const ord = ['1st', '2nd', '3rd', '4th'][sit.down - 1] ?? `${sit.down}th`
@@ -16,47 +74,49 @@ export function PlayCall({ state, onDone }: { state: GameState; onDone: () => vo
   const pick = (id: string) => {
     if (submitCall(state, side, id, mirror)) onDone()
   }
-  const coach = state.nextCall
+  const coachId = side === 'offense' ? coach?.offense : coach?.defense
+
+  const card = (c: CardInfo, big: boolean) => (
+    <button key={c.id} className={'pcard ' + c.badgeClass + (big ? ' big' : '') + (c.id === coachId ? ' coach' : '')} onClick={() => pick(c.id)}>
+      <div className="pcard-art">
+        <PlayArtSvg art={c.art} fx={fx} fy={fy} />
+        {c.id === coachId && <span className="pcard-coach">COACH'S PICK</span>}
+      </div>
+      <div className="pcard-text">
+        <span className="pc-kind">{c.badge}</span>
+        <b>{c.name}</b>
+        <span className="pc-form">{c.sub}</span>
+        {big && <span className="pc-blurb">{c.blurb}</span>}
+      </div>
+    </button>
+  )
+
   return (
     <div className="overlay playcall-wrap">
-      <div className="playcall">
+      <div className={'playcall' + (browse ? ' browsing' : '')}>
         <div className="pc-head">
           <h2>{side === 'offense' ? 'Call the play' : 'Call the defense'}</h2>
           <span className="pc-sit">{situation}</span>
           <span className="pc-timer">{Math.max(0, Math.ceil(state.timer))}s</span>
         </div>
-        {side === 'offense' && (
+        {browse && side === 'offense' && (
           <div className="pc-tools">
-            {(['all', 'run', 'pass', 'screen'] as const).map((f) => (
-              <button key={f} className={'tab' + (filter === f ? ' on' : '')} onClick={() => setFilter(f)}>{f === 'all' ? 'All' : f === 'run' ? 'Runs' : f === 'pass' ? 'Passes' : 'Screens'}</button>
+            {(['all', 'run', 'pass', 'screen', 'core'] as const).map((f) => (
+              <button key={f} className={'tab' + (filter === f ? ' on' : '')} onClick={() => setFilter(f)}>
+                {f === 'all' ? `All (${PLAYBOOK.length})` : f === 'run' ? 'Runs' : f === 'pass' ? 'Passes' : f === 'screen' ? 'Screens' : 'Core book'}
+              </button>
             ))}
-            <button className={'tab' + (mirror === -1 ? ' on' : '')} onClick={() => setMirror(mirror === 1 ? -1 : 1)}>
-              Flip {mirror === -1 ? '◀' : '▶'}
-            </button>
           </div>
         )}
-        <div className="pc-grid">
-          {side === 'offense'
-            ? PLAYBOOK.filter((p) => filter === 'all' || (filter === 'pass' ? p.kind === 'pass' || p.kind === 'pa' : p.kind === filter)).map((p) => (
-                <button key={p.id} className={'pc-card k-' + p.kind + (coach?.offense === p.id ? ' coach' : '')} onClick={() => pick(p.id)}>
-                  <span className="pc-kind">{KIND_LABEL[p.kind]}</span>
-                  <b>{p.name}</b>
-                  <span className="pc-form">{FORMATIONS[p.formation]?.name}</span>
-                  <span className="pc-blurb">{p.blurb}</span>
-                </button>
-              ))
-            : DEF_CALLS.map((d) => (
-                <button key={d.id} className={'pc-card k-def' + (coach?.defense === d.id ? ' coach' : '')} onClick={() => pick(d.id)}>
-                  <span className="pc-kind">{d.tags.includes('blitz') ? 'BLITZ' : d.tags.includes('man') ? 'MAN' : 'ZONE'}</span>
-                  <b>{d.name}</b>
-                  <span className="pc-form">{d.front === 'nickel' ? 'Nickel' : '4-3'}</span>
-                  <span className="pc-blurb">{d.blurb}</span>
-                </button>
-              ))}
-        </div>
+        {browse ? <div className="pc-grid">{all.map((c) => card(c, false))}</div> : <div className="pc-three">{suggested.map((c) => card(c, true))}</div>}
         <div className="pc-foot">
-          <button className="btn small" onClick={() => coach && pick(side === 'offense' ? coach.offense : coach.defense)}>
-            Coach's call{coach ? `: ${side === 'offense' ? PLAYBOOK.find((p) => p.id === coach.offense)?.name : DEF_CALLS.find((d) => d.id === coach.defense)?.name}` : ''}
+          {side === 'offense' && (
+            <button className="btn small" onClick={() => setFlip(flip === 1 ? -1 : 1)}>
+              Flip ⇄
+            </button>
+          )}
+          <button className="btn small" onClick={() => setBrowse(!browse)}>
+            {browse ? 'Back to suggestions' : side === 'offense' ? `All plays (${PLAYBOOK.length})` : `All defenses (${DEF_CALLS.length})`}
           </button>
         </div>
       </div>

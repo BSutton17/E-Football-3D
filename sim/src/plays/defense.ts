@@ -118,12 +118,53 @@ export const DEF_CALLS: DefCall[] = [
     jobs: { DE_L: Z('curlFlatL'), DT_L: R, DT_R: R, DE_R: R, SAM: R, MIKE: R, WILL: Z('hookL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle'), SS: Z('curlFlatR') },
     blurb: 'Five rush with a lineman dropping: pressure, three deep, three under.',
   },
+  // ── More pressure and looks, named after E-Football-Two's shells (authored.json) ─────────────────
+  {
+    id: 'cover6', name: 'Cover 6', front: 'nickel', press: false, tags: ['zone', 'twoHigh'],
+    jobs: { ...DL, MIKE: Z('hookL'), WILL: Z('hookR'), NB: Z('curlFlatR'), CB_L: Z('quarter1'), FS: Z('quarter2'), SS: Z('deepHalfR'), CB_R: Z('flatR') },
+    blurb: 'Quarters to one side, Cover 2 to the other. Two-high, sturdy against the pass.',
+  },
+  {
+    id: 'samBlitz', name: 'Sam Blitz', front: '43', press: false, tags: ['zone', 'blitz', 'oneHigh'],
+    jobs: { ...DL, SAM: R, MIKE: Z('middleHook'), WILL: Z('curlFlatL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle'), SS: Z('curlFlatR') },
+    blurb: 'The strong-side linebacker comes off the edge; Cover 3 behind it.',
+  },
+  {
+    id: 'midBlitz', name: 'Mid Blitz', front: '43', press: false, tags: ['zone', 'blitz', 'oneHigh'],
+    jobs: { ...DL, MIKE: R, SAM: Z('hookR'), WILL: Z('curlFlatL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle'), SS: Z('curlFlatR') },
+    blurb: 'The Mike shoots the A gap. Five rush, three deep, three under.',
+  },
+  {
+    id: 'willBlitz', name: 'Will Blitz 1', front: 'nickel', press: true, tags: ['man', 'blitz', 'oneHigh'],
+    jobs: { ...DL, WILL: R, MIKE: M, NB: M, CB_L: M, CB_R: M, FS: Z('deepMiddle'), SS: M },
+    blurb: 'Weak-side linebacker blitzes, man behind it with one safety deep.',
+  },
+  {
+    id: 'safetyBlitz', name: 'Safety Blitz', front: '43', press: true, tags: ['man', 'blitz', 'oneHigh'],
+    jobs: { ...DL, SS: R, SAM: M, MIKE: M, WILL: Z('robber'), CB_L: M, CB_R: M, FS: Z('deepMiddle') },
+    blurb: 'The strong safety walks down late and comes. Man coverage, a robber underneath.',
+  },
+  {
+    id: 'nickelBlitz', name: 'Nickel Blitz', front: 'nickel', press: true, tags: ['man', 'blitz', 'oneHigh'],
+    jobs: { ...DL, NB: R, MIKE: M, WILL: M, CB_L: M, CB_R: M, SS: M, FS: Z('deepMiddle') },
+    blurb: 'The slot corner blitzes from the edge. Fast pressure, man everywhere.',
+  },
+  {
+    id: 'creeper', name: 'Creeper', front: 'nickel', press: false, tags: ['zone', 'blitz', 'oneHigh'],
+    jobs: { DE_L: Z('curlFlatL'), DT_L: R, DT_R: R, DE_R: R, WILL: R, MIKE: Z('middleHook'), NB: Z('curlFlatR'), SS: Z('hookL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle') },
+    blurb: 'Simulated pressure: a linebacker comes, an end drops. Still only four rush.',
+  },
   {
     id: 'goalLine', name: 'Goal Line', front: '43', press: true, tags: ['man'],
     jobs: { ...DL, SAM: M, MIKE: R, WILL: M, CB_L: M, CB_R: M, FS: M, SS: M },
     blurb: 'Everyone tight to the line. Stop the run.',
   },
 ]
+
+/** The badge on a defensive call: does it bring pressure, and is it man or zone? */
+export function defKind(d: DefCall): 'blitz' | 'man' | 'zone' {
+  return d.tags.includes('blitz') ? 'blitz' : d.tags.includes('man') ? 'man' : 'zone'
+}
 
 export const DEF_BY_ID: Record<string, DefCall> = Object.fromEntries(DEF_CALLS.map((d) => [d.id, d]))
 
