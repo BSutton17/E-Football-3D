@@ -14,6 +14,16 @@ export async function run(page, { name, shot, wait }) {
   }
   await wait(150)
   const a = { ...(await me()), sprintOn: await page.evaluate(() => document.querySelector('[data-touch=sprint]')?.classList.contains('on')) }
+  // Free look on (the LOOK toggle, D44), when asked.
+  if (process.env.FREELOOK === '1') {
+    const lb = await page.locator('[data-touch=freeLook]').boundingBox()
+    if (lb) {
+      await touch('touchStart', [{ x: lb.x + lb.width / 2, y: lb.y + lb.height / 2, id: 9 }])
+      await touch('touchEnd', [])
+      await wait(100)
+    }
+    console.log('LOOK button', !!lb, await page.evaluate(() => document.querySelector('[data-touch=freeLook]')?.classList.contains('on')))
+  }
   // Finger 1 on the stick (forward), finger 2 drags right on the look side.
   await touch('touchStart', [{ x: 150, y: 260, id: 1 }])
   await touch('touchMove', [{ x: 150, y: 200, id: 1 }])

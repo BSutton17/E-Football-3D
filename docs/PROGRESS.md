@@ -11,6 +11,35 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-11 (evening): Throw ×2, busier pre-snap defense, controls, Madden-style art
+
+**What was built:**
+- **D42:**
+  - Throws go about twice as far at every power.
+  - The defense has 3–4 units moving or talking before the snap, and the whole D-line slides as one.
+  - Both have tunables (see D42).
+- **D43:**
+  - Play art and radar have the offense at the bottom, in Madden colors.
+  - The radar's left-right mirror is fixed.
+- **D44:**
+  - The mouse is locked for every position except QB.
+  - E (LOOK on a phone) toggles free look.
+  - Menus work by key.
+  - The view now resets to face the line every play.
+
+**How it was checked:**
+- Typecheck passes; all tests pass, with the free-aim and presnap tests updated to the new numbers.
+- Build passes.
+- Screenshots looked at:
+  - desktop and phone defense pre-snap (art orientation and colors, radar, "Enter: Ready");
+  - a phone route with LOOK on: the run stays straight while the view turns 38°;
+  - the same route with LOOK off: the run follows the view.
+
+**Not checked:**
+- Pointer lock itself and the E key on desktop. Headless browsers can't lock the pointer. The E key goes
+  through the same toggle as the phone's LOOK button, which was tested.
+- The view-reset fix in a real incompletion. The logic is a one-line key change.
+
 ## 2026-12-11 (afternoon): The user's feedback after run 2
 
 **What was built.** Commits d749f2c, de9c96a and this one.

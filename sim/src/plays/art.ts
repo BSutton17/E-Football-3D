@@ -19,8 +19,11 @@ export type ZoneCat = 'deep' | 'curl' | 'hook' | 'flat'
 export interface ArtZone { owner: string; x: number; y: number; rx: number; ry: number; cat: ZoneCat }
 export interface PlayArt { dots: ArtDot[]; lines: ArtLine[]; zones: ArtZone[]; firstDown?: number }
 
-/** E-Football-Two's zone colours (deep blue, curl yellow, hook purple, flat green). */
-export const ZONE_COLORS: Record<ZoneCat, string> = { deep: '#1E88E5', curl: '#FFD700', hook: '#7C3AED', flat: '#7CDA4A' }
+/**
+ * Zone colours as in Madden's play art (D43): deep zones dark blue, flat zones light blue, hook zones
+ * yellow, curl-to-flat (buzz) zones purple.
+ */
+export const ZONE_COLORS: Record<ZoneCat, string> = { deep: '#1f4fd6', curl: '#a24bf0', hook: '#ffd21f', flat: '#46c3ff' }
 
 export function zoneCat(z: string): ZoneCat {
   if (z.startsWith('deep') || z.startsWith('quarter') || z === 'tampaMiddle') return 'deep'

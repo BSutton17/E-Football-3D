@@ -53,6 +53,10 @@ export class InputManager {
    * receiver can hold W up the field and look back over his shoulder.
    */
   moveYaw: number | null = null
+  /** Free look (E toggles): while on, running a route or covering keeps the heading you had when you
+   *  turned it on (`freeLookYaw`), and the mouse only turns your head (D44). */
+  freeLookOn = false
+  freeLookYaw = 0
   /** Phones: SPRINT is a toggle (switched on at every snap), not a button to hold (D38). */
   touchSprint = false
   onUi: (a: UiAction) => void = () => {}
@@ -220,6 +224,11 @@ export class InputManager {
 
   /** Press a logical action (keyboard, mouse, or a touch button). */
   press(a: ActionId) {
+    if (a === 'freeLook') {
+      this.freeLookOn = !this.freeLookOn
+      this.freeLookYaw = this.yaw
+      return
+    }
     if (UI_ACTIONS.includes(a)) {
       this.onUi(a as UiAction)
       return

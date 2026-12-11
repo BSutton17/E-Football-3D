@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 export type ActionId =
   | 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'action' | 'action2' | 'jump' | 'dive'
   | 'jukeLeft' | 'jukeRight' | 'stiffArm' | 'hike' | 'powerUp' | 'powerDown' | 'pass1' | 'pass2' | 'pass3' | 'pass4' | 'pass5'
-  | 'camera' | 'minimap' | 'playCall' | 'pause' | 'timeout'
+  | 'camera' | 'minimap' | 'playCall' | 'pause' | 'timeout' | 'freeLook'
 
 export interface ActionInfo {
   id: ActionId
@@ -19,6 +19,7 @@ export const ACTIONS: ActionInfo[] = [
   { id: 'left', label: 'Move left', group: 'Movement' },
   { id: 'right', label: 'Move right', group: 'Movement' },
   { id: 'sprint', label: 'Sprint', group: 'Movement' },
+  { id: 'freeLook', label: 'Free look on / off (running a route or covering: keep running that way, look anywhere)', group: 'Movement' },
   { id: 'jump', label: 'Jump (high-point / swat)', group: 'Movement' },
   { id: 'dive', label: 'Dive (catch / tackle / for yards)', group: 'Movement' },
   { id: 'jukeLeft', label: 'Juke left (double-tap: spin left)', group: 'Ball carrier' },
@@ -56,7 +57,7 @@ export const DEFAULT_KEYBINDS: Keybinds = {
   jukeRight: ['KeyC', ''],
   stiffArm: ['KeyF', ''],
   action: ['Mouse0', ''],
-  action2: ['Mouse2', 'KeyE'],
+  action2: ['Mouse2', ''],
   powerUp: ['KeyR', ''],
   powerDown: ['KeyV', ''],
   // Icon passing is optional on a computer (click-to-throw is the default); bind keys to use it.
@@ -71,6 +72,7 @@ export const DEFAULT_KEYBINDS: Keybinds = {
   minimap: ['KeyM', ''],
   pause: ['Escape', 'KeyP'],
   timeout: ['KeyO', ''],
+  freeLook: ['KeyE', ''],
 }
 
 export interface Settings {
@@ -92,8 +94,8 @@ export interface Settings {
   quarterMinutes: number
   /** On-screen touch controls: auto (phones and tablets without a mouse), always, or never. */
   touchControls: 'auto' | 'on' | 'off'
-  /** Receivers: WASD keeps the direction you faced at the snap, so you can look back for the ball. */
-  routeFreeLook: boolean
+  /** Free look (E) already on at the snap for route runners and cover men (off: press E to turn it on). */
+  freeLookAtSnap: boolean
   /** How the ball carrier is marked: an arrow over him, a glow, or nothing. */
   carrierMarker: 'arrow' | 'glow' | 'off'
   /** Everyone's zone or man assignment drawn on the field when you're on defense. */
@@ -120,7 +122,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoHands: true,
   quarterMinutes: 5,
   touchControls: 'auto',
-  routeFreeLook: true,
+  freeLookAtSnap: false,
   carrierMarker: 'arrow',
   coverageAids: true,
   presnapArt: true,
@@ -131,7 +133,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const KEY = 'efb3d.settings.v1'
 /** Bumped when the default controls change in a way old saved bindings would fight (click-to-throw). */
-const KEYBINDS_VERSION = 2
+const KEYBINDS_VERSION = 3
 let current: Settings = load()
 const listeners = new Set<() => void>()
 
@@ -141,13 +143,16 @@ function load(): Settings {
     if (!raw) return structuredClone(DEFAULT_SETTINGS)
     const parsed = JSON.parse(raw) as Partial<Settings> & { keybindsVersion?: number }
     // Saved bindings from before the click-to-throw controls are reset (they'd clash on R and 1-5).
-    const fresh = (parsed.keybindsVersion ?? 1) < KEYBINDS_VERSION
-    return {
-      ...DEFAULT_SETTINGS,
-      ...parsed,
-      // New actions added in later versions get their defaults.
-      keybinds: fresh ? structuredClone(DEFAULT_KEYBINDS) : { ...DEFAULT_KEYBINDS, ...(parsed.keybinds ?? {}) },
+    const version = parsed.keybindsVersion ?? 1
+    const fresh = version < 2
+    const keybinds: Keybinds = fresh ? structuredClone(DEFAULT_KEYBINDS) : { ...DEFAULT_KEYBINDS, ...(parsed.keybinds ?? {}) }
+    // v3: E moved from "swat" to the free-look toggle (the user's call).
+    if (version < 3 && !fresh) {
+      if (keybinds.action2[1] === 'KeyE') keybinds.action2 = [keybinds.action2[0], '']
+      const used = (Object.keys(keybinds) as ActionId[]).some((id) => id !== 'freeLook' && keybinds[id].includes('KeyE'))
+      keybinds.freeLook = used ? ['', ''] : ['KeyE', '']
     }
+    return { ...DEFAULT_SETTINGS, ...parsed, keybinds }
   } catch {
     return structuredClone(DEFAULT_SETTINGS)
   }

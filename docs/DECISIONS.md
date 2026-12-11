@@ -757,3 +757,43 @@ would look twitchy, not individual.
 - The chance of passing on a turn is 20% (from 40%).
 - **Measured:** 3–4 units active most of the time; more than 4 in under 3% of ticks.
 - All the numbers live in `PRESNAP_DEFENSE` in `sim/src/game/presnap.ts`.
+
+## D43: Play art and radar like Madden (user feedback)
+
+**Orientation.** Defense play art (the pre-snap card and the defensive play-call cards) and the radar now
+show the **offense at the bottom going up**, as Madden does. Before, defense art was turned 180° to match
+the defender's first-person view.
+
+**Colors, from fan-documented Madden legends** (EA publishes no official one):
+- **Zones:** deep = dark blue, flat = light blue, hook = yellow, curl-to-flat/buzz = purple.
+- **Routes:** primary = red, other routes = yellow, block-and-release = purple (E-Football-Two's "blue"
+  routes are exactly that).
+- **Blocks:** grey.
+- **Blitz/rush:** red.
+- **Man coverage:** a light dashed line.
+- **Dots:** every player's dot takes the color of his job.
+
+**Fixed: the radar was mirrored left to right.** Facing +z your right is −x, but the radar drew +x on the
+right. It now agrees with the first-person view and the play art.
+
+## D44: Controls: mouse locked for non-QBs, free look on E, the view resets every play (user feedback)
+
+**Mouse lock:**
+- Every position except QB keeps the mouse locked to the view for the whole game: huddle, pre-snap, play
+  and dead ball. Escape pauses and gives the mouse back. The QB keeps a free cursor before the snap for
+  the power bar and the hike.
+- Desktop pre-snap shows "Enter: Ready" instead of a button.
+- The play-call and 4th-down menus still free the mouse. Both now also work by key: 1–3 for a
+  suggested play, 1/2 for a decision, Enter for the coach's pick. No mouse is needed.
+
+**Free look is a toggle on E** (LOOK on a phone):
+- Running a route or covering, it keeps you running the way you were going when you turned it on, and
+  the mouse only turns your head.
+- Off is the default: movement follows the view.
+- A FREE LOOK tag shows while it's on.
+- E used to be the second key for swat; swat stays on right click. Saved key bindings are migrated (v3).
+- The old "free look" setting is now "Free look on at the snap", off by default.
+
+**Fixed: the view kept the last play's facing.** The reset key was built from the snap time and the line
+of scrimmage. After an incompletion the next play lines up on the same spot, so the view wasn't reset.
+It now uses the play's own seed, so every play starts facing the line.

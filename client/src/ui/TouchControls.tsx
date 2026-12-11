@@ -94,7 +94,7 @@ export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; on
         {buttons.map((b) => (
           <button
             key={b.id}
-            className={'tbtn ' + b.cls + (b.id === 'sprint' && input.touchSprint ? ' on' : '')}
+            className={'tbtn ' + b.cls + ((b.id === 'sprint' && input.touchSprint) || (b.id === 'freeLook' && input.freeLookOn) ? ' on' : '')}
             data-touch={b.id}
             onPointerDown={(e) => {
               e.stopPropagation()
@@ -108,7 +108,10 @@ export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; on
                 // A toggle on phones: tap to walk, tap again to sprint.
                 input.touchSprint = !input.touchSprint
                 redraw((n) => n + 1)
-              } else input.press(b.id)
+              } else {
+                input.press(b.id)
+                if (b.id === 'freeLook') redraw((n) => n + 1)
+              }
             }}
             onPointerMove={(e) => {
               e.stopPropagation()

@@ -1,5 +1,6 @@
 // The radar (minimap): a top-down strip of the field around the ball, drawn on a small 2D canvas at
-// 10 Hz. Your team's direction of attack is always up. In first person you can't see behind you or
+// 10 Hz. The offense always goes up (offense at the bottom, like the play art, D43), drawn as seen from
+// behind it (its right on the right). In first person you can't see behind you or
 // far to the side; the radar is how you know where everyone is (M key toggles it).
 import { FIELD, absZ, type GameState } from '@efb/sim'
 import { useEffect, useRef } from 'react'
@@ -18,12 +19,14 @@ function draw(g: CanvasRenderingContext2D, s: GameState) {
   if (!play) return
   const me = s.humanId >= 0 ? s.players[s.humanId] : null
   const myTeam = s.human?.team ?? 0
-  // Up = the direction my team attacks this quarter (offense dir if we have the ball, else reverse).
-  const up = myTeam === s.sit.possession ? play.dir : (-play.dir as 1 | -1)
+  // Up = the offense's direction of attack.
+  void myTeam
+  const up = play.dir
   const cz = s.phase === 'live' ? s.ball.z : play.losZ
   const k = H / SPAN
   const sx = W / FIELD.WIDTH
-  const X = (x: number) => (up === 1 ? x : FIELD.WIDTH - x) * sx
+  // Facing +z your right is −x (CameraRig), so +x is drawn on the left when up = +z.
+  const X = (x: number) => (up === 1 ? FIELD.WIDTH - x : x) * sx
   const Y = (z: number) => H / 2 - (z - cz) * up * k
   // Yard lines every 5.
   g.strokeStyle = 'rgba(255,255,255,0.18)'
@@ -63,7 +66,7 @@ function draw(g: CanvasRenderingContext2D, s: GameState) {
       g.lineWidth = 2
       g.stroke()
       // Facing tick.
-      const fx = Math.sin(p.lookYaw) * (up === 1 ? 1 : -1)
+      const fx = Math.sin(p.lookYaw) * (up === 1 ? -1 : 1)
       const fz = Math.cos(p.lookYaw) * up
       g.beginPath()
       g.moveTo(x, y)

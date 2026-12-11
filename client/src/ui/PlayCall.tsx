@@ -5,7 +5,7 @@ import {
   DEF_BY_ID, DEF_CALLS, FORMATIONS, PLAYBOOK, PLAY_BY_ID, attackDir, defKind, defenseArt, offenseArt, submitCall,
   type GameState, type PlayArt,
 } from '@efb/sim'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PlayArtSvg } from './PlayArt'
 
 const KIND_LABEL: Record<string, string> = { run: 'RUN', pass: 'PASS', pa: 'PLAY ACTION', screen: 'SCREEN' }
@@ -46,9 +46,9 @@ export function PlayCall({ state, onDone }: { state: GameState; onDone: () => vo
   const offDir = attackDir(state, state.sit.possession)
   // The coach's preferred side for this snap; Flip turns every card over.
   const mirror = ((coach?.mirror ?? 1) * flip) as 1 | -1
-  // Offense view: downfield up, the QB's right on the right. Defense: the same picture turned around.
-  const fx = side === 'offense' ? -offDir : offDir
-  const fy = side === 'offense' ? 1 : -1
+  // Offense at the bottom for both sides, like Madden (D43): downfield up, the offense's right on the right.
+  const fx = -offDir
+  const fy = 1
 
   const offers = side === 'offense' ? state.offers.offense : side === 'defense' ? state.offers.defense : []
   const offerKey = offers.join(',')
@@ -67,6 +67,20 @@ export function PlayCall({ state, onDone }: { state: GameState; onDone: () => vo
       .filter((c): c is CardInfo => !!c)
   }, [browse, filter, side, mirror])
 
+  // Keys too (D44): 1–3 call a suggested play, Enter takes the coach's pick.
+  useEffect(() => {
+    if (!side) return
+    const onKey = (e: KeyboardEvent) => {
+      const i = e.code.startsWith('Digit') ? Number(e.code.slice(5)) - 1 : -1
+      const id = i >= 0 && i < suggested.length && !browse ? suggested[i].id : e.code === 'Enter' ? (side === 'offense' ? coach?.offense : coach?.defense) : undefined
+      if (!id) return
+      e.preventDefault()
+      if (submitCall(state, side, id, mirror)) onDone()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [side, suggested, browse, coach, mirror, state, onDone])
+
   if (!side) return null
   const sit = state.sit
   const ord = ['1st', '2nd', '3rd', '4th'][sit.down - 1] ?? `${sit.down}th`
@@ -83,7 +97,7 @@ export function PlayCall({ state, onDone }: { state: GameState; onDone: () => vo
         {c.id === coachId && <span className="pcard-coach">COACH'S PICK</span>}
       </div>
       <div className="pcard-text">
-        <span className="pc-kind">{c.badge}</span>
+        <span className="pc-kind">{big && <kbd>{suggested.indexOf(c) + 1}</kbd>} {c.badge}</span>
         <b>{c.name}</b>
         <span className="pc-form">{c.sub}</span>
         {big && <span className="pc-blurb">{c.blurb}</span>}

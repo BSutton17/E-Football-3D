@@ -2,8 +2,10 @@
 // first-down line, the eleven-on-eleven, routes, blocks, zones and man lines.
 //
 // `fx`/`fy` set the view: the art is in field-relative yards (x toward sim +x, y downfield for the
-// offense). The offense sees downfield UP with its own right on the right (fx = −dir, fy = 1); the
-// defense sees it turned 180° (fx = dir, fy = −1), so the card always matches the first-person view.
+// offense). Both sides see it like Madden: the offense at the bottom going up, its own right on the
+// right (fx = −dir, fy = 1). Colours follow Madden's play art (D43): the primary route red, other routes
+// yellow, block-and-release purple, blocks grey; blitzes red; zones by type (ZONE_COLORS); and each
+// player's dot takes the colour of his job.
 import { ZONE_COLORS, artBounds, type ArtLine, type PlayArt } from '@efb/sim'
 import { useId, type ReactElement } from 'react'
 
@@ -15,13 +17,13 @@ const C = {
   first: '#ffd600',
   off: '#1e88e5',
   def: '#e53935',
-  route: '#ffd54a',
-  red: '#ff5252',
-  blue: '#64b5ff',
-  block: '#e8f0ea',
-  run: '#ff9800',
-  rush: '#ff6e6e',
-  man: '#cfd8dc',
+  route: '#ffd21f',
+  red: '#ff3b30',
+  blue: '#b05cff', // E-Football-Two's "blue" route = block, then release: Madden's purple
+  block: '#9aa4ab',
+  run: '#ff9500',
+  rush: '#ff3b30',
+  man: '#eceff1',
 }
 
 interface Props {
@@ -63,6 +65,15 @@ export function PlayArtSvg({ art, fx, fy, me, className }: Props) {
       return z ? ZONE_COLORS[z.cat] : C.man
     }
     return C.man
+  }
+
+  // Each dot takes the colour of its job (Madden style): route, zone, blitz, man, run or block.
+  const jobColor = new Map<string, string>()
+  for (const l of art.lines) if (l.kind !== 'fake' && !jobColor.has(l.owner)) jobColor.set(l.owner, lineColor(l))
+  const dotFill = (id: string, side: 'off' | 'def') => jobColor.get(id) ?? (side === 'off' ? C.block : C.rush)
+  const dark = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16)
+    return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 > 150
   }
 
   return (
@@ -131,12 +142,13 @@ export function PlayArtSvg({ art, fx, fy, me, className }: Props) {
       {art.dots.map((d) => {
         const hi = mine(d.id)
         const r = d.dim ? 0.75 : 1.15
+        const fill = d.dim ? '#9aa7a0' : dotFill(d.id, d.side)
         return (
           <g key={'d' + d.id} opacity={d.dim ? 0.55 : dimOthers && !hi ? 0.6 : 1}>
             {hi && <circle cx={X(d.x)} cy={Y(d.y)} r={r + 1} fill="none" stroke="#fff" strokeWidth={0.4} className="pa-me-ring" />}
-            <circle cx={X(d.x)} cy={Y(d.y)} r={r} fill={d.dim ? '#9aa7a0' : d.side === 'off' ? C.off : C.def} stroke={hi ? '#fff' : 'rgba(0,0,0,0.45)'} strokeWidth={hi ? 0.35 : 0.2} />
+            <circle cx={X(d.x)} cy={Y(d.y)} r={r} fill={fill} stroke={hi ? '#fff' : d.side === 'off' ? 'rgba(0,0,0,0.55)' : 'rgba(0,0,0,0.85)'} strokeWidth={hi ? 0.35 : 0.2} />
             {d.label && !d.dim && (
-              <text x={X(d.x)} y={Y(d.y) + 0.48} textAnchor="middle" fontSize={d.label.length > 1 ? 1.05 : 1.35} fontWeight={800} fill="#fff">
+              <text x={X(d.x)} y={Y(d.y) + 0.48} textAnchor="middle" fontSize={d.label.length > 1 ? 1.05 : 1.35} fontWeight={800} fill={dark(fill) ? '#111' : '#fff'}>
                 {d.label}
               </text>
             )}
