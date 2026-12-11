@@ -2,7 +2,7 @@
 // and your next game on the right (the saved matchup and your two players), one click from kickoff.
 import { NFL_BY_ID, creatorOverall } from '@efb/sim'
 import { MenuBackdrop } from '../render/MenuBackdrop'
-import { isTouchDevice } from '../settings'
+import { useTouch } from '../settings'
 import { loadCustom } from './CharacterCreator'
 import { starterAt, type GameSetup } from './PositionPicker'
 import { TeamBadge } from './TeamSelect'
@@ -21,7 +21,7 @@ export function MainMenu({ onPlay, onSettings, setup }: {
   onSettings: () => void
   setup: GameSetup
 }) {
-  const touch = isTouchDevice()
+  const touch = useTouch()
   const standalone = typeof matchMedia !== 'undefined' && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
   const mine = NFL_BY_ID[setup.mine]
   const opp = NFL_BY_ID[setup.opp]

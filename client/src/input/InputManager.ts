@@ -170,12 +170,20 @@ export class InputManager {
   private onMouseDown = (e: MouseEvent) => {
     if (!this.isLocked()) {
       if (this.wantLock) {
-        // The browser needed a click to lock: this one locks and also counts (a catch or a dive).
+        // The browser needed a click to lock: this one locks and also counts (a catch or a dive),
+        // except for the QB before the snap, where it would snap the ball before he's looked.
         this.requestLock()
+        if (this.hikeGate) return
       } else {
         if (e.button === 0) this.onFreeClick()
         return
       }
+    }
+    // The QB before the snap (locked like everyone else, D54): a click is the hike, twice a hard count.
+    if (e.button === 0 && this.hikeGate) {
+      this.press('hike')
+      this.release('hike')
+      return
     }
     if (e.button === 0) this.click()
     const a = this.codeToAction.get('Mouse' + e.button)

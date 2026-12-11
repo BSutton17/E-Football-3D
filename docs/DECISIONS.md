@@ -1065,3 +1065,36 @@ the existing `side` and `top`.
 - The white exterior shell and the river and skyline outside. The in-game camera never sees outside
   the bowl.
 - Seat-color patterns.
+
+## D54: A Device setting (Auto / Computer / Phone), a mouse means computer, the QB's mouse is locked too (user requests)
+
+**"The game thinks I'm on mobile again."** The Touch controls choice (D12) was easy to miss, at the bottom
+of Display, and only took effect on the next game. Auto went only by the device's media queries. A
+computer with a touch screen can report a coarse pointer, and then nothing else ever changed its mind.
+- **Settings → Controls now opens with "Device: Auto / Computer / Phone."** It takes effect at once,
+  even mid-game. The help line says what Auto picked.
+- **Auto switches to Computer the moment a mouse is seen:** any pointer event with
+  `pointerType === 'mouse'`. Phones and tablets report touches as `'touch'`, so this doesn't fire on
+  them. The game remembers it (`efb3d.mouseSeen` in localStorage), so the next visit starts on the
+  computer controls.
+- **Rejected:** going back to phone on the next touch. A touch-screen laptop would flip back and forth
+  every time the screen was tapped. Anyone who really wants the buttons picks Phone.
+- A tablet that once had a mouse or trackpad stays on Computer under Auto. Pick Phone there.
+
+**The QB's mouse is locked before the snap too.** The QB used to get a free cursor before the snap (D44)
+for the power bar and the hike click. Now he's like every other position: the mouse is the view all
+game, and only a pause or a menu (the play call, a 4th-down decision) frees it.
+- A click hikes and a double-click is the hard count (the same gate as the hike key).
+- The click that grabs the mouse doesn't snap the ball.
+- Power is the wheel or R/V, as during the play. On a phone the power bar still drags.
+- **Rejected:** keeping the play-call and 4th-down menus locked too. They need a pointer (keys also
+  work there).
+
+**Checked:** `scripts/drive-d54.mjs` in Chromium:
+- Desktop QB: the first click locks the mouse without a snap (still presnap, locked). The second
+  click hikes (live, still locked).
+- Phone with Auto: the on-screen buttons show, and after the mouse moves they're gone.
+- Screenshots looked at: the QB presnap with the mouse locked, phone before and after, and Settings at
+  both sizes.
+- `scripts/shoot.mjs` now adds `touch=1` for touch sizes (unless the URL sets `touch=`), because
+  Playwright's mouse counts as a real mouse.

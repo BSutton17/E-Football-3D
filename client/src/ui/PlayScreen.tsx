@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
 import { Scene } from '../render/Scene'
-import { codeLabel, getSettings, isTouchDevice, updateSettings, useSettings } from '../settings'
+import { codeLabel, getSettings, useTouch, updateSettings, useSettings } from '../settings'
 import { DevOverlay, StaminaBar } from './Hud'
 import { SettingsScreen } from './SettingsScreen'
 import { TouchControls, type TouchButton } from './TouchControls'
@@ -19,7 +19,7 @@ const FREE_BUTTONS: TouchButton[] = [
 
 export function PlayScreen({ onQuit }: { onQuit: () => void }) {
   const settings = useSettings()
-  const touch = useMemo(isTouchDevice, [])
+  const touch = useTouch()
   const runner = useMemo(() => new GameRunner(newFreeRoam(Date.now() >>> 0, 'WR', true)), [])
   const [paused, setPaused] = useState(false)
   const [showSettings, setShowSettings] = useState(false)

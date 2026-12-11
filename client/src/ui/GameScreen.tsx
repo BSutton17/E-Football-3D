@@ -7,7 +7,7 @@ import { input } from '../input/InputManager'
 import { cameraShake } from '../render/CameraRig'
 import { Scene } from '../render/Scene'
 import { paintTeams, TEAM_COLORS } from '../render/teamColors'
-import { codeLabel, getSettings, isTouchDevice, updateSettings, useSettings } from '../settings'
+import { codeLabel, getSettings, useTouch, updateSettings, useSettings } from '../settings'
 import { DevOverlay, StaminaBar, useTicker } from './Hud'
 import { loadCustom } from './CharacterCreator'
 import { PlayArtSvg } from './PlayArt'
@@ -224,7 +224,7 @@ function blockingNow(s: GameState, p: Player): boolean {
 
 export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => void }) {
   const settings = useSettings()
-  const touch = useMemo(isTouchDevice, [])
+  const touch = useTouch()
   const runner = useMemo(() => {
     const q = new URLSearchParams(location.search)
     const seed = Number(q.get('seed')) || (Date.now() >>> 0)
@@ -282,15 +282,6 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
     // Clicking away to another window pauses the game (and lets go of the mouse).
     input.onWindowBlur = () => {
       if (!touch && runner.state.phase !== 'over') setPaused(true)
-    }
-    // A click with the cursor free before the snap hikes the ball (QB).
-    input.onFreeClick = () => {
-      const st = runner.state
-      const p = st.humanId >= 0 ? st.players[st.humanId] : null
-      if (st.phase === 'presnap' && p && p.ai.tag === 'QB' && p.team === st.sit.possession && !st.play?.special) {
-        input.press('hike')
-        input.release('hike')
-      }
     }
     document.addEventListener('pointerlockchange', onLock)
     const onHidden = () => {
@@ -369,11 +360,10 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
   }, [paused, showSettings, runner, calling, deciding])
 
   const me = s.humanId >= 0 ? s.players[s.humanId] : null
-  // The mouse (D44): the QB gets a free cursor before the snap (power bar, hike); every other position
-  // stays locked to the view the whole game. Escape pauses and gives the mouse back; menus (the play
-  // call, a 4th-down call) free it too, and keys work there as well.
-  const qbHere = !!me && me.ai.tag === 'QB' && me.team === s.sit.possession
-  const wantLock = !touch && !!me && !paused && !showSettings && !calling && !deciding && s.phase !== 'over' && (s.phase === 'live' || !qbHere)
+  // The mouse (D44, D54): every position, the QB too, stays locked to the view the whole game; the QB
+  // hikes with a click (twice: hard count) and sets power with the wheel or keys. Escape pauses and
+  // gives the mouse back; menus (the play call, a 4th-down call) free it too, and keys work there as well.
+  const wantLock = !touch && !!me && !paused && !showSettings && !calling && !deciding && s.phase !== 'over'
   useEffect(() => {
     input.wantLock = wantLock
     if (wantLock) input.requestLock()
@@ -454,7 +444,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
       </div>
       {s.phase === 'presnap' && me?.ai.tag === 'QB' && me.team === off && !special && (
         <div className="callout">
-          {touch ? 'Tap HIKE · double-tap: hard count' : `Click or ${codeLabel(kb.hike[0])}: hike · double-click: hard count · hold right click: look`}
+          {touch ? 'Tap HIKE · double-tap: hard count' : `Click or ${codeLabel(kb.hike[0])}: hike · double-click: hard count · mouse: look · ${codeLabel(kb.powerUp[0])}/${codeLabel(kb.powerDown[0])} or wheel: power`}
           {crowdPressure(s) > 0 && me.team === 1 && <span className="crowd-note">The road crowd is roaring: the hard count won't work</span>}
         </div>
       )}

@@ -227,9 +227,44 @@ export function codeLabel(code: string): string {
   return names[code] ?? code
 }
 
+// A real mouse seen on this device (any pointer event of type 'mouse'). Phones and tablets report
+// touches as 'touch', so this only happens on a computer, or a tablet with a mouse or trackpad.
+// Remembered, so the next visit starts on the computer controls straight away.
+const MOUSE_KEY = 'efb3d.mouseSeen'
+let mouseSeen = (() => {
+  try {
+    return localStorage.getItem(MOUSE_KEY) === '1'
+  } catch {
+    return false
+  }
+})()
+if (typeof window !== 'undefined' && !mouseSeen) {
+  const onPointer = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse' || mouseSeen) return
+    mouseSeen = true
+    try {
+      localStorage.setItem(MOUSE_KEY, '1')
+    } catch {
+      /* private mode: remember for this visit only */
+    }
+    window.removeEventListener('pointermove', onPointer, true)
+    window.removeEventListener('pointerdown', onPointer, true)
+    listeners.forEach((l) => l())
+  }
+  window.addEventListener('pointermove', onPointer, true)
+  window.addEventListener('pointerdown', onPointer, true)
+}
+
+/** What Auto picks right now: 'computer' once a mouse has been seen, else from the device's pointers. */
+export function autoDevice(): 'computer' | 'phone' {
+  if (mouseSeen) return 'computer'
+  return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches ? 'phone' : 'computer'
+}
+
 /**
- * Show the touch controls? The Settings choice wins; Auto means a touch-first device with no mouse or
- * trackpad (a Surface with its keyboard and trackpad counts as a computer, D23). `?touch=1|0` overrides.
+ * Show the touch controls? The Settings choice (Device: Auto / Computer / Phone) wins. Auto means a
+ * touch-first device with no mouse or trackpad, and a mouse moving at any point switches to the
+ * computer controls (D12, D54). `?touch=1|0` overrides.
  */
 export function isTouchDevice(): boolean {
   const q = new URLSearchParams(location.search).get('touch')
@@ -238,5 +273,16 @@ export function isTouchDevice(): boolean {
   const mode = current.touchControls
   if (mode === 'on') return true
   if (mode === 'off') return false
-  return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
+  return autoDevice() === 'phone'
+}
+
+/** isTouchDevice() as a hook: re-renders when the setting changes or a mouse shows up. */
+export function useTouch(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb)
+      return () => listeners.delete(cb)
+    },
+    isTouchDevice,
+  )
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { TouchLayoutEditor } from './TouchLayoutEditor'
 import {
-  ACTIONS, codeLabel, resetKeybinds, setBinding, updateSettings, useSettings, type ActionId, type ActionInfo,
+  ACTIONS, codeLabel, resetKeybinds, setBinding, updateSettings, useSettings, useTouch, type ActionId, type ActionInfo,
 } from '../settings'
 
 type Tab = 'controls' | 'gameplay' | 'display'
@@ -72,6 +72,7 @@ function Controls() {
 
   return (
     <div className="controls">
+      <DeviceChoice />
       <p className="hint">
         Click a binding, then press a key or mouse button. Backspace clears it. Tap juke twice quickly to
         spin. Phones use the on-screen joystick and buttons.
@@ -106,6 +107,21 @@ function Toggle({ label, value, onChange, help }: { label: string; value: boolea
       <span>{label}{help && <small>{help}</small>}</span>
       <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
     </label>
+  )
+}
+
+/** Computer (mouse and keys) or phone (on-screen buttons). Auto switches to Computer when a mouse moves. */
+function DeviceChoice() {
+  const s = useSettings()
+  const touch = useTouch()
+  const auto = s.touchControls === 'auto'
+  return (
+    <div className="opts device-choice">
+      <Choice label="Device" value={s.touchControls} options={[['auto', 'Auto'], ['off', 'Computer'], ['on', 'Phone']]}
+        help={(auto ? `Auto: playing as a ${touch ? 'phone (on-screen buttons)' : 'computer (mouse and keys)'}. A mouse switches it to computer. ` : '') +
+          'Computer: mouse and keyboard. Phone: on-screen joystick and buttons.'}
+        onChange={(v) => updateSettings({ touchControls: v as 'auto' | 'on' | 'off' })} />
+    </div>
   )
 }
 
@@ -176,9 +192,6 @@ function Display() {
         onChange={(v) => updateSettings({ sensitivity: v })} />
       <Slider label="Touch look sensitivity" value={s.touchSensitivity} min={0.2} max={3} step={0.05} fmt={(v) => v.toFixed(2)}
         onChange={(v) => updateSettings({ touchSensitivity: v })} />
-      <Choice label="Touch controls" value={s.touchControls} options={[['auto', 'Auto'], ['on', 'On'], ['off', 'Off']]}
-        help="Auto shows them only on phones and tablets without a mouse. Takes effect on the next game."
-        onChange={(v) => updateSettings({ touchControls: v as 'auto' | 'on' | 'off' })} />
       <Toggle label="Invert look up/down" value={s.invertY} onChange={(v) => updateSettings({ invertY: v })} />
       <Toggle label="Start in third person" value={s.thirdPerson} onChange={(v) => updateSettings({ thirdPerson: v })} />
       <Toggle label="Show FPS" value={s.showFps} onChange={(v) => updateSettings({ showFps: v })} />

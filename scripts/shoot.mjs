@@ -59,7 +59,9 @@ try {
     const errors = []
     page.on('pageerror', (e) => errors.push(String(e)))
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
-    await page.goto(url)
+    // Touch sizes stay phones: Playwright's mouse would otherwise read as a real mouse (D54).
+    const touchUrl = contexts[name].hasTouch && !/[?&]touch=/.test(url) ? url + (url.includes('?') ? '&' : '?') + 'touch=1' : url
+    await page.goto(touchUrl)
     const shot = async (label) => {
       const path = join(outDir, `${name}${label ? '-' + label : ''}.png`)
       await page.screenshot({ path })
