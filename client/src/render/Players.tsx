@@ -1,5 +1,5 @@
 // What a player looks like (run 2 rig): built from simple shapes, one InstancedMesh per body part, so
-// all 22 players cost 12 draw calls. Two-segment limbs (knees, elbows), a pelvis and a torso that leans on
+// all 22 players cost 13 draw calls. Two-segment limbs (knees, elbows), a pelvis and a torso that leans on
 // its own, so real stances are possible: 3-point and 4-point linemen, a center over the ball, a QB under
 // center or in the gun, receivers in a 2-point stagger, backs with hands on thighs, linebackers and DBs
 // in a ready crouch. Live: a running gait, backpedal, blocking, catching, carrying, throwing, dives, falls.
@@ -12,6 +12,7 @@ import { spinAngle, type GameState, type Player, type Pos } from '@efb/sim'
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { GameRunner } from '../game/runner'
 import { TEAM_COLORS } from './teamColors'
 
@@ -35,29 +36,89 @@ interface Part {
   color: (team: 0 | 1, p: Player) => string
 }
 
-function capsule(r: number, len: number) {
-  const g = new THREE.CapsuleGeometry(r, len, 3, 7)
-  g.translate(0, -len / 2 - r * 0.6, 0) // pivot at the top joint
+/**
+ * A limb with real shape: rounded at both joints, thick at the top, a bulge (thigh, calf, forearm) and
+ * thin at the far joint. Pivot at the top joint, hanging down −y; the next joint is at y = −len.
+ */
+function limbGeo(r1: number, rMid: number, r2: number, len: number, midAt = 0.35) {
+  const pts: THREE.Vector2[] = []
+  for (let i = 0; i <= 4; i++) {
+    const a = (i / 4) * (Math.PI / 2)
+    pts.push(new THREE.Vector2(r2 * Math.sin(a), -len - r2 * 0.75 * Math.cos(a)))
+  }
+  pts.push(new THREE.Vector2(rMid, -len * midAt))
+  for (let i = 0; i <= 4; i++) {
+    const a = (i / 4) * (Math.PI / 2)
+    pts.push(new THREE.Vector2(r1 * Math.cos(a), r1 * 0.75 * Math.sin(a)))
+  }
+  return new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(20), 14)
+}
+
+/** A body section from a (radius, height) profile, squashed front to back (ellipse). */
+function trunkGeo(profile: [number, number][], depth: number, y = 0) {
+  // A spline through the profile, so the body has no creases at the profile points.
+  const pts = new THREE.SplineCurve(profile.map(([rr, yy]) => new THREE.Vector2(rr, yy))).getPoints(22)
+  const g = new THREE.LatheGeometry(pts, 22)
+  g.scale(1, 1, depth)
+  g.translate(0, y, 0)
   return g
 }
-function box(w: number, h: number, d: number, y = 0, z = 0) {
-  const g = new THREE.BoxGeometry(w, h, d)
-  g.translate(0, y, z)
+
+function ellipsoid(rx: number, ry: number, rz: number, x = 0, y = 0, z = 0, ws = 12, hs = 8) {
+  const g = new THREE.SphereGeometry(1, ws, hs)
+  g.scale(rx, ry, rz)
+  g.translate(x, y, z)
+  return g
+}
+
+/** Shoulder pads: a rounded yoke across the top of the chest with big caps over each shoulder. */
+function padsGeo() {
+  const yoke = new THREE.CapsuleGeometry(0.12, 0.46, 4, 12)
+  yoke.rotateZ(Math.PI / 2)
+  yoke.scale(1, 0.85, 1.75)
+  const capL = ellipsoid(0.15, 0.12, 0.19, 0.29, 0.01, 0)
+  const capR = ellipsoid(0.15, 0.12, 0.19, -0.29, 0.01, 0)
+  return mergeGeometries([yoke, capL, capR])!
+}
+
+/** Facemask: two bars wrapping the front of the helmet and one down the middle. */
+function maskGeo() {
+  const ARC = Math.PI * 0.7
+  const bar = (y: number, rr: number) => {
+    const g = new THREE.TorusGeometry(rr, 0.013, 4, 12, ARC)
+    g.rotateX(Math.PI / 2) // lie flat, arc in the XZ plane
+    g.rotateY(-(Math.PI / 2 - ARC / 2)) // centred on the front (+z)
+    g.translate(0, y, 0.01)
+    return g
+  }
+  const mid = new THREE.CylinderGeometry(0.012, 0.012, 0.09, 4)
+  mid.translate(0, -0.065, 0.205)
+  return mergeGeometries([bar(-0.03, 0.2), bar(-0.1, 0.185), mid])!
+}
+
+/** A stripe over the top of the helmet, front to back. */
+function stripeGeo() {
+  const g = new THREE.TorusGeometry(0.182, 0.022, 4, 18, Math.PI * 0.85)
+  g.rotateY(Math.PI / 2)
+  g.rotateX(-Math.PI * 0.05)
   return g
 }
 
 const PARTS: Record<string, Part> = {
-  pelvis: { geo: box(0.42, 0.24, 0.3, 0.02), per: 1, color: (t) => TEAM_COLORS[t].pants },
-  torso: { geo: box(0.52, TORSO - 0.12, 0.32, (TORSO - 0.12) / 2), per: 1, color: (t) => TEAM_COLORS[t].jersey },
-  pads: { geo: box(0.78, 0.2, 0.44), per: 1, color: (t) => TEAM_COLORS[t].jersey },
-  helmet: { geo: new THREE.SphereGeometry(0.175, 12, 9), per: 1, color: (t) => TEAM_COLORS[t].helmet },
-  mask: { geo: box(0.24, 0.13, 0.07), per: 1, color: () => '#c4c4c4' },
-  thigh: { geo: capsule(0.105, THIGH - 0.1), per: 2, color: (t) => TEAM_COLORS[t].pants },
-  shin: { geo: capsule(0.08, SHIN - 0.08), per: 2, color: (t) => TEAM_COLORS[t].trim === '#ffffff' ? TEAM_COLORS[t].jersey : '#f0f0f0' },
-  shoe: { geo: box(0.13, 0.08, 0.27, 0, 0.06), per: 2, color: () => '#161616' },
-  upper: { geo: capsule(0.075, UPPER - 0.08), per: 2, color: (t) => TEAM_COLORS[t].jersey },
-  fore: { geo: capsule(0.06, FORE - 0.07), per: 2, color: (_t, p) => SKIN[(p.id * 7 + p.num) % SKIN.length] },
-  glove: { geo: new THREE.SphereGeometry(0.06, 8, 6), per: 2, color: (t) => (t === 0 ? '#e8e8e8' : '#222222') },
+  // Hips: rounded, a bit wider than deep.
+  pelvis: { geo: trunkGeo([[0, -0.13], [0.15, -0.11], [0.21, -0.02], [0.2, 0.08], [0.17, 0.13], [0, 0.14]], 0.72, 0.02), per: 1, color: (t) => TEAM_COLORS[t].pants },
+  // Torso: a V from the waist up to the chest (the jersey over the pads).
+  torso: { geo: trunkGeo([[0, -0.02], [0.19, 0], [0.2, 0.12], [0.235, 0.3], [0.25, 0.44], [0.2, 0.54], [0, 0.56]], 0.66), per: 1, color: (t) => TEAM_COLORS[t].jersey },
+  pads: { geo: padsGeo(), per: 1, color: (t) => TEAM_COLORS[t].jersey },
+  helmet: { geo: ellipsoid(0.175, 0.17, 0.19, 0, 0, 0.005, 16, 12), per: 1, color: (t) => TEAM_COLORS[t].helmet },
+  stripe: { geo: stripeGeo(), per: 1, color: (t) => TEAM_COLORS[t].trim },
+  mask: { geo: maskGeo(), per: 1, color: () => '#c4c4c4' },
+  thigh: { geo: limbGeo(0.115, 0.112, 0.082, THIGH, 0.3), per: 2, color: (t) => TEAM_COLORS[t].pants },
+  shin: { geo: limbGeo(0.078, 0.084, 0.052, SHIN, 0.3), per: 2, color: (t) => TEAM_COLORS[t].trim === '#ffffff' ? TEAM_COLORS[t].jersey : '#f0f0f0' },
+  shoe: { geo: ellipsoid(0.068, 0.048, 0.15, 0, -0.005, 0.05, 10, 6), per: 2, color: () => '#161616' },
+  upper: { geo: limbGeo(0.088, 0.078, 0.062, UPPER, 0.3), per: 2, color: (t) => TEAM_COLORS[t].jersey },
+  fore: { geo: limbGeo(0.06, 0.062, 0.045, FORE, 0.3), per: 2, color: (_t, p) => SKIN[(p.id * 7 + p.num) % SKIN.length] },
+  glove: { geo: ellipsoid(0.055, 0.07, 0.04, 0, -0.02, 0.01, 8, 6), per: 2, color: (t) => (t === 0 ? '#e8e8e8' : '#222222') },
 }
 
 // Typical heights (inches) by position; weight comes from the sim's MASS (lb).
@@ -68,14 +129,16 @@ const MASS: Record<Pos, number> = { QB: 220, RB: 215, FB: 245, WR: 200, TE: 250,
 // H hip height; lean torso pitch; aL/aR thigh angles; kL/kR knee bends; arm angles are WORLD angles from
 // straight down (+ forward), ab = out to the side, el = elbow bend. bp/lift: whole-body pitch (dives,
 // lying down). plant: 1 = solve knees so both feet stay on the ground for height H.
-const F = { H: 0, lean: 1, aL: 2, kL: 3, aR: 4, kR: 5, tL: 6, abL: 7, elL: 8, tR: 9, abR: 10, elR: 11, bp: 12, lift: 13, head: 14 } as const
-const N = 15
+// twist: shoulders turned against the hips (running); roll: leaning into a cut; head: head yaw.
+const F = { H: 0, lean: 1, aL: 2, kL: 3, aR: 4, kR: 5, tL: 6, abL: 7, elL: 8, tR: 9, abR: 10, elR: 11, bp: 12, lift: 13, head: 14, twist: 15, roll: 16 } as const
+const N = 17
 
 const cur = new Float32Array(MAX * N)
 const tgt = new Float32Array(N)
 const gait = new Float32Array(MAX)
 const seen = new Uint8Array(MAX)
 const follow = new Float32Array(MAX) // throw follow-through timer
+const lastYaw = new Float32Array(MAX)
 
 function setStand() {
   tgt.fill(0)
@@ -203,6 +266,8 @@ function gaitPose(p: Player, ph: number, speed: number, back: boolean) {
   tgt[F.tR] = 0.25 - armA * s2
   tgt[F.elL] = tgt[F.elR] = 0.5 + 1.0 * u
   tgt[F.abL] = tgt[F.abR] = 0.12
+  // The shoulders turn against the hips with the arm swing.
+  tgt[F.twist] = (back ? 0.08 : 0.2) * u * s1
 }
 
 function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
@@ -362,6 +427,17 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
           } else if (p.ai.gest === 2) arms(2.6, 0.4, 2.6, 0.4, 0.3, 0.3)
         }
       }
+      // Leaning into a cut: from how fast the facing turns at speed.
+      const spd = Math.hypot(p.vx, p.vz)
+      let dyaw = p.yaw - lastYaw[i]
+      dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw))
+      lastYaw[i] = p.yaw
+      if (s.phase === 'live' && dt > 0 && p.downT <= 0) tgt[F.roll] = Math.max(-0.3, Math.min(0.3, (-dyaw / dt) * spd * 0.012))
+      // Eyes on the ball while it's in the air (head only).
+      if (s.ball.state === 'air' && p.id !== s.ball.thrower) {
+        const to = Math.atan2(s.ball.x - p.x, s.ball.z - p.z) - p.yaw
+        tgt[F.head] = Math.max(-1, Math.min(1, Math.atan2(Math.sin(to), Math.cos(to))))
+      }
       // Smooth toward it (first sight: snap).
       const o = i * N
       if (!seen[i]) {
@@ -384,6 +460,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
       }
       H = Math.max(legHeight(aL, kL), legHeight(aR, kR))
       const lean = cur[o + F.lean]
+      const twist = cur[o + F.twist]
 
       // Build: root (position, facing, whole-body pitch) → hips → torso → limbs.
       const hIn = p.heightIn || HEIGHT_IN[p.pos] + (((p.id * 37) % 5) - 2) * 0.5
@@ -394,17 +471,21 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
       const foe = p.engaged >= 0 ? s.players[p.engaged] : undefined
       const yawDraw = foe ? Math.atan2(foe.x - p.x, foe.z - p.z) : p.yaw
       root.multiply(r.makeRotationY(yawDraw + spinAngle(p)))
+      root.multiply(r.makeRotationZ(cur[o + F.roll]))
       root.multiply(r.makeRotationX(cur[o + F.bp]))
       root.multiply(sc.makeScale(sy, sy, sy))
-      hip.copy(root).multiply(t.makeTranslation(0, H, 0))
+      hip.copy(root).multiply(t.makeTranslation(0, H, 0)).multiply(r.makeRotationY(-twist * 0.5))
       place('pelvis', i, p, recolor, c, () => m.copy(hip).multiply(sc.makeScale(sw, 1, sw)))
-      chest.copy(hip).multiply(r.makeRotationX(lean))
-      place('torso', i, p, recolor, c, () => m.copy(chest).multiply(t.makeTranslation(0, 0.06, 0)).multiply(sc.makeScale(sw, 1, sw)))
+      chest.copy(hip).multiply(r.makeRotationX(lean)).multiply(r.makeRotationY(twist * 1.5))
+      place('torso', i, p, recolor, c, () => m.copy(chest).multiply(t.makeTranslation(0, 0.02, 0)).multiply(sc.makeScale(sw, 1, sw)))
       place('pads', i, p, recolor, c, () => m.copy(chest).multiply(t.makeTranslation(0, TORSO - 0.06, -0.01)).multiply(sc.makeScale(sw, 1, sw)))
       // The head looks ahead even when the back is flat.
       const neck = -lean * 0.75
-      place('helmet', i, p, recolor, c, () => m.copy(chest).multiply(t.makeTranslation(0, TORSO + 0.2, 0.03)).multiply(r.makeRotationX(neck)))
-      place('mask', i, p, recolor, c, () => m.copy(chest).multiply(t.makeTranslation(0, TORSO + 0.2, 0.03)).multiply(r.makeRotationX(neck)).multiply(t.makeTranslation(0, -0.04, 0.17)))
+      const headYaw = cur[o + F.head] - twist
+      const head = () => m.copy(chest).multiply(t.makeTranslation(0, TORSO + 0.2, 0.03)).multiply(r.makeRotationX(neck)).multiply(r.makeRotationY(headYaw))
+      place('helmet', i, p, recolor, c, head)
+      place('stripe', i, p, recolor, c, head)
+      place('mask', i, p, recolor, c, head)
       // Legs (side −1 = the player's right, at −x when he faces +z).
       for (const side of [1, -1]) {
         const a = side === 1 ? aL : aR

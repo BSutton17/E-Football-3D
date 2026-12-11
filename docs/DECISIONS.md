@@ -643,3 +643,52 @@ looking straight ahead, the ball should travel 10 yards."
   - **Why:** on a phone the old 164×124 card was too small to read. The three play-call cards themselves
     rendered fine in Chromium and WebKit at 844×390 and 760×320.
 - `scripts/shoot.mjs` gained `BROWSER=webkit` (iPhone Safari layout) and a `short` 760×320 phone size.
+
+## D39: Every team's stadium, procedural (user question: "can we implement all the teams' stadiums?")
+
+**Exact replicas: no.**
+- They would need modeled art for each building, and the designs belong to others.
+- The game builds everything from shapes in code (VISION.md).
+
+**What we do instead.** Each team's home field gets the things you notice first (`render/stadiums.ts`):
+- **Roof:**
+  - open air, with corner light towers;
+  - a canopy over the sideline seats (BUF's 2026 stadium, MIA, SEA);
+  - a fixed dome (DET, LV, MIN, NO; LAR/LAC under a light translucent roof);
+  - a retractable roof shown open (ARI, ATL, DAL, HOU, IND).
+- **Decks:** 1–3, split by dark suite-glass bands (GB is one bowl).
+- **Seats:** tinted toward the home team's color.
+- Roofed stadiums swap the light towers for a ring of lamp banks under the roof.
+- No names, logos or art are used.
+
+**The crowd: 3D fans near the field, a painted crowd on the upper decks.** This was the user's suggestion:
+"use textures for the far away parts if it's easier and takes fewer resources".
+- Only the front deck (rows before the first suite band) has instanced 3D fans.
+- Every deck above it is one flat sheet per side, with a canvas-painted tile of 16×8 fans in the same
+  palette (home, road and mixed colors).
+- **Result:** about 50% fewer 3D fans in a two-deck stadium and about 68% fewer in a three-deck one (out of
+  ~8,800). It adds two draw calls (the sheets and the suite glass); a roof adds one more.
+- From the field the painted decks read as crowd (screenshots checked: DET, DAL, SEA, GB, and the menu at
+  BUF).
+
+**Rejected:**
+- Downloading stadium models: these need accounts or licences.
+- A single generic bowl for everyone: that's what the user asked to move past.
+
+## D40: Rounder player models, more fluid motion (user feedback: "still blocky")
+
+**Shapes.** Every box part is gone:
+- **Torso:** a smooth V lathed from the waist to the chest.
+- **Pelvis:** a rounded section.
+- **Shoulder pads:** a rounded yoke with caps.
+- **Helmet:** slightly long front to back, with a stripe in the team trim and a two-bar facemask.
+- **Shoes and gloves:** rounded.
+- **Limbs:** rounded at the joints, tapered, with a thigh, calf or forearm bulge.
+
+**Cost.** Spline-smoothed profiles keep the creases off. It is still one instanced mesh per part: 13 draw
+calls for all players, one more than before (the stripe).
+
+**Motion:**
+- The shoulders counter-rotate against the hips with the arm swing when running.
+- Runners lean into cuts, by how fast they're turning times their speed.
+- Every player's head turns to track a ball in the air.
