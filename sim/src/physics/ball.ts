@@ -50,16 +50,31 @@ export function armSpeed(throwPower: number): number {
 }
 
 /**
- * A human QB's free-aim launch velocity (D36). Power sets distance; the look sets direction and arc.
- * - Speed climbs steeply with power: 25% of the arm at the bottom of the bar, all of it at 100.
- *   With a level look and an average arm (85), 80 power carries ~10 yd and 100 carries ~25 yd.
- * - The launch angle has a built-in loft (9°) plus 0.6 × the look pitch, so looking *down* at a
- *   receiver 20 yd away (−5°) still arcs the ball out to him at full power, and looking up throws deep.
+ * ── Free-aim throw tuning (D36, D42): change these to change how hard the human QB throws. ──
+ * - speedScale: multiplies every throw's speed. Distance grows about with the square of speed: 1.5 makes
+ *   throws ~1.9–2× as far as 1.0 at every power setting (the user's "2×", D42). 1.0 was the D36
+ *   calibration (80 power, level look: 10 yd).
+ * - floor / curve: speed at the bottom of the power bar (a fraction of the arm) and how steeply it climbs
+ *   toward 100 (speed = arm × (floor + (1 − floor) × power^curve)).
+ * - loft / pitchFollow: launch angle = loft + pitchFollow × the look pitch (radians; 0.16 ≈ 9°).
+ */
+export const FREE_AIM = {
+  speedScale: 1.5,
+  floor: 0.25,
+  curve: 4,
+  loft: 0.16,
+  pitchFollow: 0.6,
+}
+
+/**
+ * A human QB's free-aim launch velocity. Power sets distance; the look sets direction and arc.
+ * With a level look and an average arm (85): 80 power ≈ 19 yd, 100 ≈ 51 yd (D42). Looking *down* at a
+ * receiver only flattens the arc a little, and looking up throws deep.
  */
 export function freeAimVelocity(throwPower: number, charge: number, yaw: number, lookPitch: number): { vx: number; vy: number; vz: number } {
   const c = clamp(charge, 0, 1)
-  const sp = armSpeed(throwPower) * (0.25 + 0.75 * c * c * c * c)
-  const pitch = clamp(0.16 + 0.6 * lookPitch, -0.15, 0.9)
+  const sp = armSpeed(throwPower) * FREE_AIM.speedScale * (FREE_AIM.floor + (1 - FREE_AIM.floor) * Math.pow(c, FREE_AIM.curve))
+  const pitch = clamp(FREE_AIM.loft + FREE_AIM.pitchFollow * lookPitch, -0.15, 0.9)
   return { vx: Math.sin(yaw) * Math.cos(pitch) * sp, vy: Math.sin(pitch) * sp, vz: Math.cos(yaw) * Math.cos(pitch) * sp }
 }
 

@@ -729,3 +729,31 @@ as a real tell; good linemen don't give it.
 
 **Rejected:** random stances every play. Real players have one habit, and changing stances every snap
 would look twitchy, not individual.
+
+## D42: Throws twice as far; a busier, line-shifting pre-snap defense (user feedback)
+
+**Throws.** "Increase the throw power by 2x for every setting":
+- I read "2x" as twice the *distance* at each power. Twice the speed would be about four times the
+  distance (80 power, level look: about 40 yd).
+- Distance grows about with the square of speed, so every free-aim throw's speed is ×1.5
+  (`FREE_AIM.speedScale` in `sim/src/physics/ball.ts`).
+- **Average arm, level look:**
+
+  | Power | Before | Now |
+  |---|---|---|
+  | 80 | 10 yd | 19 yd |
+  | 100 | 25 yd | 51 yd |
+
+- At 100 power looking 25° up the ball goes about 100 yd.
+- Short tosses gain a little less (about 1.7×), because part of their carry comes from the release
+  height.
+
+**Defense before the snap:**
+- 3–4 "units" may be moving or talking at once, picked per play. The whole defensive line counts as
+  one unit.
+- On the line's turn, all the linemen slide the same way by 1 yd, or slide back home, to muddle the
+  blocking calls.
+- Holds after a move are 3–6 s (from 4.5–9).
+- The chance of passing on a turn is 20% (from 40%).
+- **Measured:** 3–4 units active most of the time; more than 4 in under 3% of ticks.
+- All the numbers live in `PRESNAP_DEFENSE` in `sim/src/game/presnap.ts`.

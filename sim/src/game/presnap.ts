@@ -46,6 +46,27 @@ function snapIn(s: GameState): number {
   return s.timer
 }
 
+/**
+ * ── Pre-snap defense tuning (D37, D42): change these to change how busy the defense is before the snap. ──
+ * - moversMin / moversMax: how many "units" may be moving or talking at once (each play picks one in this
+ *   range). Every linebacker and DB is a unit; the whole defensive line is ONE unit.
+ * - holdMin / holdMax: seconds a unit stays still after it moves.
+ * - skipChance: when a unit's turn comes, the chance it passes (so it isn't constant).
+ * - firstMoveMax: the latest a unit's first turn can come (seconds into the presnap).
+ * - dlShift: yards the whole line slides left or right together (to confuse the blocking calls).
+ * - dlShiftChance: on the line's turn (when it's home), the chance it slides; otherwise it just holds.
+ */
+export const PRESNAP_DEFENSE = {
+  moversMin: 3,
+  moversMax: 4,
+  holdMin: 3,
+  holdMax: 6,
+  skipChance: 0.2,
+  firstMoveMax: 3,
+  dlShift: 1.0,
+  dlShiftChance: 0.75,
+}
+
 /** One tick of pre-snap life for the computer defenders. Called from the presnap idle. */
 export function presnapLife(s: GameState, dt: number): void {
   const play = s.play
@@ -57,12 +78,21 @@ export function presnapLife(s: GameState, dt: number): void {
   const until = snapIn(s)
   const getSet = until < 1.4
   const oneHigh = s.players.filter((p) => p.onField && p.team === def && (p.ai.tag === 'FS' || p.ai.tag === 'SS') && Math.abs(p.ai.homeX - FIELD.CENTER_X) < 4).length > 0
-  // Only a few defenders move or talk at a time (2, some plays 3): the rest stand set (D37).
-  const cap = hashGauss(play.noise, 4401) > 0.6 ? 3 : 2
-  let active = 0
+  // Only a few units move or talk at a time; the rest stand set (D37, D42). The line is one unit.
+  const T = PRESNAP_DEFENSE
+  const span = Math.max(0, T.moversMax - T.moversMin)
+  // This play's limit, anywhere in [moversMin, moversMax] (a near-uniform pick from the play's seed).
+  const u = 0.5 * (1 + Math.tanh(0.8 * hashGauss(play.noise, 4401)))
+  const cap = T.moversMin + Math.min(span, Math.floor(u * (span + 1)))
+  const isDl = (p: Player) => p.ai.tag.startsWith('DE') || p.ai.tag.startsWith('DT')
+  const unsettled = (p: Player) => p.ai.gestT > 0 || Math.hypot(p.x - p.ai.wanderX, p.z - p.ai.wanderZ) > 0.3
+  const dls = s.players.filter((p) => p.onField && p.team === def && !p.human && isDl(p))
+  const dlLead = dls[0]
+  let dlActive = dls.some((p) => p.ai.homeT === play.noise && unsettled(p))
+  let active = dlActive ? 1 : 0
   for (const p of s.players) {
-    if (!p.onField || p.team !== def || p.human || p.ai.homeT !== play.noise) continue
-    if (p.ai.gestT > 0 || Math.hypot(p.x - p.ai.wanderX, p.z - p.ai.wanderZ) > 0.3) active++
+    if (!p.onField || p.team !== def || p.human || p.ai.homeT !== play.noise || isDl(p)) continue
+    if (unsettled(p)) active++
   }
   for (const p of s.players) {
     if (!p.onField || p.team !== def || p.human) continue
@@ -75,7 +105,7 @@ export function presnapLife(s: GameState, dt: number): void {
       ai.creep = false
       ai.wanderX = p.x
       ai.wanderZ = p.z
-      ai.wanderT = r(rng, 0.8, 6)
+      ai.wanderT = r(rng, 0.8, T.firstMoveMax)
       ai.showT = 0
       ai.gest = 0
       ai.gestT = 0
@@ -102,22 +132,36 @@ export function presnapLife(s: GameState, dt: number): void {
       if (ai.creep) tz = zAt(Math.max(1.6, homeDepth - 2))
     } else {
       ai.wanderT -= dt
-      const settled = Math.hypot(p.x - ai.wanderX, p.z - ai.wanderZ) <= 0.3 && ai.gestT <= 0
-      if (ai.wanderT <= 0 && settled && active >= cap) ai.wanderT = r(rng, 0.6, 1.8) // wait for a turn
-      else if (ai.wanderT <= 0 && settled && random(rng) < 0.4) ai.wanderT = r(rng, 2.5, 5.5) // not this time
-      else if (ai.wanderT <= 0 && settled) {
+      // The line moves as one, on its first man's timer; the others just follow.
+      const lead = !dl || p === dlLead
+      const settled = dl ? !dlActive : !unsettled(p)
+      if (!lead) {
+        // Following the line's call.
+      } else if (ai.wanderT <= 0 && settled && active >= cap) ai.wanderT = r(rng, 0.6, 1.8) // wait for a turn
+      else if (ai.wanderT <= 0 && settled && random(rng) < T.skipChance) ai.wanderT = r(rng, 2.5, 5.5) // not this time
+      else if (ai.wanderT <= 0 && settled && dl) {
+        // The line's turn: slide together one way (or back home), then hold.
+        active++
+        dlActive = true
+        ai.wanderT = r(rng, T.holdMin, T.holdMax)
+        const shifted = dls.some((q) => Math.abs(q.ai.wanderX - q.ai.homeX) > 0.3)
+        const side = random(rng) < 0.5 ? -1 : 1
+        const slide = !shifted && random(rng) < T.dlShiftChance
+        for (const q of dls) {
+          if (q.ai.homeT !== play.noise) continue
+          q.ai.wanderX = slide ? Math.max(1, Math.min(FIELD.WIDTH - 1, q.ai.homeX + side * T.dlShift)) : q.ai.homeX
+          q.ai.wanderZ = q.ai.homeZ
+        }
+      } else if (ai.wanderT <= 0 && settled) {
         // His turn: one move (and maybe a call), then he stays still for a good while.
         active++
-        ai.wanderT = r(rng, 4.5, 9)
+        ai.wanderT = r(rng, T.holdMin, T.holdMax)
         const away0 = Math.hypot(ai.wanderX - ai.homeX, ai.wanderZ - ai.homeZ)
         let wx = ai.homeX
         let wd = homeDepth
         const roll = away0 > 0.5 && random(rng) < 0.5 ? 2 : random(rng) // back to his spot
         if (roll >= 1) {
           // Back home (wx, wd are already his real alignment).
-        } else if (dl) {
-          // Linemen mostly stay put; now and then a one-step shift and back.
-          if (roll < 0.25) wx += (random(rng) < 0.5 ? -1 : 1) * 0.8
         } else if (isLb(tag)) {
           // Walk up into the A gap (the mug) and back out; drift sideways with the Mike's call.
           if (roll < (ai.role === 'blitz' ? 0.4 : 0.22)) {
