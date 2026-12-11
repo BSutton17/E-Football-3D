@@ -11,6 +11,94 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-11 02:50: Run 2 results so far (steps 1–4 mostly done)
+
+**Commits, all pushed to origin/main:**
+- D23/plan
+- controls overhaul
+- mouse-focus fix
+- see-the-play
+- AI routes/QB/swats
+- test fixes
+- special teams
+- play call + playbook
+- pre-snap life + rig
+
+**What was built**
+
+- **Controls (step 1):** all done as planned.
+  - Touch Auto/On/Off, and the touch layer ignores the mouse (this was the defensive "pull" on the
+    Surface).
+  - Free cursor before the snap, pointer lock after it, and the lock is only taken while the game window
+    has focus. This fixed the trapped mouse: the game used to re-lock at every snap even with Chrome in
+    the background. Now it pauses and lets go when the window loses focus or the tab is hidden.
+  - Click to hike.
+  - QB click-to-throw where you look, with a power bar in the bottom right (mouse wheel or drag before
+    the snap; R/V during the play).
+  - Click to catch or intercept, double-click to swat, click to dive, tackle on contact.
+  - Free look for receivers and DBs (Settings).
+  - Defense moves before the snap; the computer snaps after 6–14 s; Ready starts a 3 s countdown.
+  - Human accept/decline and 4th-down decisions, in the online order the user asked for.
+  - 3–6 minute quarters; "1 minute warning".
+  - Result banner after every play ("First down", "Gain of 3", "Loss of 2", …).
+- **Seeing the play (step 2):**
+  - Every zone (E-Football-Two colors), man line and blitz line drawn on the field (Settings).
+  - Thick route ribbons; a bigger ball with a trail and an off-screen arrow; a carrier arrow or glow.
+  - **Play call like E-Football-Two:** three full-screen cards with play art, the coach's pick first, and
+    "All plays" with filters. The book went from 18 to 168 plays: E-Football-Two's 131 authored passes
+    plus runs from each of its formations. There are now 17 defensive calls.
+  - **The pre-snap card** (top left) is drawn from the real alignment, with your route, block, zone or
+    man line highlighted. It never shows the other side's assignments.
+  - D24 has the details.
+- **AI (step 3):**
+  - Receivers run cleaner routes: they pass a waypoint when level with it, brake into sharp cuts, and
+    stay in bounds after the route.
+  - The QB won't throw to a spot out of bounds, slightly favors a human receiver, and needs a more open
+    target.
+  - Fewer impossible swats. DL pass rush is stronger.
+  - Human DL moves: click = power, Z/C = swim, double-tap = spin.
+  - Kickoff return blocking works. The human is the returner (receiving) or a gunner/cover man (kicking).
+- **Pre-snap life and looks (steps 1 and 4):**
+  - Defenders walk up and back, mug the A gaps, show press and bail, rotate safeties, point, make the
+    call and clap. They get set before a computer snap.
+  - Hard count (double-click or double-tap hike): blitzers may show, and linemen may jump offside.
+  - Road crowd rumble for the visiting offense on 3rd/4th down in a close game. It also drowns out the
+    hard count and causes more false starts.
+  - **A new player rig:** real 3-point and 4-point stances, the center over the ball, QB under center or
+    in the gun, a running gait, blocking, catching, tuck and throw. Builds by position height and weight.
+  - D25 has the details.
+
+**Bugs found and fixed along the way**
+- A loose kickoff the idle human returner didn't chase was never picked up: the play never ended and the
+  clock kept running. Now the other returner picks it up. A test covers it, and it failed before the fix.
+- A flipped Power or Counter pulled the *playside* guard: the linemen didn't mirror with the play.
+
+**How it was checked**
+- `tsc` for sim and client: clean.
+- `npx vitest run`: **100 tests pass**, including the new playbook, pre-snap, run2-controls and kick tests.
+- `npm run build`: succeeds.
+- Playwright screenshots, which I looked at (GPU=1, 1280×720 and 844×390 touch):
+  - QB play-call cards, browse grid and pre-snap card;
+  - defense call cards and pre-snap card (the defense view is turned 180° to match first person);
+  - WR pre-snap card: the orientation matches the 3D view, with the sideline on his right;
+  - stances from the side camera and from the LB's first-person view;
+  - the hard count on desktop and phone (on phone it drew an offside).
+- Lab, 200 plays × 2 seeds: completions 60–71%, about 7.6 yards per attempt, sacks about 11.6%, run game
+  about 2 yards per carry.
+
+**Not done, or not right yet**
+- **The run game is weak** (about 2 yards per carry; the NFL is about 4.3).
+- **Sacks run high** (about 11–12%; the NFL is about 7%).
+- **QB stuck under center after the snap:** I couldn't reproduce it in the sim. The QB moves back and
+  sideways after the snap in tests. It was probably the touch joystick taking mouse input (now fixed).
+  Please tell me if it still happens.
+- The road-crowd rumble and the gestures can only be seen live. The screenshots show the gestures, but I
+  didn't record the shake.
+- Not started yet: NFL teams, team select, ratings, stadium colors (step 5), the character creator,
+  sky, antialiasing.
+
+---
+
 ## 2026-12-11 01:30: Run 2 plan (5 hours, until about 06:30). The user's feedback after playing.
 
 Work through these in order. Tick them off in the run-2 entry when done.
