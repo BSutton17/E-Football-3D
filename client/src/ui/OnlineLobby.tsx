@@ -13,6 +13,9 @@ const POS_LABEL: Record<string, string> = {
   QB: 'Quarterback', RB: 'Running back', WR: 'Receiver', TE: 'Tight end', LB: 'Linebacker', CB: 'Cornerback', S: 'Safety', DE: 'Defensive end',
 }
 
+/** How long a failed connection is shown as the server waking up. */
+const WAKE_MS = 45_000
+
 type Joined = { code: string; seat: number; token: string; lobby: LobbyInfo }
 
 export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: (runner: NetRunner) => void }) {
@@ -38,9 +41,15 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
       const back = savedSession()
       if (back) void enter(ask<Joined>(s, 'join', { code: back.code, name: savedName(), token: myToken(), rejoin: back.token }), true)
     }
+    // A sleeping server (Heroku eco) takes up to about 30 s to wake; the socket keeps retrying meanwhile.
+    const opened = Date.now()
     const down = () => {
       setOnline(false)
-      setStatus(`Can't reach the server at ${serverUrl()}. Is it running? (npm run server)`)
+      setStatus(
+        Date.now() - opened < WAKE_MS
+          ? 'Waking the server… this can take up to 30 seconds.'
+          : `Can't reach the server at ${serverUrl()}. Is it running? (npm run server)`,
+      )
     }
     if (s.connected) up()
     s.on('connect', up)

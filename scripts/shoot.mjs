@@ -7,7 +7,7 @@
 //              and calls shot(label) as many times as it wants. Without it, one shot per size.
 // The script serves client/dist itself (run `npm run build` first) and stops the server after.
 import { chromium, webkit } from 'playwright'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -78,6 +78,7 @@ try {
 } finally {
   await browser?.close()
   server.kill()
-  // On Windows the shell wrapper doesn't pass the kill to vite; free the port explicitly.
-  if (process.platform === 'win32') spawn('cmd', ['/c', `for /f "tokens=5" %a in ('netstat -ano ^| findstr :${PORT}') do taskkill /F /PID %a`], { stdio: 'ignore', shell: true })
+  // On Windows the shell wrapper doesn't pass the kill on to vite: stop the whole tree, and wait for it
+  // (a leftover preview holds vite's lock and the next run's preview never starts).
+  if (process.platform === 'win32' && server.pid) spawnSync('taskkill', ['/F', '/T', '/PID', String(server.pid)], { stdio: 'ignore' })
 }

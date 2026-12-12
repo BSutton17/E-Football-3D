@@ -2090,3 +2090,33 @@ team at most; head-to-head humans always manned up; the computer QB looks for th
 
 **Not built:** hosting. Vercel serves only the static client; the server needs a Node host that keeps
 WebSockets open (Render, Railway, Fly, Heroku). Deploying is the user's call.
+
+## D83: The server is ready for Heroku eco, kept awake by pings from open games
+
+The user: "The server should be running on heroku eco mode (need pings every 10 min to keep the server
+on)".
+
+**What was built:**
+- `Procfile` (`web: npm run server`); the server already listens on `PORT`.
+- A root `heroku-postbuild` that skips the client build (Vercel builds the client).
+- `.slugignore` for the photos, docs and scripts.
+- `/ping` answers `pong`, uncached.
+- **Keep-awake, the E-Football-Two way.** `connect()` starts pinging: once at once, which also starts
+  waking a sleeping dyno, then every 10 minutes. `disconnect()` stops it. The socket lives from the
+  online lobby through the game, so any open lobby or game keeps the server up, and nothing else does.
+- The lobby says "Waking the server…" for the first 45 s of failed connection attempts, instead of "Is
+  it running?".
+
+**Rejected:**
+- **The server pinging its own URL** (or an outside pinger) around the clock. Eco hours are one monthly
+  pool (1000 hours) shared by all the account's eco apps, and E-Football-Two's server already draws on
+  it. Two always-on dynos (about 1460 hours) would run it dry. A sleeping server costs only a wake-up of
+  up to 30 s for the first player.
+- **Deploying it.** CLAUDE.md says never deploy. The README lists the commands for the user, and the
+  user must also set `VITE_SERVER_URL` on Vercel.
+
+**Checked:**
+- curl `/ping` answers.
+- The two-browser online check: each browser sent its ping on going online, and 10 plays ran.
+- Phone shot of the waking message with no server.
+- Not tried on Heroku itself.

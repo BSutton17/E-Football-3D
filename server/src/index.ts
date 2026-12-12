@@ -16,9 +16,10 @@ const SNAP_EVERY = 2
 const EMPTY_TTL = 2 * 60 * 1000
 
 const http = createServer((req, res) => {
-  // A plain answer for health checks (and to show the server is up in a browser).
-  res.writeHead(200, { 'content-type': 'text/plain', 'access-control-allow-origin': '*' })
-  res.end(`E-Football-3D server: ${rooms.size} room(s)\n`)
+  // A plain answer for health checks (and to show the server is up in a browser). Browsers in a lobby
+  // or a game hit /ping every 10 minutes: on a Heroku eco dyno that HTTP request is what keeps it awake.
+  res.writeHead(200, { 'content-type': 'text/plain', 'access-control-allow-origin': '*', 'cache-control': 'no-store' })
+  res.end(req.url?.startsWith('/ping') ? 'pong\n' : `E-Football-3D server: ${rooms.size} room(s)\n`)
 })
 const io = new Server(http, {
   cors: { origin: '*' },

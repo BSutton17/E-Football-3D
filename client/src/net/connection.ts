@@ -13,13 +13,42 @@ export function serverUrl(): string {
 }
 
 let socket: Socket | null = null
+let stopKeepAwake: (() => void) | null = null
+
+/**
+ * The server runs on a Heroku eco dyno (user request), which sleeps after 30 minutes without an HTTP
+ * request, and WebSocket traffic doesn't count. So while this browser is online (lobby or game) it pings
+ * the server every 10 minutes, as E-Football-Two does. Only open games keep it awake: eco hours are a
+ * monthly pool shared by all the account's eco apps. The first ping also starts waking a sleeping server.
+ */
+export const KEEP_AWAKE_MS = 10 * 60 * 1000
+
+export function pingServer(): void {
+  try {
+    // `no-cors`: the ping only has to arrive; the answer is never read.
+    void fetch(`${serverUrl()}/ping`, { cache: 'no-store', mode: 'no-cors', keepalive: true }).catch(() => {})
+  } catch {
+    /* a keep-awake ping never breaks the game */
+  }
+}
+
+function startKeepAwake(): () => void {
+  pingServer()
+  const id = setInterval(pingServer, KEEP_AWAKE_MS)
+  return () => clearInterval(id)
+}
 
 export function connect(): Socket {
-  if (!socket) socket = io(serverUrl(), { transports: ['websocket'], reconnection: true, reconnectionDelay: 800, timeout: 8000 })
+  if (!socket) {
+    socket = io(serverUrl(), { transports: ['websocket'], reconnection: true, reconnectionDelay: 800, timeout: 8000 })
+    stopKeepAwake = startKeepAwake()
+  }
   return socket
 }
 
 export function disconnect(): void {
+  stopKeepAwake?.()
+  stopKeepAwake = null
   socket?.removeAllListeners()
   socket?.close()
   socket = null

@@ -28,6 +28,10 @@ const browser = await chromium.launch({ args: gl })
 try {
   const host = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage()
   const guest = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })).newPage()
+  // Keep-awake (Heroku eco): each browser pings /ping when it goes online.
+  const pings = { host: 0, guest: 0 }
+  host.on("request", (r) => { if (r.url().includes("/ping")) pings.host++ })
+  guest.on("request", (r) => { if (r.url().includes("/ping")) pings.guest++ })
   for (const [n, p] of [['host', host], ['guest', guest]]) {
     p.on('pageerror', (e) => console.log(n, 'PAGEERROR', String(e).slice(0, 300)))
     p.on('console', (m) => m.type() === 'error' && console.log(n, 'console', m.text().slice(0, 200)))
@@ -115,6 +119,7 @@ try {
     await wait(150)
     await host.keyboard.up('KeyW')
   }
+  console.log('keep-awake pings', JSON.stringify(pings))
   await shot(host, 'host-5-later')
   await shot(guest, 'guest-5-later')
   console.log('host view', JSON.stringify(await view(host)))

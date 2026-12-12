@@ -18,7 +18,8 @@
     "typecheck": "tsc -p sim --noEmit && tsc -p sim/tsconfig.test.json --noEmit && tsc -p client --noEmit && tsc -p server --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build",
-    "server": "npm run start -w server"
+    "server": "npm run start -w server",
+    "heroku-postbuild": "echo Heroku runs only the game server: the client is built by Vercel"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

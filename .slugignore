@@ -1,0 +1,6 @@
+# Heroku runs only the game server (server/ + sim/); keep the rest out of the slug.
+Stadium Photos
+docs
+scripts
+test-results
+client/dist

@@ -46,6 +46,33 @@ Ticked when it's built and verified, with its decision number.
       shared stadiums take the home team's stand colors; the Bengals in all white get white stands
 - [ ] Delete the photo folder once stadiums and jerseys are done
 
+## 2026-12-11 (late night): the server is ready for Heroku eco (D83)
+
+**What was built:** the user asked for the server on a Heroku eco dyno, kept awake by pings every 10
+minutes.
+- A `Procfile`, a `heroku-postbuild` that skips the client, and a `.slugignore`.
+- `/ping`.
+- Browsers ping when they open Play Online and then every 10 minutes while online, the same pattern as
+  E-Football-Two.
+- A "Waking the server…" message while a sleeping dyno starts.
+
+**How it was checked:**
+- Client and server type checks pass, and the build passes.
+- curl `/ping` answers.
+- `online-check.mjs` saw one ping from each browser, and the game ran 10 plays.
+- Phone shot of the waking message.
+
+**Not done (the user's call):**
+- Creating the Heroku app and pushing to it (`README.md`, "Online play", has the commands).
+- Setting `VITE_SERVER_URL` on Vercel to the Heroku URL. Until that's set, the published game looks
+  for a server on its own host at port 3001 and can't find one.
+
+**Also fixed:** the screenshot and online-check scripts now stop their preview server's whole process
+tree. Leftover previews held Vite's lock and made the next run fail.
+
+**Next:** uniforms from the user's sheets (32 previews made in C:/tmp/uni), with a jersey choice before
+the game.
+
 ## 2026-12-11 (late night): browser checks for D76, D79 and D80; phone fixes
 
 **How it was checked:** after these changes, `npx tsc -p client --noEmit` and `npm run build` pass. The
