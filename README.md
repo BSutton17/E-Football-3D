@@ -24,7 +24,8 @@ The repo is ready for Vercel as a static site (`vercel.json` at the root):
   year.
 
 Either import the GitHub repo at vercel.com (New Project; it reads `vercel.json`, so leave the settings
-as they are), or from this folder run `npx vercel` (a preview) and `npx vercel --prod`. `.vercelignore`
+as they are; **keep Root Directory as `./`, not `client`**, or Vercel looks for the build output in the
+wrong folder), or from this folder run `npx vercel` (a preview) and `npx vercel --prod`. `.vercelignore`
 keeps `Stadium Photos/` and local build output out of a CLI upload. Online play (the `server/` package)
 isn't built yet, so the published game is single-player.
 
