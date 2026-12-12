@@ -21,6 +21,11 @@ export interface TeamPaint {
   endZone: string
   /** Crowd shirt colors for the home stands. */
   fans: string[]
+  /** D85: the share of the crowd in this team's colors (the home team; 0.5 normally, more at a
+   *  white-out). */
+  crowd?: number
+  /** D85: shirt colors when it differs from `fans` (a white-out: the stands in white). */
+  shirts?: string[]
 }
 
 export const TEAM_COLORS: [TeamPaint, TeamPaint] = [
@@ -60,6 +65,25 @@ export function paintTeams(teams: [TeamInfo, TeamInfo]): void {
       socks: u.socks,
       endZone: shade(t.primary, 0.9),
       fans: [t.primary, t.primary, t.secondary, shade(t.primary, 0.7)],
+      // A home team in an all-white set (the Bengals' white set, say) gets a white-out: most of the
+      // crowd in white, a few in the team color (D85).
+      ...(i === 0 && allWhite(u) ? { crowd: 0.85, shirts: ['#f4f4f2', '#ffffff', '#ecece8', '#f4f4f2', '#f4f4f2', t.primary] } : {}),
     }
   })
+}
+
+function light(hex: string): boolean {
+  const n = parseInt(hex.replace('#', ''), 16)
+  return 0.3 * ((n >> 16) & 255) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255) > 215
+}
+
+/** Helmet, jersey and pants all white. */
+export function allWhite(u: { helmet: string; jersey: string; pants: string }): boolean {
+  return light(u.helmet) && light(u.jersey) && light(u.pants)
+}
+
+/** The home stands' shirt colors and how much of the crowd wears them. */
+export function homeCrowd(): { colors: string[]; share: number } {
+  const h = TEAM_COLORS[0]
+  return { colors: h.shirts ?? h.fans, share: h.crowd ?? 0.5 }
 }

@@ -26,6 +26,8 @@ export function App() {
       // Dev/tests: ?home=BUF&away=KC.
       ...(params.get('home') ? { mine: params.get('home')!, home: true } : {}),
       ...(params.get('away') ? { opp: params.get('away')! } : {}),
+      // Dev/tests: ?home=CIN&uni=alt-2-white-bengal dresses the home team in that set (D85).
+      ...(params.get('home') && params.get('uni') ? { uni: { ...saved.uni, [params.get('home')!]: params.get('uni')! } } : {}),
     }
   })
   return (

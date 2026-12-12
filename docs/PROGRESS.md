@@ -42,9 +42,62 @@ Ticked when it's built and verified, with its decision number.
 - [x] Player builder: a much better UI; height and weight cap the stats; per-position height and weight
       ranges (researched); 95 overall maximum: D81 (sim-tested; desktop and phone shots)
 - [x] Uniforms from the user's reference images; pick the jerseys before the game: D84 (136 sets; desktop and phone shots)
-- [ ] All 32 stadiums from the photos (screenshots from the same spots compared with the photos);
-      shared stadiums take the home team's stand colors; the Bengals in all white get white stands
-- [ ] Delete the photo folder once stadiums and jerseys are done
+- [~] All 32 stadiums; shared stadiums take the home team's stand colors; the Bengals in all white
+      get white stands: D85. All 32 are built and shot. **Not yet compared with the photos**: the
+      photo folder is only on the user's machine, and this was a cloud session (see the entry below).
+- [ ] Delete the photo folder once stadiums and jerseys are done (the user's machine; wait for the
+      photo comparison)
+
+## 2026-12-12: all 32 stadiums (D85), built from public venue facts, not yet from the photos
+
+**What was built:** the user asked to finish the uniforms and the stadiums.
+- **Uniforms:** D84 already finished them (136 sets, the picker, the online lobby). Nothing new was
+  needed beyond the white-out below.
+- **Stadiums:** every team now has its own stadium on the stacked builder. Each venue is a few
+  numbers per side in `client/src/render/stadiums.ts`: decks, suites, ribbon boards, overhangs,
+  open ends and corners, canopies. The rest is in `StadiumExtras.tsx`:
+  - domes, translucent roofs and retractable roofs shown open (slot or oculus), with glass end walls;
+  - video boards hung over the field (Dallas's box, Atlanta's ring, LA's oval);
+  - light bars on open stands;
+  - landmarks: Tampa's ship, New England's lighthouse and bridge, Chicago's colonnades.
+- Shared buildings (NYG/NYJ, LAR/LAC) take the home team's seat color.
+- A home team in an all-white set (the Bengals' White Bengal set) gets a white-out crowd.
+- The field wall and ribbon boards use the home primary color. Tiger stripes are Cincinnati's only.
+- Cincinnati itself is unchanged.
+- Dev: `?home=CIN&uni=alt-2-white-bengal` dresses the home team in a set.
+- `scripts/shoot-stadiums.mjs` shoots every stadium from `?cam=wide` and `?cam=stands`.
+
+**How it was checked:**
+- `npx tsc -p sim|client|server --noEmit` pass.
+- `npx vitest run`: 206 passed in 38 files. That includes the new `stadiums.test.ts`: every NFL team
+  has a stadium, and every profile closes, stays in bounds and never crosses itself (the end caps are
+  filled from it).
+- `npm run build` passes.
+- Screenshots, all looked at:
+  - all 32 stadiums from the aerial and lower-bowl cameras at 1280×720;
+  - Detroit and Miami again after two fixes;
+  - Cincinnati in the White Bengal set next to the normal crowd;
+  - first person at 1280×720 and 844×390 touch in Las Vegas (glass north end, cushion roof) and
+    Seattle (open north end, city, canopies).
+
+  No page errors.
+- Fixed after looking:
+  - end-zone boards poked through dome roofs (the roof now clears them);
+  - canopy undersides came out green (they now have their own lit material);
+  - lamps floated with nothing holding them (they now sit on a light bar).
+
+**Not done / honest limits:**
+- **The stadiums haven't been compared with the user's photos.** `Stadium Photos/` is git-ignored and
+  only on the Windows machine, and no computer was attached to this cloud session. Every stadium but
+  Cincinnati comes from public facts (roof, decks, open ends, seat colors, signature features). The
+  next step is to shoot the same spots as the photos and adjust each venue's deck numbers.
+- From outside, domed buildings all look alike (a white shell); you only see them from inside in
+  play.
+- The skyline beyond open ends (Pittsburgh, Seattle) is the Cincinnati city reused.
+- The white-out colors the crowd's shirts, not the seats. That's a judgment call (D85).
+- The phone-landscape shots were only of first person. The wide stadium shots were desktop only.
+
+**Next:** compare with the photos on the user's machine; then delete the photo folder.
 
 ## 2026-12-11 (night): uniforms (D84), stopping point at the user's request
 

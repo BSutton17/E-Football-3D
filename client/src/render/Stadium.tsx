@@ -5,7 +5,7 @@
 import { FIELD } from '@efb/sim'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { TEAM_COLORS } from './teamColors'
+import { homeCrowd, TEAM_COLORS } from './teamColors'
 import { mergeGeos } from './Field'
 import { stadiumFor, type StadiumStyle } from './stadiums'
 import { StackedStadium } from './StackedStadium'
@@ -183,8 +183,9 @@ export function crowdTexture(seat: THREE.Color, aisle = false): THREE.CanvasText
   const g = cv.getContext('2d')!
   g.fillStyle = '#' + seat.clone().multiplyScalar(0.7).getHexString()
   g.fillRect(0, 0, cv.width, cv.height)
-  const home = TEAM_COLORS[0].fans
+  const { colors: home, share } = homeCrowd()
   const away = TEAM_COLORS[1].fans
+  const cut = share + 0.08
   for (let r = 0; r < TILE_ROWS; r++) {
     for (let c = 0; c < TILE_COLS; c++) {
       // An aisle of concrete steps every tile (one seat wide), as in a real section.
@@ -204,7 +205,7 @@ export function crowdTexture(seat: THREE.Color, aisle = false): THREE.CanvasText
       g.fillRect(c * cell + 3, y - 10, cell - 6, 8)
       if (v < 0.12) continue
       const u = (v * 7.31) % 1
-      g.fillStyle = u < 0.5 ? home[Math.floor((u / 0.5) * home.length)] : u < 0.58 ? away[Math.floor(((u - 0.5) / 0.08) * away.length) % away.length] : CROWD_COLORS[Math.floor(((u - 0.58) / 0.42) * CROWD_COLORS.length) % CROWD_COLORS.length]
+      g.fillStyle = u < share ? home[Math.floor((u / share) * home.length)] : u < cut ? away[Math.floor(((u - share) / 0.08) * away.length) % away.length] : CROWD_COLORS[Math.floor(((u - cut) / (1 - cut)) * CROWD_COLORS.length) % CROWD_COLORS.length]
       const sz = 0.85 + v * 0.25
       g.beginPath()
       g.moveTo(x - 9 * sz, y - 2)
@@ -754,11 +755,12 @@ export function Crowd({ seats }: { seats: FanSeat[] }) {
       const h = Math.sin(i * 91.7) * 1000
       // Mostly home fans in home colors, a few road fans, plenty of everything else.
       const u = h - Math.floor(h)
-      const home = TEAM_COLORS[0].fans
+      const { colors: home, share } = homeCrowd()
       const away = TEAM_COLORS[1].fans
-      if (u < 0.5) c.set(home[Math.floor((u / 0.5) * home.length)])
-      else if (u < 0.58) c.set(away[Math.floor(((u - 0.5) / 0.08) * away.length) % away.length])
-      else c.set(CROWD_COLORS[Math.floor(((u - 0.58) / 0.42) * CROWD_COLORS.length) % CROWD_COLORS.length])
+      const cut = share + 0.08
+      if (u < share) c.set(home[Math.floor((u / share) * home.length)])
+      else if (u < cut) c.set(away[Math.floor(((u - share) / 0.08) * away.length) % away.length])
+      else c.set(CROWD_COLORS[Math.floor(((u - cut) / (1 - cut)) * CROWD_COLORS.length) % CROWD_COLORS.length])
       mesh.setColorAt(i, c)
     })
     mesh.instanceMatrix.needsUpdate = true

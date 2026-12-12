@@ -13,6 +13,7 @@ export type Tag =
   | 'white' // the outside of the building
   | 'ribbon' // an LED ribbon board along a deck's front
   | 'honor' // an orange band across the suites
+  | 'roof' // a canopy roof slab (D85)
 
 export interface Edge {
   /** The point this edge goes to, from the end of the one before (the first starts at (0, 0)). */
@@ -25,20 +26,110 @@ export interface Edge {
 }
 
 export interface Stack {
-  /** The sideline stands. */
+  /** The sideline stands (the left sideline, x < 0, and the right one unless side2 is given). */
   side: Edge[]
-  /** The end-zone stands (the straight part behind each end zone). */
+  /** The right sideline (x > 53.3), when it differs (a suite tower on one side, D85). */
+  side2?: Edge[]
+  /** The end-zone stands (the straight part behind each end zone): the north end (z > 120), and the
+   *  south end unless end2 is given. */
   end: Edge[]
-  /** Round each corner (from the sideline's lower bowl to the end's). */
+  /** The south end (z < 0), when it differs (an open end, a horseshoe, D85). */
+  end2?: Edge[]
+  /** Round each corner (from the sideline's lower bowl to the end's): the north corners, and the
+   *  south ones unless corner2 is given. Empty: no stands in the corners. */
   corner: Edge[]
+  corner2?: Edge[]
   /** Video boards above the end stands: which end (1 = north, z = 120; −1 = south) and the board's
-   *  centre across the field (x, yards from the left sideline). */
-  boards?: { end: 1 | -1; x: number }[]
+   *  centre across the field (x, yards from the left sideline), and its width (default 40 yd). */
+  boards?: { end: 1 | -1; x: number; w?: number }[]
   /** A canopy over each sideline's upper deck. w is out from the front row, y up; `ends` is the front
    *  edge's w at the two ends (a crescent in plan); struts land at `rest` on the top of the stands. */
   canopy?: { front: number; ends: number; back: number; y: number; drop: number; rest: [number, number] }
   /** A city skyline beyond one end (seen over the open end). */
   skyline?: 'north' | 'south'
+}
+
+// ── Profiles from a few numbers (D85) ───────────────────────────────────────────────────────────────
+// Every other stadium is described by its decks, not drawn edge by edge: how many rows each deck has,
+// how steep it is, what sits between it and the deck below (suite glass, a ribbon board), and how far
+// it hangs out over the deck below. Rows are about 0.95 yd deep (real seat rows run 33–36 in).
+
+export interface Deck {
+  rows: number
+  /** Rise per row, yd (0.34 near the field, 0.5 in a lower bowl's back half, 0.6 in an upper deck). */
+  rise?: number
+  /** Suite levels below this deck (glass, about 2.7 yd a level). 0 for a plain concourse. */
+  suites?: number
+  /** An LED ribbon board on this deck's front. */
+  ribbon?: boolean
+  /** How far this deck's front reaches out over the deck below, yd. */
+  over?: number
+}
+
+export interface ProfileOpts {
+  /** A roof over these seats from the back of the stands: its height above the top row, how far it
+   *  reaches toward the field, and how much its front edge rises (negative: drops). */
+  roof?: { h: number; reach: number; lift?: number }
+}
+
+const ROW_D = 0.95
+
+/** The cross-section of one side of the stands, front row to the back wall. */
+export function profile(decks: Deck[], opts: ProfileOpts = {}): Edge[] {
+  const out: Edge[] = [{ to: [0, 1.2], tag: 'concrete' }]
+  let w = 0
+  let y = 1.2
+  const go = (dw: number, dy: number, tag: Tag, rows?: number, fans?: boolean) => {
+    w += dw
+    y += dy
+    out.push({ to: [+w.toFixed(2), +y.toFixed(2)], tag, ...(rows ? { rows } : {}), ...(fans ? { fans } : {}) })
+  }
+  decks.forEach((d, i) => {
+    if (i > 0) {
+      go(0, 0.5, 'concrete')
+      const levels = d.suites ?? 0
+      if (levels > 0) {
+        for (let k = 0; k < levels; k++) go(0, 2.7, 'glass')
+        go(0, 0.8, 'honor')
+      } else go(0, 2.2, 'under')
+      const over = Math.min(d.over ?? 3, w - 1)
+      go(-over, 0, 'under')
+      go(0, 0.5, 'concrete')
+      if (d.ribbon) go(0, 1.2, 'ribbon')
+      go(0, 0.8, 'concrete')
+      go(0.7, 0, 'concrete')
+    }
+    if (i === 0) {
+      // The front rows are 3D fans and climb gently; the rest of the bowl steepens.
+      const near = Math.min(8, d.rows)
+      go(near * ROW_D, near * 0.34, 'seat', near, true)
+      const rest = d.rows - near
+      if (rest > 0) go(rest * ROW_D, rest * (d.rise ?? 0.5), 'seat', rest)
+    } else go(d.rows * ROW_D, d.rows * (d.rise ?? 0.6), 'seat', d.rows)
+  })
+  go(0, 1.1, 'concrete')
+  go(1.2, 0, 'concrete')
+  if (opts.roof) {
+    // Up the back wall, out over the seats, and back: a slab roof (canopy) on the back of the stands.
+    const { h, reach, lift = 0 } = opts.roof
+    go(0, h, 'white')
+    go(-reach, lift, 'roof')
+    go(0, 0.9, 'roof')
+    go(reach + 1, -lift, 'roof')
+    go(0, -(y), 'white')
+  } else go(0, -y, 'white')
+  return out
+}
+
+/** The highest point of a profile and how far out its back is. */
+export function extent(edges: Edge[]): { back: number; top: number } {
+  let back = 0
+  let top = 0
+  for (const e of edges) {
+    back = Math.max(back, e.to[0])
+    top = Math.max(top, e.to[1])
+  }
+  return { back, top }
 }
 
 // The lower bowl, the same all the way round: 26 rows, flatter near the field, steeper at the back.

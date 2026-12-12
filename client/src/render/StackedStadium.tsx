@@ -8,7 +8,8 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { TEAM_COLORS } from './teamColors'
 import type { StadiumStyle } from './stadiums'
-import type { Edge, Stack, Tag } from './stacks'
+import { extent, type Edge, type Stack, type Tag } from './stacks'
+import { profiles, StadiumExtras } from './StadiumExtras'
 import { boardTexture, CORNER_R, Crowd, crowdTexture, GAP_END, GAP_SIDE, SEAT, TILE_COLS, TILE_ROWS, type FanSeat } from './Stadium'
 
 const W = FIELD.WIDTH
@@ -111,6 +112,7 @@ class Bucket {
 }
 
 const COLORS: Record<Exclude<Tag, 'seat' | 'ribbon' | 'honor'>, string> = {
+  roof: '#f3f5f7',
   concrete: '#bdbcb6',
   under: '#55585b',
   glass: '#26323c',
@@ -126,6 +128,7 @@ interface Built {
   honor: THREE.BufferGeometry
   wall: THREE.BufferGeometry
   sheets: THREE.BufferGeometry
+  roofs: THREE.BufferGeometry | null
   fans: FanSeat[]
 }
 
@@ -135,6 +138,9 @@ function build(stack: Stack, seatColor: THREE.Color): Built {
   const honor = new Bucket()
   const wall = new Bucket()
   const sheets = new Bucket()
+  // Canopy slabs get their own lit-from-below material (D85): under the hemisphere light their
+  // undersides would take the grass's green.
+  const roofs = new Bucket()
   const fans: FanSeat[] = []
   const white = new THREE.Color(1, 1, 1)
   const tagColor: Record<string, THREE.Color> = {}
@@ -161,7 +167,7 @@ function build(stack: Stack, seatColor: THREE.Color): Built {
         if (textured) {
           const k = dir / TILE_YD[e.tag as 'ribbon' | 'honor']
           textured.quad(va, vb, vc, vd, [oa.cum[i] * k, 0, ob.cum[i] * k, 1, ob.cum[i + 1] * k, 1, oa.cum[i + 1] * k, 0], white)
-        } else solid.quad(va, vb, vc, vd, [0, 0, 0, 0, 0, 0, 0, 0], tagColor[e.tag])
+        } else (e.tag === 'roof' ? roofs : solid).quad(va, vb, vc, vd, [0, 0, 0, 0, 0, 0, 0, 0], tagColor[e.tag])
         // The painted crowd on seats away from the field: a sheet just above the steps.
         if (e.tag === 'seat' && !e.fans) {
           const ku = 1 / (TILE_COLS * SEAT)
@@ -213,12 +219,20 @@ function build(stack: Stack, seatColor: THREE.Color): Built {
     }
   }
 
+  // Left sideline, right sideline; south end, north end; the two south corners, then the two north.
   const { sides, ends, corners } = paths()
-  for (const p of sides) sweep(p, stack.side, true)
-  for (const p of ends) sweep(p, stack.end, true)
-  for (const p of corners) sweep(p, stack.corner, true)
+  const pr = profiles(stack)
+  sweep(sides[0], pr.side, true)
+  sweep(sides[1], pr.side2, true)
+  sweep(ends[0], pr.end2, true)
+  sweep(ends[1], pr.end, true)
+  corners.forEach((p, i) => {
+    const edges = i < 2 ? pr.corner2 : pr.corner
+    if (edges.length) sweep(p, edges, true)
+  })
 
-  // The field wall: a padded wall all the way round, in front of the first row.
+  // The field wall: a padded wall all the way round, in front of the first row (and across an open
+  // corner, so the field is closed in).
   const WALL_H = 1.3
   for (const path of [...sides, ...ends, ...corners]) {
     const o = offset(path, -0.35)
@@ -233,7 +247,7 @@ function build(stack: Stack, seatColor: THREE.Color): Built {
       )
     }
   }
-  return { solid: solid.geometry(), ribbon: ribbon.geometry(), honor: honor.geometry(), wall: wall.geometry(), sheets: sheets.geometry(), fans }
+  return { solid: solid.geometry(), roofs: roofs.pos.length ? roofs.geometry() : null, ribbon: ribbon.geometry(), honor: honor.geometry(), wall: wall.geometry(), sheets: sheets.geometry(), fans }
 }
 
 // ── The canopy ──────────────────────────────────────────────────────────────────────────────────────
@@ -395,26 +409,48 @@ function words(g: CanvasRenderingContext2D, text: string, x: number, y: number, 
   g.fillText(text, x, y, width)
 }
 
-/** The field wall: black pads with orange stripe runs and the home city and name. */
-function wallTexture(): THREE.CanvasTexture {
+/** The field wall: pads with stripe runs and the home city and name (D85: black pads with tiger stripes
+ *  only where the stadium has them; otherwise pads in the home color). */
+function wallTexture(tiger: boolean, pad?: string): THREE.CanvasTexture {
   const cv = document.createElement('canvas')
   cv.width = 2048
   cv.height = 56
   const g = cv.getContext('2d')!
   const home = TEAM_COLORS[0]
-  g.fillStyle = '#121212'
-  g.fillRect(0, 0, cv.width, cv.height)
-  tigerStripes(g, 0, 420, cv.height, home.jersey)
-  words(g, home.city, 720, 30, 38, home.jersey, 520)
-  tigerStripes(g, 1010, 1300, cv.height, home.jersey)
-  words(g, home.nick, 1560, 30, 38, '#f2f2f2', 440)
-  g.fillStyle = home.jersey
+  const main = home.fans[0]
+  const second = home.fans[2] ?? '#f2f2f2'
+  if (tiger) {
+    g.fillStyle = pad ?? '#121212'
+    g.fillRect(0, 0, cv.width, cv.height)
+    tigerStripes(g, 0, 420, cv.height, main)
+    words(g, home.city, 720, 30, 38, main, 520)
+    tigerStripes(g, 1010, 1300, cv.height, main)
+    words(g, home.nick, 1560, 30, 38, '#f2f2f2', 440)
+    g.fillStyle = main
+  } else {
+    g.fillStyle = pad ?? main
+    g.fillRect(0, 0, cv.width, cv.height)
+    const ink = readable(pad ?? main, second)
+    words(g, home.city, 512, 30, 36, ink, 600)
+    words(g, home.nick, 1536, 30, 36, ink, 600)
+    g.fillStyle = second
+    g.fillRect(0, 0, cv.width, 4)
+  }
   g.fillRect(0, cv.height - 3, cv.width, 3)
   return canvasTex(cv)
 }
 
+/** A color that reads on `bg`: `pref` if it's far enough from it, else white or black. */
+function readable(bg: string, pref: string): string {
+  const a = new THREE.Color(bg)
+  const b = new THREE.Color(pref)
+  const lum = (c: THREE.Color) => 0.3 * c.r + 0.59 * c.g + 0.11 * c.b
+  if (Math.abs(lum(a) - lum(b)) > 0.3) return pref
+  return lum(a) > 0.5 ? '#111111' : '#f4f4f4'
+}
+
 /** An LED ribbon board: bright panels with the home city and name, stripe runs, the matchup. */
-function ribbonTexture(): THREE.CanvasTexture {
+function ribbonTexture(tiger: boolean): THREE.CanvasTexture {
   const cv = document.createElement('canvas')
   cv.width = 2048
   cv.height = 44
@@ -426,13 +462,27 @@ function ribbonTexture(): THREE.CanvasTexture {
   g.fillStyle = '#ececec'
   g.fillRect(8, 6, 560, 32)
   words(g, home.city, 288, 23, 24, '#1a1a1a', 520)
-  tigerStripes(g, 590, 860, cv.height, home.jersey, 26)
+  if (tiger) tigerStripes(g, 590, 860, cv.height, home.fans[0], 26)
+  else {
+    // Chevrons in the home colors.
+    for (let x = 590; x < 860; x += 30) {
+      g.fillStyle = (x / 30) % 2 < 1 ? home.fans[0] : (home.fans[2] ?? '#ececec')
+      g.beginPath()
+      g.moveTo(x, 6)
+      g.lineTo(x + 14, 6)
+      g.lineTo(x + 26, 22)
+      g.lineTo(x + 14, 38)
+      g.lineTo(x, 38)
+      g.lineTo(x + 12, 22)
+      g.fill()
+    }
+  }
   g.fillStyle = '#1b1b20'
   g.fillRect(880, 6, 340, 32)
   words(g, `${home.name}  0   ${away.name}  0`, 1050, 23, 22, '#ffffff', 320)
-  g.fillStyle = home.jersey
+  g.fillStyle = home.fans[0]
   g.fillRect(1240, 6, 380, 32)
-  words(g, home.nick, 1430, 23, 24, '#111111', 340)
+  words(g, home.nick, 1430, 23, 24, readable(home.fans[0], '#111111'), 340)
   g.fillStyle = '#ececec'
   g.fillRect(1640, 6, 400, 32)
   for (let i = 0; i < 6; i++) {
@@ -449,7 +499,7 @@ function honorTexture(): THREE.CanvasTexture {
   cv.height = 32
   const g = cv.getContext('2d')!
   const home = TEAM_COLORS[0]
-  g.fillStyle = home.jersey
+  g.fillStyle = home.fans[0]
   g.fillRect(0, 0, cv.width, cv.height)
   g.fillStyle = '#2a1a12'
   for (let x = 12; x < cv.width; x += 102) g.fillRect(x, 11, 78, 10)
@@ -567,17 +617,17 @@ function Skyline({ end }: { end: 'north' | 'south' }) {
 
 function videoBoards(stack: Stack): { frame: THREE.BufferGeometry; screen: THREE.BufferGeometry } | null {
   if (!stack.boards?.length) return null
-  const back = stack.end[stack.end.length - 1].to[0]
-  const top = Math.max(...stack.end.map((e) => e.to[1]))
   const frame: THREE.BufferGeometry[] = []
   const screen: THREE.BufferGeometry[] = []
   for (const b of stack.boards) {
     const e = b.end
+    const edges = e > 0 ? stack.end : (stack.end2 ?? stack.end)
+    const { back, top } = extent(edges)
     // On the top of the end deck, at its back, facing the field.
     const z = e > 0 ? L + GAP_END + back - 3 : -GAP_END - back + 3
     const y0 = top + 1.2
-    const BW = 40
-    const BH = 13
+    const BW = b.w ?? 40
+    const BH = Math.min(18, Math.max(11, BW * 0.3))
     const f = new THREE.BoxGeometry(BW + 1.4, BH + 1.4, 1.6)
     f.translate(b.x, y0 + BH / 2, z + e * 0.9)
     frame.push(f)
@@ -597,17 +647,24 @@ function videoBoards(stack: Stack): { frame: THREE.BufferGeometry; screen: THREE
 
 export function StackedStadium({ style, stack }: { style: StadiumStyle; stack: Stack }) {
   const home = TEAM_COLORS[0].name
-  const seatColor = useMemo(() => new THREE.Color(style.seats ?? '#5d6168'), [style])
+  const fansKey = TEAM_COLORS[0].fans.join() + TEAM_COLORS[1].name
+  // The stadium's own seat color; a shared building takes the home team's (D85).
+  const seatColor = useMemo(() => new THREE.Color(style.seats ?? '#5d6168').lerp(new THREE.Color(TEAM_COLORS[0].fans[0]), style.shared ? 0.55 : 0), [style, home])
   const built = useMemo(() => build(stack, seatColor), [stack, seatColor])
   const roof = useMemo(() => (stack.canopy ? canopy(stack.canopy) : null), [stack])
   const board = useMemo(() => videoBoards(stack), [stack])
-  const tex = useMemo(() => ({ wall: wallTexture(), ribbon: ribbonTexture(), honor: honorTexture(), board: boardTexture() }), [home, TEAM_COLORS[1].name])
-  const sheetTex = useMemo(() => crowdTexture(seatColor, true), [seatColor, TEAM_COLORS[1].name])
+  const tex = useMemo(() => ({ wall: wallTexture(!!style.stripes, style.wall), ribbon: ribbonTexture(!!style.stripes), honor: honorTexture(), board: boardTexture() }), [home, fansKey, style])
+  const sheetTex = useMemo(() => crowdTexture(seatColor, true), [seatColor, fansKey])
   return (
     <group>
       <mesh geometry={built.solid}>
         <meshLambertMaterial vertexColors side={THREE.DoubleSide} />
       </mesh>
+      {built.roofs && (
+        <mesh geometry={built.roofs}>
+          <meshLambertMaterial color="#eef1f4" emissive="#7d848c" side={THREE.DoubleSide} />
+        </mesh>
+      )}
       <mesh geometry={built.sheets}>
         <meshLambertMaterial map={sheetTex} side={THREE.DoubleSide} />
       </mesh>
@@ -644,6 +701,7 @@ export function StackedStadium({ style, stack }: { style: StadiumStyle; stack: S
         </>
       )}
       {stack.skyline && <Skyline end={stack.skyline} />}
+      <StadiumExtras style={style} stack={stack} />
       {/* The ground round the building, so it doesn't float (wide views). */}
       <mesh rotation-x={-Math.PI / 2} position={[CX, -0.06, L / 2]}>
         <planeGeometry args={[1300, 1300]} />

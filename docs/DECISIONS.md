@@ -2158,3 +2158,76 @@ The user asked for uniforms from their reference images, with the jerseys picked
   - the online two-browser check still runs (10 plays).
 - The colors are eyeballed from the sheets: some shades (silver pants, rivalry sets) are close
   matches, not exact.
+
+## D85: All 32 stadiums, built from deck numbers; shared buildings take the home colors; white-outs
+
+The user asked for all 32 stadiums from their photos, with shared stadiums in the home team's stand
+colors and white stands when the Bengals wear all white.
+
+**The photos weren't available.** `Stadium Photos/` lives only on the user's Windows machine (it's
+git-ignored), and this run was a cloud session with no computer attached. So every stadium except
+Cincinnati (built from the photos in D53/D55) is built from public facts about the venue: roof type,
+deck count, which ends and corners are open, seat color, where the video boards are, and the one
+thing you'd know it by. **They haven't been compared with the photos.** That check is still open.
+
+**What was built:**
+- **A profile generator** (`profile()` in `stacks.ts`). A stadium is a list of decks, each with:
+  - rows and steepness;
+  - suite levels below it;
+  - a ribbon board;
+  - how far it hangs over the deck below.
+
+  An optional canopy slab runs off the back of the stands. Each stadium gives these for its sidelines,
+  ends and corners. The sweep from D55 draws them, so all 32 use the stacked builder.
+- **Asymmetry and open ends.** `side2`, `end2` and `corner2` override one sideline, the south end and
+  the south corners. This covers:
+  - San Francisco's suite tower, and Chicago's two different sidelines;
+  - Pittsburgh's horseshoe, open to the north with the city beyond;
+  - Seattle's low north end with the city beyond;
+  - New England's low north end;
+  - Green Bay's south-end upper deck.
+
+  An empty corner profile leaves the corner open (Baltimore, Carolina, Philadelphia, San Francisco,
+  Tennessee).
+- **Roofs** (`StadiumExtras.tsx`). Fixed and retractable roofs are a rounded-rectangle wall round the
+  building with a cap on it:
+  - a solid cap: Detroit, New Orleans;
+  - translucent cushions: Las Vegas, Minnesota, the shared LA building;
+  - a retractable roof, shown open: a long slot with the panels parked over the ends (Arizona, Dallas,
+    Houston, Indianapolis), or a round oculus (Atlanta).
+
+  Glass walls at Dallas (both ends), Indianapolis, Las Vegas and Minnesota (north), and Detroit
+  (south). The roof always clears the end-zone boards.
+- **Canopies** are part of the profile: all round at Buffalo and Miami, over the sideline upper decks
+  at Philadelphia, rising over both sidelines at Seattle.
+- **Hung boards:**
+  - Dallas: the long four-sided box between the 20s;
+  - Atlanta: a ring round the oculus;
+  - the LA building: a long double-sided oval.
+- **Landmarks:** Tampa's ship over the north end, New England's lighthouse and bridge, and Chicago's
+  colonnades.
+- **Light bars.** Open stands have lights on a light bar along the top of each sideline, or under the
+  canopy's front edge.
+- **Field wall and ribbon boards.** Pads in the home color with the city and nickname. The black pads
+  with tiger stripes are Cincinnati's only now (they were drawn for every stacked stadium before).
+  Decor uses the team's primary color, not the jersey of the day, so a white jersey doesn't turn the
+  walls white.
+- **Shared stadiums** (NYG/NYJ, LAR/LAC) are marked `shared`. Their seats are the stadium's gray
+  blended halfway to the home team's primary color, so the Giants' building is blue and the Jets'
+  green.
+- **White-out.** When the home team wears a set whose helmet, jersey and pants are all white (the
+  Bengals' White Bengal set, for one), 85% of the crowd wears white instead of the usual 50% in team
+  colors. This applies to any team, not only the Bengals.
+
+**Rejected:**
+- **Hand-drawing every cross-section** edge by edge, as for Cincinnati. That's 31 times the work for
+  numbers that are guesses without the photos anyway. The deck list is easy to correct once the photos
+  are compared.
+- **Real transparency for the translucent roofs.** Sorting cost and phone fill rate. A bright emissive
+  cushion grid reads the same from below.
+- **Painting the seats white for a white-out.** "White stands" reads as the crowd in white, as at a
+  real white-out game, and the seats stay the stadium's own color. This is a judgment call; flip it in
+  `paintTeams` if the user meant the seats.
+
+**Draw calls.** A stacked stadium was about 15 draw calls. The extras add at most 6: wall, cap, roof
+lamps, hung frame and screen, light bar and lamps, landmark.

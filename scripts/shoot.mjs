@@ -51,7 +51,7 @@ try {
   // GPU=1 uses the real graphics card (much faster when the machine is busy); default is swiftshader.
   const gl = process.env.GPU === '1' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
   // BROWSER=webkit renders the way an iPhone's Safari does (layout quirks differ from Chromium).
-  browser = process.env.BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({ args: gl })
+  browser = process.env.BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({ args: gl, ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) })
   const driver = flags.script ? await import(pathToFileURL(resolve(flags.script)).href) : null
   for (const name of sizes) {
     const ctx = await browser.newContext(contexts[name])
