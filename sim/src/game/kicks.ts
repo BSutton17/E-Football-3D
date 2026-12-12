@@ -13,6 +13,7 @@
 //   • Field goal / extra point: holder 7 yd back, kicked ~1.3 s after the snap; good if it passes between
 //     the uprights above the crossbar at the end line. A miss gives the ball back at the spot of the kick
 //     (or the 20). Blocks happen when a rusher gets to the kick point.
+import { syncHumanIds } from './humans'
 import { tagOf as nameTag } from '../teams/apply'
 import { FIELD, absZ, relYard } from '../constants'
 import { emit } from '../events'
@@ -100,9 +101,9 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
   const Z = (depth: number) => losZ - dir * depth // depth behind the ball for the kicking team
   // The human on kickoffs and punts: the returner when receiving, a gunner when kicking (D23).
   // Field goals and extra points he watches.
-  const hTeam = s.human ? s.human.team : -1
-  const hRecv = hTeam === recv ? 'RET' : ''
-  const hKick = hTeam === kicking ? (kind === 'punt' ? 'GUN_L' : kind === 'kickoff' || kind === 'onside' ? 'COV3' : '') : ''
+  // Online, one human a team plays the kick (the first seat); the rest watch it.
+  const hRecv = s.humans.some((h) => h.team === recv) ? 'RET' : ''
+  const hKick = s.humans.some((h) => h.team === kicking) ? (kind === 'punt' ? 'GUN_L' : kind === 'kickoff' || kind === 'onside' ? 'COV3' : '') : ''
 
   if (kind === 'punt') {
     const recvRoom = 100 - yl
@@ -183,9 +184,8 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
     special: kind, blockTeam: kicking, kickT: -1, kickOutcome: '', fairCatch: false, flags: [],
   }
   for (const p of s.players) if (p.onField) p.ai.role = 'special'
-  const me = s.players.find((p) => p.human && p.onField)
-  s.humanId = me ? me.id : -1
-  if (me) me.ai.label = me.ai.tag === 'RET' ? 'Returner: catch it and go (Enter = fair catch on a punt)' : me.ai.tag.startsWith('GUN') ? 'Gunner: get down the field and make the tackle' : (kind === 'kickoff' || kind === 'onside' ? 'Hold until the ball lands or is caught, then ' : '') + (kind === 'kickoff' || kind === 'onside' ? 'cover your lane and make the tackle' : 'Cover the kick: stay in your lane, make the tackle')
+  syncHumanIds(s)
+  for (const me of s.players) if (me.human && me.onField) me.ai.label = me.ai.tag === 'RET' ? 'Returner: catch it and go (Enter = fair catch on a punt)' : me.ai.tag.startsWith('GUN') ? 'Gunner: get down the field and make the tackle' : (kind === 'kickoff' || kind === 'onside' ? 'Hold until the ball lands or is caught, then ' : '') + (kind === 'kickoff' || kind === 'onside' ? 'cover your lane and make the tackle' : 'Cover the kick: stay in your lane, make the tackle')
 }
 
 // ── The kick play, tick by tick ────────────────────────────────────────────────────────────────────
@@ -684,7 +684,7 @@ export function stepKickLive(s: GameState, inputs: Inputs, dt: number): void {
   for (const p of s.players) if (p.onField) tickMoves(p, dt)
   for (const p of s.players) {
     if (!p.onField || p.downT > 0) continue
-    if (p.human && p.id === s.humanId) {
+    if (p.human) {
       const inp = inputs[p.id] ?? neutralInput(p.lookYaw)
       humanKickTick(s, p, inp, dt)
       continue
@@ -692,7 +692,7 @@ export function stepKickLive(s: GameState, inputs: Inputs, dt: number): void {
     brain(s, p, dt)
   }
   for (const p of s.players) {
-    if (!p.onField || p.engaged >= 0 || p.downT > 0 || (p.human && p.id === s.humanId)) continue
+    if (!p.onField || p.engaged >= 0 || p.downT > 0 || p.human) continue
     locomote(p, p.ai.dvx, p.ai.dvz, p.ai.sprint, dt)
     p.sprinting = p.ai.sprint
     // A return blocker squares up to his man (shuffles and backpedals rather than turning his back).

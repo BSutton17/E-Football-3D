@@ -85,8 +85,7 @@ function pickMirror(s: GameState, rng: RngState): 1 | -1 {
 
 /** Is the human a receiver on the team calling this play? (Then the coach leans to the pass.) */
 function humanReceiverOnOffense(s: GameState): boolean {
-  const h = s.human
-  return !!h && h.team === s.sit.possession && h.offPos === 'WR'
+  return s.humans.some((h) => h.team === s.sit.possession && h.offPos === 'WR')
 }
 
 /**

@@ -7,6 +7,7 @@ import { clamp } from '../math'
 import type { Pos } from '../ratings'
 import { random, range, type RngState } from '../rng'
 import type { GameState, HumanSetup, PlayCall, Player, TeamId, Unit } from '../types'
+import { humanFor, syncHumanIds } from './humans'
 import { DEF_BY_ID, FRONT_ROLES, ZONES, deepSlide, type DefRole, type ZoneId } from '../plays/defense'
 import { FORMATIONS, OL_SPOTS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
@@ -32,10 +33,19 @@ function vary(p: Player, rng: RngState, depth: number): void {
   }
 }
 
+export interface HumanOptions {
+  team: TeamId
+  offPos: Pos
+  defPos: Pos
+  custom?: CustomPlayer[]
+}
+
 export interface NewGameOptions {
   seed: number
-  /** Null = computer vs computer (headless labs). */
-  human: { team: TeamId; offPos: Pos; defPos: Pos; custom?: CustomPlayer[] } | null
+  /** Null = computer vs computer (headless labs). Single player. */
+  human?: HumanOptions | null
+  /** Online (D82): several humans, each with his seat. Overrides `human`. */
+  humans?: (HumanOptions & { seat: number; name?: string })[]
   quarterSeconds?: number
   /** NFL team ids [home, away] (teams/nfl.ts). Missing = generic Home/Away. */
   teams?: [string, string]
@@ -70,23 +80,30 @@ export function newGame(opts: NewGameOptions): GameState {
       if (t) applyNflTeam(s, team as TeamId, t)
     })
   }
-  if (opts.human) {
+  const humans = opts.humans ?? (opts.human ? [{ ...opts.human, seat: 0, name: '' }] : [])
+  for (const o of [...humans].sort((a, b) => a.seat - b.seat)) {
     const h: HumanSetup = {
-      team: opts.human.team, offPos: opts.human.offPos, defPos: opts.human.defPos, offSlot: 0, defSlot: 0,
-      callsOffense: opts.human.offPos === 'QB', callsDefense: opts.human.defPos === 'LB', benchedOff: false, benchedDef: false,
+      seat: o.seat, name: (o.name ?? '').slice(0, 16), pid: -1,
+      team: o.team, offPos: o.offPos, defPos: o.defPos, offSlot: 0, defSlot: 0,
+      callsOffense: o.offPos === 'QB', callsDefense: o.defPos === 'LB', benchedOff: false, benchedDef: false,
     }
-    s.human = h
-    // The human's two players: the first of each chosen position on his team.
+    // The human's two players: the first of each chosen position on his team that no other human has
+    // (two human receivers: WR1 and WR2). Only the first human linebacker calls the defense.
     for (const unit of ['O', 'D'] as Unit[]) {
       const pos = unit === 'O' ? h.offPos : h.defPos
-      const p = s.players.find((q) => q.team === h.team && q.unit === unit && q.pos === pos)
-      if (p) {
-        p.human = true
-        // A created player takes the starter's place (D27).
-        const c = opts.human.custom?.find((q) => q.pos === pos)
-        if (c) applyCustom(p, c)
-      }
+      const p = s.players.find((q) => q.team === h.team && q.unit === unit && q.pos === pos && !q.human)
+      if (!p) continue
+      p.human = true
+      p.seat = h.seat
+      if (unit === 'O') h.offSlot = s.players.filter((q) => q.team === h.team && q.unit === 'O' && q.pos === pos && q.id < p.id).length
+      else h.defSlot = s.players.filter((q) => q.team === h.team && q.unit === 'D' && q.pos === pos && q.id < p.id).length
+      // A created player takes the starter's place (D27).
+      const c = o.custom?.find((q) => q.pos === pos)
+      if (c) applyCustom(p, c)
     }
+    if (h.callsOffense && s.humans.some((q) => q.team === h.team && q.callsOffense)) h.callsOffense = false
+    if (h.callsDefense && s.humans.some((q) => q.team === h.team && q.callsDefense)) h.callsDefense = false
+    s.humans.push(h)
   }
   return s
 }
@@ -98,8 +115,15 @@ export function attackDir(s: GameState, team: TeamId): 1 | -1 {
   return (team === 0 ? team0 : -team0) as 1 | -1
 }
 
-export function humanPlayer(s: GameState, unit: Unit): Player | undefined {
-  return s.players.find((p) => p.human && p.unit === unit)
+/** The viewing human's player in that unit (single player: the human's). */
+export function humanPlayer(s: GameState, unit: Unit, seat = s.viewSeat): Player | undefined {
+  return s.players.find((p) => p.human && p.seat === seat && p.unit === unit)
+}
+
+/** Where each human lines up, by how many humans of his position come before him. */
+const HUMAN_TAGS: Partial<Record<Pos, string[]>> = {
+  QB: ['QB'], RB: ['RB'], FB: ['FB'], WR: ['X', 'Z', 'SL', 'S3'], TE: ['Y', 'Y2'],
+  LB: ['MIKE', 'WILL', 'SAM'], CB: ['CB_L', 'CB_R', 'NB'], S: ['FS', 'SS'], DE: ['DE_R', 'DE_L'], DT: ['DT_R', 'DT_L'],
 }
 
 // ── Lining up a play ─────────────────────────────────────────────────────────────────────────────
@@ -109,24 +133,30 @@ export interface Need {
   tag: string
 }
 
-/** Fill a list of position needs from a unit, preferring the human and rested starters. */
-export function pickPlayers(s: GameState, team: TeamId, unit: Unit, needs: Need[], humanTag: string | null): Map<Need, Player> {
+/** Fill a list of position needs from a unit, preferring the humans and rested starters. */
+export function pickPlayers(s: GameState, team: TeamId, unit: Unit, needs: Need[]): Map<Need, Player> {
   const pool = s.players.filter((p) => p.team === team && p.unit === unit)
   const used = new Set<number>()
   const out = new Map<Need, Player>()
-  const benched = s.human ? (unit === 'O' ? s.human.benchedOff : s.human.benchedDef) : false
-  // The human first, at his tag (or the first need of his position).
-  const hp = pool.find((p) => p.human)
-  if (hp && !benched) {
-    const n = needs.find((q) => q.tag === humanTag) ?? needs.find((q) => q.pos === hp.pos || (hp.pos === 'DE' && q.pos === 'DE'))
-    if (n && n.pos === hp.pos) {
+  const benched = (p: Player) => {
+    const h = humanFor(s, p)
+    return !!h && (unit === 'O' ? h.benchedOff : h.benchedDef)
+  }
+  // The humans first, each at his tag (two receivers: X, then Z), or the first free need of his position.
+  const rank: Record<string, number> = {}
+  for (const hp of pool.filter((p) => p.human && !benched(p)).sort((a, b) => a.seat - b.seat)) {
+    const i = rank[hp.pos] ?? 0
+    rank[hp.pos] = i + 1
+    const want = HUMAN_TAGS[hp.pos]?.[i]
+    const n = needs.find((q) => !out.has(q) && q.tag === want && q.pos === hp.pos) ?? needs.find((q) => !out.has(q) && q.pos === hp.pos)
+    if (n) {
       out.set(n, hp)
       used.add(hp.id)
     }
   }
   for (const n of needs) {
     if (out.has(n)) continue
-    const cands = pool.filter((p) => !used.has(p.id) && p.pos === n.pos && !(p.human && benched))
+    const cands = pool.filter((p) => !used.has(p.id) && p.pos === n.pos && !(p.human && benched(p)))
     // Depth-chart order, but a tired starter (< 35) sits if a fresher backup exists.
     cands.sort((a, b) => {
       const ta = a.stamina < 35 ? 1 : 0
@@ -135,7 +165,7 @@ export function pickPlayers(s: GameState, team: TeamId, unit: Unit, needs: Need[
     })
     let p = cands[0]
     // Fall back to a similar position (e.g. a safety at nickel corner) rather than leave a hole.
-    if (!p) p = pool.find((q) => !used.has(q.id) && !(q.human && benched) && similar(q.pos, n.pos))!
+    if (!p) p = pool.find((q) => !used.has(q.id) && !(q.human && benched(q)) && similar(q.pos, n.pos))!
     if (!p) throw new Error(`no player for ${n.pos}/${n.tag}`)
     used.add(p.id)
     out.set(n, p)
@@ -194,8 +224,7 @@ export function setupPlay(s: GameState): void {
     { pos: 'QB' as Pos, tag: 'QB', dx: 0, depth: f.qbDepth },
     ...f.spots.map((sp) => ({ pos: sp.pos, tag: sp.role, dx: sp.dx, depth: sp.depth })),
   ]
-  const humanOffTag = s.human?.offPos === 'WR' ? 'X' : s.human?.offPos === 'TE' ? 'Y' : s.human?.offPos === 'RB' ? 'RB' : null
-  const offPicked = pickPlayers(s, off, 'O', offNeeds, humanOffTag)
+  const offPicked = pickPlayers(s, off, 'O', offNeeds)
   const tagToId: Record<string, number> = {}
   for (const [n, p] of offPicked) {
     const need = n as (typeof offNeeds)[number]
@@ -214,8 +243,7 @@ export function setupPlay(s: GameState): void {
   const front = FRONT_ROLES[dcall.front]
   const order: DefRole[] = ['DE_L', 'DT_L', 'DT_R', 'DE_R', 'MIKE', 'SAM', 'WILL', 'CB_L', 'CB_R', 'NB', 'FS', 'SS']
   const defNeeds: Need[] = order.filter((r) => front.some((f2) => f2.role === r)).map((r) => ({ pos: front.find((f2) => f2.role === r)!.pos, tag: r }))
-  const humanDefTag = s.human?.defPos === 'LB' ? 'MIKE' : s.human?.defPos === 'CB' ? 'CB_L' : s.human?.defPos === 'S' ? 'FS' : s.human?.defPos === 'DE' ? 'DE_R' : s.human?.defPos === 'DT' ? 'DT_R' : null
-  const defPicked = pickPlayers(s, def, 'D', defNeeds, humanDefTag)
+  const defPicked = pickPlayers(s, def, 'D', defNeeds)
   const offense = s.players.filter((p) => p.onField && p.team === off)
   const eligible = offense.filter((p) => ['WR', 'TE', 'RB', 'FB'].includes(p.pos))
   const left = eligible.filter((p) => p.x < bx).sort((a, b) => a.x - b.x) // outside-in
@@ -346,8 +374,10 @@ export function setupPlay(s: GameState): void {
     endX: bx, reason: '', throwT: -1, catcher: -1, firstDown: false, turnover: false, tacklers: 0, lastHitT: -9, scramble: false, noise: (random(s.rng) * 0x7fffffff) | 0,
     special: '', kickT: -1, kickOutcome: '', fairCatch: false, flags: [],
   }
-  // Which player the human drives this play (−1 = on the sideline / not in this formation).
-  s.humanId = s.players.find((p) => p.human && p.onField)?.id ?? -1
+  // Humans across from each other are always man to man (D82, online rule).
+  humanMatchups(s, losZ, dir, dcall.press)
+  // Which player each human drives this play (−1 = on the sideline / not in this formation).
+  syncHumanIds(s)
   void qb
   fixRobbers(s)
 }
@@ -449,6 +479,56 @@ function zoneDiscipline(defs: Player[], eligible: Player[], bx: number, press: b
     // the run).
     const edge = bx + side * 4
     if (best) place(best, Math.abs(r.x - bx) < 8 ? r.x - side * 1.2 : edge + (r.x - edge) * 0.65, ZONE_FIT.apexDepth)
+  }
+}
+
+/** Who a human defender takes when a human lines up across from him (D82): a corner the receiver, a
+ *  linebacker the back, a safety the tight end; then the next best. */
+export const H2H: Partial<Record<Pos, Pos[]>> = { CB: ['WR', 'TE'], S: ['TE', 'WR', 'RB', 'FB'], LB: ['RB', 'FB', 'TE'] }
+
+/**
+ * The user's online rule (D82): when two humans line up across from each other, the defender is in man
+ * on the offensive player whatever the call. The defender who had that man takes over the human's job
+ * and his spot.
+ */
+export function humanMatchups(s: GameState, losZ: number, dir: 1 | -1, press: boolean): void {
+  const def = s.players.filter((p) => p.human && p.onField && p.team !== s.sit.possession && H2H[p.pos])
+  const off = s.players.filter((p) => p.human && p.onField && p.team === s.sit.possession && ['WR', 'TE', 'RB', 'FB'].includes(p.pos))
+  if (!def.length || !off.length) return
+  const pairs: { d: Player; o: Player; cost: number }[] = []
+  for (const d of def) {
+    for (const o of off) {
+      const rank = H2H[d.pos]!.indexOf(o.pos)
+      if (rank >= 0) pairs.push({ d, o, cost: rank * 10 + Math.abs(d.x - o.x) * 0.1 })
+    }
+  }
+  pairs.sort((a, b) => a.cost - b.cost)
+  const usedD = new Set<number>()
+  const usedO = new Set<number>()
+  for (const { d, o } of pairs) {
+    if (usedD.has(d.id) || usedO.has(o.id)) continue
+    usedD.add(d.id)
+    usedO.add(o.id)
+    if (d.ai.role === 'man' && d.ai.target === o.id) continue
+    const cov = s.players.find((q) => q.onField && q.team === d.team && q !== d && !usedD.has(q.id) && q.ai.role === 'man' && q.ai.target === o.id)
+    const old = { role: d.ai.role, target: d.ai.target, zoneKind: d.ai.zoneKind, zoneX: d.ai.zoneX, zoneZ: d.ai.zoneZ, label: d.ai.label, x: d.x, z: d.z }
+    if (cov) {
+      cov.ai.role = old.role
+      cov.ai.target = old.target
+      cov.ai.zoneKind = old.zoneKind
+      cov.ai.zoneX = old.zoneX
+      cov.ai.zoneZ = old.zoneZ
+      cov.ai.label = old.label
+      cov.x = old.x
+      cov.z = old.z
+    }
+    d.ai.role = 'man'
+    d.ai.target = o.id
+    d.ai.zoneKind = ''
+    d.ai.label = `Man: #${o.num} (${o.pos}), head to head`
+    const depth = press && d.pos === 'CB' ? 1.3 : d.pos === 'LB' ? 4.5 : 5
+    d.x = clamp(o.x + (o.x < FIELD.CENTER_X ? 0.6 : -0.6), 1, FIELD.WIDTH - 1)
+    d.z = losZ + dir * depth
   }
 }
 

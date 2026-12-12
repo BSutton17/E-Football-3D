@@ -3,5 +3,14 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Placeholder for milestone 7 (online play). It will run the same sim package authoritatively."
+  "description": "Online play (D82): Socket.io rooms running the same sim package authoritatively.",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": {
+    "@efb/sim": "*",
+    "socket.io": "^4.8.4",
+    "tsx": "^4.23.15"
+  }
 }

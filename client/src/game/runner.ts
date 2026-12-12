@@ -1,6 +1,6 @@
 // Runs the sim in the browser (offline mode): fixed 60 Hz steps with an accumulator, and keeps the
 // previous positions so the renderer can interpolate between the last two sim states.
-import { DT, step, type GameState, type PlayerInput } from '@efb/sim'
+import { DT, callTimeout, step, submitCall, submitDecision, viewHuman, type GameState, type PlayerInput } from '@efb/sim'
 
 const MAX_STEPS_PER_FRAME = 8
 
@@ -14,8 +14,10 @@ export class GameRunner {
   state: GameState
   private acc = 0
   /** Positions before the latest step, per player id; and the ball. */
-  private prev: Float64Array
-  private prevBall = { x: 0, y: 0, z: 0 }
+  protected prev: Float64Array
+  protected prevBall = { x: 0, y: 0, z: 0 }
+  /** Online (D82): the server runs the game; this copy only shows it. */
+  readonly online: boolean = false
   alpha = 0
   paused = false
   /** Debug: steps per second actually run. */
@@ -37,7 +39,7 @@ export class GameRunner {
     this.snapshot()
   }
 
-  private snapshot() {
+  protected snapshot() {
     const ps = this.state.players
     if (this.prev.length !== ps.length * 3) this.prev = new Float64Array(ps.length * 3)
     for (let i = 0; i < ps.length; i++) {
@@ -50,6 +52,25 @@ export class GameRunner {
     this.prevBall.y = b.y
     this.prevBall.z = b.z
   }
+
+  /** The viewer's play call (D82: online it goes to the server). */
+  call(side: 'offense' | 'defense', id: string, mirror: 1 | -1): boolean {
+    return submitCall(this.state, side, id, mirror)
+  }
+
+  /** The viewer's answer to a decision (penalty, 4th down). */
+  decide(id: string): boolean {
+    return submitDecision(this.state, id)
+  }
+
+  /** The viewer's team calls a timeout. */
+  timeout(): boolean {
+    const h = viewHuman(this.state)
+    return !!h && callTimeout(this.state, h.team)
+  }
+
+  /** Leave the game (online: tell the server). */
+  leave(): void {}
 
   /** Advance by a frame's real time. */
   update(frameDt: number) {

@@ -184,7 +184,8 @@ full short game in the browser without a soft lock.
   player. Reconnects are supported (see E-Football-Two's pause/reconnect lessons).
 - Deployment matches the user's other games (Heroku server, Netlify/Vercel client), **only when the user
   asks.**
-- **The user's rules for online play** (saved 2026-12-11, not built yet):
+- **Built (D82, 2026-12-11):** the server, rooms, prediction and these rules. Hosting is not done.
+- **The user's rules for online play** (saved 2026-12-11):
   - **Teams:** at most 3 human players per team.
   - **Head-to-head humans are always matched up man to man.** When two humans line up across from each
     other, the defender is always in man coverage on the offensive player, whatever the call. Examples:

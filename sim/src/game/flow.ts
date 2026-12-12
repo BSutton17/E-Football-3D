@@ -11,7 +11,7 @@ import { clamp } from '../math'
 import { faceToward, groundSlide, integrate, locomote, maxSpeed, tickMoves, tickStamina } from '../physics/locomotion'
 import { brakeAccel } from '../ratings'
 import { random } from '../rng'
-import type { GameState, PlayCall, PlayerInput, TeamId } from '../types'
+import type { GameState, HumanSetup, PlayCall, TeamId } from '../types'
 import type { Inputs } from '../step'
 import { coachCall, chooseDefense, chooseOffense, fourthDown, offerDefense, offerOffense } from '../ai/coach'
 import { DEF_BY_ID } from '../plays/defense'
@@ -49,11 +49,11 @@ const RETURN_AT = 70
 export const PERIOD_BREAK = { quarter: 5, halftime: 30, overtime: 5, skipAfter: 1.5 }
 
 export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
-  if (s.phase === 'over') return idle(s, dt)
+  if (s.phase === 'over') return idle(s, dt, {})
   if (s.decision) {
     // Waiting on the human (penalty or 4th down): the clock is stopped; the coach answers at 0.
     lookAround(s, inputs)
-    idle(s, dt)
+    idle(s, dt, {})
     s.decision.timer -= dt
     if (s.decision.timer <= 0) resolveDecision(s, s.decision.coach)
     return
@@ -71,15 +71,16 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     return
   }
   lookAround(s, inputs)
-  idle(s, dt, s.humanId >= 0 ? inputs[s.humanId] : undefined)
+  idle(s, dt, inputs)
   tickScoreboardClock(s, dt)
   // Between periods (D78): the screen is up and everything waits (players walk off and catch their breath).
   if (s.periodBreak) {
     const b = s.periodBreak
     b.t -= dt
     b.age += dt
-    const me = s.humanId >= 0 ? inputs[s.humanId] : undefined
-    const skip = b.kind === 'halftime' && b.age > PERIOD_BREAK.skipAfter && (!!me?.hike || !!me?.click)
+    // Any human may skip halftime (online too).
+    const asked = s.humans.some((h) => h.pid >= 0 && (!!inputs[h.pid]?.hike || !!inputs[h.pid]?.click))
+    const skip = b.kind === 'halftime' && b.age > PERIOD_BREAK.skipAfter && asked
     if (b.t <= 0 || skip) s.periodBreak = null
     return
   }
@@ -99,26 +100,28 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     return
   }
   if (s.phase === 'presnap') {
-    const hq = s.humanId >= 0 ? s.players[s.humanId] : null
     const kickPlay = !!s.play && s.play.special !== '' && s.play.special !== 'two'
-    const humanQb = !kickPlay && hq && hq.ai.tag === 'QB' && hq.team === s.sit.possession
-    const delay = !!humanQb && s.phaseT > PRESNAP_HUMAN_MAX && !inputs[hq!.id]?.hike
-    // A human defender (or receiver) who's ready: the snap comes right away.
-    // Ready: the hike key, or a click (the mouse is locked to the view for everyone but the QB, D50).
-    const ready = !!inputs[hq?.id ?? -1]?.hike || !!inputs[hq?.id ?? -1]?.click
-    if (!humanQb && !kickPlay && hq && hq.onField && ready && !s.readyCountdown && s.timer > READY_COUNTDOWN) {
+    const onField = s.players.filter((p) => p.human && p.onField)
+    const hq = kickPlay ? undefined : onField.find((p) => p.ai.tag === 'QB' && p.team === s.sit.possession)
+    const humanQb = !!hq
+    const delay = !!hq && s.phaseT > PRESNAP_HUMAN_MAX && !inputs[hq.id]?.hike
+    // Humans who are ready (the hike key, or a click: the mouse is locked to the view for everyone but
+    // the QB, D50). Once every one on the field is (online: all of them), the snap comes right away.
+    for (const p of onField) if (p !== hq && (inputs[p.id]?.hike || inputs[p.id]?.click) && !s.readyIds.includes(p.id)) s.readyIds.push(p.id)
+    const allReady = onField.length > 0 && onField.every((p) => p === hq || s.readyIds.includes(p.id))
+    if (!humanQb && !kickPlay && allReady && !s.readyCountdown && s.timer > READY_COUNTDOWN) {
       s.readyCountdown = true
       s.timer = READY_COUNTDOWN
     }
     // Double-tap a back's or tight end's number: keep him in to block, or send him back out (D74).
-    const keep = humanQb ? inputs[hq.id]?.keepIn ?? 0 : 0
+    const keep = hq ? inputs[hq.id]?.keepIn ?? 0 : 0
     if (keep > 0) {
       const r = s.players[s.play?.receivers[keep - 1] ?? -1]
       const done = toggleKeepIn(s, keep)
       if (done && r) emit(s, 'message', r.id, -1, done === 'in' ? `${tagOf(r)}: stay in and block` : `${tagOf(r)}: run your route`)
     }
     // The hard count (double-tap hike): blitzers may show themselves; someone may jump.
-    if (humanQb && s.play && inputs[hq.id]?.hardCount && (s.play.hardCounts ?? 0) < 2) {
+    if (hq && s.play && inputs[hq.id]?.hardCount && (s.play.hardCounts ?? 0) < 2) {
       const foul = hardCount(s)
       if (foul) {
         preSnapFoul(s, false, foul)
@@ -126,7 +129,7 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
         return
       }
     }
-    const hike = humanQb ? !!inputs[hq.id]?.hike || s.phaseT > PRESNAP_HUMAN_MAX : s.timer <= 0
+    const hike = hq ? !!inputs[hq.id]?.hike || s.phaseT > PRESNAP_HUMAN_MAX : s.timer <= 0
     if (hike && !kickPlay && s.play?.special !== 'two' && preSnapFoul(s, delay && !s.play?.delayed)) {
       // No play: line up again from the new spot (after a delay of game, the snap comes on its own).
       lineUp(s)
@@ -146,7 +149,7 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
 }
 
 /** Between plays: players drift to a stop and breathe; the human can look around. */
-function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
+function idle(s: GameState, dt: number, inputs: Inputs): void {
   const life = s.phase === 'presnap' && !!s.play && s.play.special === '' && !s.decision
   if (life) presnapLife(s, dt)
   const lifeTeam = life ? 1 - s.sit.possession : -1
@@ -162,11 +165,11 @@ function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
     let mx = 0
     let mz = 0
     let sprint = false
-    if (p.human && p.id === s.humanId) {
+    if (p.human) {
       // Look around freely. Defenders may move before the snap (no false starts on defense) but must
       // stay out of the neutral zone; offensive players are set.
       faceToward(p, p.lookYaw, dt)
-      const inp = moveInput
+      const inp = inputs[p.id]
       if (inp && s.phase === 'presnap' && s.play && p.team !== s.sit.possession && s.play.special === '') {
         // A walk, or with sprint held a full sprint (D67): a safety can race down late to show blitz, a
         // corner can bail to depth. It costs stamina like any sprint.
@@ -184,17 +187,17 @@ function idle(s: GameState, dt: number, moveInput?: PlayerInput): void {
     // Computer defenders before the snap walk, shift and talk (presnapLife already moved them). Anyone
     // still down from the play slides to a stop and stays put until he gets up (D57).
     if (p.downT > 0) groundSlide(p, dt)
-    else if (afterPlay && !(p.human && p.id === s.humanId)) afterWhistle(s, p, since, dt)
+    else if (afterPlay && !p.human) afterWhistle(s, p, since, dt)
     else if (!(p.team === lifeTeam && !p.human)) locomote(p, mx, mz, sprint, dt)
     integrate(p, dt, true)
-    if (p.human && p.id === s.humanId && s.phase === 'presnap' && s.play && p.team !== s.sit.possession && s.play.special === '') {
+    if (p.human && s.phase === 'presnap' && s.play && p.team !== s.sit.possession && s.play.special === '') {
       // Never into the neutral zone.
       if ((p.z - s.play.losZ) * s.play.dir < 0.6) {
         p.z = s.play.losZ + s.play.dir * 0.6
         if (p.vz * s.play.dir < 0) p.vz = 0
       }
     }
-    if (p.human && p.id === s.humanId) p.sprinting = sprint
+    if (p.human) p.sprinting = sprint
     if (sprint) tickStamina(p, dt)
     else p.stamina = Math.min(100, p.stamina + 3 * dt)
   }
@@ -236,10 +239,9 @@ const BALL_DROP_G = 10.7
 
 /** Apply a human's look direction during dead time (client keeps sending inputs). */
 export function lookAround(s: GameState, inputs: Inputs): void {
-  if (s.humanId < 0) return
-  const inp = inputs[s.humanId]
-  const p = s.players[s.humanId]
-  if (inp && p) {
+  for (const p of s.players) {
+    const inp = p.human ? inputs[p.id] : undefined
+    if (!inp) continue
     p.lookYaw = inp.lookYaw
     p.lookPitch = inp.lookPitch
   }
@@ -247,14 +249,25 @@ export function lookAround(s: GameState, inputs: Inputs): void {
 
 // ── Huddle and calls ────────────────────────────────────────────────────────────────────────────
 
-/** Which side (if any) the human calls this play. */
-function humanCalls(s: GameState): '' | 'offense' | 'defense' {
-  const h = s.human
+/** Which sides humans call this play (online, a caller on each team: both). */
+function humanCalls(s: GameState): GameState['awaitingCall'] {
+  const off = s.humans.some((h) => h.team === s.sit.possession && h.callsOffense && !h.benchedOff)
+  const def = s.humans.some((h) => h.team !== s.sit.possession && h.callsDefense && !h.benchedDef)
+  return off && def ? 'both' : off ? 'offense' : def ? 'defense' : ''
+}
+
+/** Is a human's call for this side still awaited? */
+export function awaits(s: GameState, side: 'offense' | 'defense'): boolean {
+  return s.awaitingCall === side || s.awaitingCall === 'both'
+}
+
+/** The side this seat's human calls right now ('' if none: online, each caller sees his own). */
+export function callingSide(s: GameState, seat = s.viewSeat): '' | 'offense' | 'defense' {
+  if (s.phase !== 'huddle') return ''
+  const h = s.humans.find((q) => q.seat === seat)
   if (!h) return ''
-  const onOffense = h.team === s.sit.possession
-  if (onOffense && h.callsOffense && !h.benchedOff) return 'offense'
-  if (!onOffense && h.callsDefense && !h.benchedDef) return 'defense'
-  return ''
+  if (h.team === s.sit.possession) return h.callsOffense && awaits(s, 'offense') ? 'offense' : ''
+  return h.callsDefense && awaits(s, 'defense') ? 'defense' : ''
 }
 
 /**
@@ -316,12 +329,12 @@ function callPlays(s: GameState): void {
   fillCalls(s, false)
   // Victory formation: the coach kneels it out when the defense can't stop the clock enough (D79).
   const called = s.nextCall as PlayCall | null
-  if (called && s.awaitingCall !== 'offense' && canKneelOut(s, RUNOFF)) s.nextCall = { ...called, offense: 'kneel', mirror: 1 }
+  if (called && !awaits(s, 'offense') && canKneelOut(s, RUNOFF)) s.nextCall = { ...called, offense: 'kneel', mirror: 1 }
   const call = s.nextCall as PlayCall | null // set by fillCalls
   if (s.awaitingCall && call) {
     s.offers = {
-      offense: s.awaitingCall === 'offense' ? offerOffense(s, s.rng, call.offense) : [],
-      defense: s.awaitingCall === 'defense' ? offerDefense(s, s.rng, call.defense) : [],
+      offense: awaits(s, 'offense') ? offerOffense(s, s.rng, call.offense) : [],
+      defense: awaits(s, 'defense') ? offerDefense(s, s.rng, call.defense) : [],
     }
   }
 }
@@ -341,7 +354,7 @@ function fillCalls(s: GameState, force: boolean): void {
 
 /** The human's play call from the client. `side` must match what we're waiting for. */
 export function submitCall(s: GameState, side: 'offense' | 'defense', id: string, mirror: 1 | -1 = 1): boolean {
-  if (s.phase !== 'huddle' || s.awaitingCall !== side) return false
+  if (s.phase !== 'huddle' || !awaits(s, side)) return false
   if (side === 'offense' && !PLAY_BY_ID[id]) return false
   if (side === 'defense' && !DEF_BY_ID[id]) return false
   const base = s.nextCall ?? { offense: chooseOffense(s, s.rng).id, defense: chooseDefense(s, s.rng), mirror: 1 as const }
@@ -351,7 +364,8 @@ export function submitCall(s: GameState, side: 'offense' | 'defense', id: string
     const mem = s.recentCalls[s.sit.possession]
     if (mem.length) mem[mem.length - 1] = id
   }
-  s.awaitingCall = ''
+  // The other side's caller (online) may still be choosing.
+  s.awaitingCall = s.awaitingCall === 'both' ? (side === 'offense' ? 'defense' : 'offense') : ''
   return true
 }
 
@@ -363,7 +377,7 @@ function kickPlay(s: GameState, kind: 'punt' | 'fg' | 'xp' | 'kickoff' | 'onside
   s.phase = 'presnap'
   s.phaseT = 0
   s.timer = PRESNAP_CPU + 0.6
-  if (s.human) emit(s, 'sub', -1, -1, kind === 'punt' ? 'Punt team' : kind === 'fg' ? 'Field goal team' : kind === 'xp' ? 'Extra point' : kind === 'onside' ? 'Onside kick!' : 'Kickoff')
+  if (s.humans.length) emit(s, 'sub', -1, -1, kind === 'punt' ? 'Punt team' : kind === 'fg' ? 'Field goal team' : kind === 'xp' ? 'Extra point' : kind === 'onside' ? 'Onside kick!' : 'Kickoff')
 }
 
 /** Kickoffs, free kicks and the try after a touchdown. */
@@ -420,15 +434,21 @@ function lineUp(s: GameState): void {
   s.phaseT = 0
   s.timer = PRESNAP_CPU
   s.readyCountdown = false
-  const h = s.human
-  if (h) {
+  s.readyIds = []
+  // With a human defender on the field the snap waits a while (he's reading); with a human receiver or
+  // back it waits a little; a human QB snaps it himself.
+  let defWait = false
+  let offWait = false
+  for (const h of s.humans) {
     const unit = h.team === s.sit.possession ? 'O' : 'D'
-    const me = humanPlayer(s, unit)
-    if (me?.onField && unit === 'D') s.timer = DEF_WAIT_MIN + random(s.rng) * (DEF_WAIT_MAX - DEF_WAIT_MIN)
-    else if (me?.onField && me.ai.tag !== 'QB') s.timer = PRESNAP_HUMAN_OFFENSE
+    const me = humanPlayer(s, unit, h.seat)
+    if (me?.onField && unit === 'D') defWait = true
+    else if (me?.onField && me.ai.tag !== 'QB') offWait = true
     const benched = unit === 'O' ? h.benchedOff : h.benchedDef
     if (me && !me.onField && !benched) emit(s, 'sub', me.id, -1, 'Not in this formation: watching from the sideline')
   }
+  if (defWait) s.timer = DEF_WAIT_MIN + random(s.rng) * (DEF_WAIT_MAX - DEF_WAIT_MIN)
+  else if (offWait) s.timer = PRESNAP_HUMAN_OFFENSE
 }
 
 // ── After the whistle ───────────────────────────────────────────────────────────────────────────
@@ -784,10 +804,12 @@ function final(s: GameState): void {
 
 /** D13: the coach sits the human when he's gassed, and sends him back once he's caught his breath. */
 function fatigueSubs(s: GameState): void {
-  const h = s.human
-  if (!h) return
+  for (const h of s.humans) fatigueSub(s, h)
+}
+
+function fatigueSub(s: GameState, h: HumanSetup): void {
   for (const unit of ['O', 'D'] as const) {
-    const p = humanPlayer(s, unit)
+    const p = humanPlayer(s, unit, h.seat)
     if (!p) continue
     const key = unit === 'O' ? 'benchedOff' : 'benchedDef'
     if (!h[key] && p.onField && p.stamina < BENCH_BELOW) {

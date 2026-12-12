@@ -11,7 +11,7 @@
 | Physics | **Custom, written in the sim** (no physics engine to start) | Football movement is steering on a flat field plus ball flight. Being deterministic and testable matters more than realistic rigid bodies. Add Rapier (`@dimforge/rapier3d-compat`) **only** if a real need appears, such as ragdolls. |
 | Tests | **Vitest** | Jest breaks under OneDrive. See CLAUDE.md. |
 | Browser checks | **Playwright** (Chromium), using the swiftshader flags | For screenshots on desktop and phone-landscape window sizes. |
-| Server (later) | Node + Socket.io, running **the same sim package** | Online play, see "Networking". |
+| Server | Node + Socket.io, running **the same sim package** (D82) | Online play, see "Networking". |
 
 ## Folder layout (npm workspaces)
 
@@ -36,7 +36,7 @@ E-Football-3D/
       ui/               menus, position select, HUD, play call screen, rotate-your-phone
       game/             runs the sim loop in the browser (offline mode)
     public/manifest.webmanifest   home-screen/fullscreen support
-  server/               (milestone 7) authoritative online server using sim/
+  server/               authoritative online server using sim/ (D82; rules in sim/src/net/room.ts)
 ```
 
 **The one important rule: `sim/` knows nothing about rendering or input devices.** The client turns
@@ -130,7 +130,8 @@ acceleration/turn-rate limits the computer players get. Port E-Football-Two's `s
   2. When the server's snapshot arrives, it rewinds and replays any inputs the server hasn't processed yet
      (client-side prediction with reconciliation).
 - **Other players** are drawn about 100 ms in the past, interpolated between snapshots.
-- **The ball** is simulated by the server. Clients predict its flight using the same ballistic math.
+- **The ball** is simulated by the server. Clients draw it interpolated between snapshots (D82: predicting
+  only your own movement was enough).
 - **Catches and tackles are decided by the server.** The client may show a predicted catch, but the
   server's result wins.
 - **Computer players run on the server,** and empty positions are filled by the computer.

@@ -8,7 +8,7 @@ import { starterAt, type GameSetup } from './PositionPicker'
 import { TeamBadge } from './TeamSelect'
 
 export interface MenuChoice {
-  kind: 'game' | 'free' | 'now'
+  kind: 'game' | 'free' | 'now' | 'online'
 }
 
 const POS_NAME: Record<string, string> = {
@@ -49,6 +49,7 @@ export function MainMenu({ onPlay, onSettings, setup }: {
           <p className="tag">Pick your positions. Step into the helmet.</p>
           <div className="menu-buttons">
             <button className="btn primary" onClick={() => onPlay({ kind: 'game' })}>New Game</button>
+            <button className="btn" onClick={() => onPlay({ kind: 'online' })}>Play Online</button>
             <button className="btn" onClick={() => onPlay({ kind: 'free' })}>Free Roam</button>
             <button className="btn" onClick={onSettings}>Settings</button>
           </div>

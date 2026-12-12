@@ -154,16 +154,17 @@ export function stepJams(s: GameState, dt: number, rng: RngState): void {
     }
   }
   if (!on) return
-  // Fighting back against the human: the man he just fought, once free and in reach, tries his own.
-  const h = s.humanId >= 0 ? s.players[s.humanId] : null
-  if (!h || !h.onField) return
-  for (const p of s.players) {
-    if (!p.onField || p.human || p.jamFoe !== h.id || p.jamT > 0 || p.jamCd > 0) continue
-    if (jamTarget(s, p) !== h) continue
-    // Not every time: a better press man (or a stronger receiver) is quicker to answer.
-    const offense = p.team === s.sit.possession
-    const will = offense ? (p.r.strength + p.r.routeRunning) / 2 : p.r.press
-    if (random(rng) < clamp(0.6 + (will - 60) / 80, 0.25, 0.95) * dt * 4) tryJam(s, p, h, rng)
+  // Fighting back against a human: the man he just fought, once free and in reach, tries his own.
+  for (const h of s.players) {
+    if (!h.human || !h.onField) continue
+    for (const p of s.players) {
+      if (!p.onField || p.human || p.jamFoe !== h.id || p.jamT > 0 || p.jamCd > 0) continue
+      if (jamTarget(s, p) !== h) continue
+      // Not every time: a better press man (or a stronger receiver) is quicker to answer.
+      const offense = p.team === s.sit.possession
+      const will = offense ? (p.r.strength + p.r.routeRunning) / 2 : p.r.press
+      if (random(rng) < clamp(0.6 + (will - 60) / 80, 0.25, 0.95) * dt * 4) tryJam(s, p, h, rng)
+    }
   }
 }
 

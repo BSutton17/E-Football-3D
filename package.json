@@ -15,9 +15,10 @@
     "dev": "npm run dev -w client",
     "build": "npm run build -w client",
     "preview": "npm run preview -w client",
-    "typecheck": "tsc -p sim --noEmit && tsc -p sim/tsconfig.test.json --noEmit && tsc -p client --noEmit",
+    "typecheck": "tsc -p sim --noEmit && tsc -p sim/tsconfig.test.json --noEmit && tsc -p client --noEmit && tsc -p server --noEmit",
     "test": "vitest run",
-    "check": "npm run typecheck && npm test && npm run build"
+    "check": "npm run typecheck && npm test && npm run build",
+    "server": "npm run start -w server"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

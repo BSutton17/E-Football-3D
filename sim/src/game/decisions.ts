@@ -19,9 +19,10 @@ export function decider(humans: Player[], side: 'offense' | 'defense'): Player |
   return null
 }
 
-/** Does a human make this team's decisions? (Single player: yes when the human plays for it.) */
+/** Does a human make this team's decisions? (Yes when a human plays for it; online, any of them may
+ *  answer.) */
 export function humanDecides(s: GameState, team: TeamId): boolean {
-  return !!s.human && s.human.team === team
+  return s.humans.some((h) => h.team === team)
 }
 
 /** Seconds the human has to answer before the coach does. */

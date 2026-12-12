@@ -260,8 +260,9 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
     const seen = plan.margin + hashGauss(play.noise, r.id, Math.floor(t / 0.6)) * misread * (pressure < 3 ? 1.6 : 1)
     const pOpen = 1 / (1 + Math.exp(-(seen + 0.33) / 0.09))
     const depth = (pe.z - play.losZ) * dir
-    // A human receiver gets a slight edge (the user's request: don't force it, but favor him).
-    const value = Math.pow(pOpen, 1.6) * (Math.max(1, depth + 2) + (depth >= s.sit.distance ? 4 : 0)) * (r.human ? 1.15 : 1)
+    // A human receiver gets a slight edge (the user's request: don't force it, but favor him); more
+    // when a human defender is manned up on him (D82, online: give the head-to-head matchup the ball).
+    const value = Math.pow(pOpen, 1.6) * (Math.max(1, depth + 2) + (depth >= s.sit.distance ? 4 : 0)) * humanEdge(s, r)
     if (value > bestValue) {
       bestValue = value
       bestPlan = plan
@@ -313,4 +314,14 @@ function scrambleLane(s: GameState, qb: Player): boolean {
     if (ok) return true
   }
   return false
+}
+
+/** How much the computer QB favors a receiver (D82): a human one a little, a human one matched up
+ *  man to man by a human defender a lot more. */
+export const HUMAN_EDGE = { human: 1.15, headToHead: 1.6 }
+
+export function humanEdge(s: GameState, r: Player): number {
+  if (!r.human) return 1
+  const h2h = s.players.some((d) => d.human && d.onField && d.team !== r.team && d.ai.role === 'man' && d.ai.target === r.id)
+  return h2h ? HUMAN_EDGE.headToHead : HUMAN_EDGE.human
 }

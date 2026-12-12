@@ -2030,3 +2030,63 @@ tackles.
 - body limits;
 - every archetype builds a legal 95;
 - a tampered save is made legal in the game.
+
+## D82: Online play: an authoritative server, rooms with codes, up to 3 humans a team
+
+The user asked for multiplayer before the rest of the queue. The rules saved in ROADMAP M7 (3 humans a
+team at most; head-to-head humans always manned up; the computer QB looks for that matchup) are built in.
+
+**What was built:**
+- **The sim takes any number of humans.** `s.human` became `s.humans` (one `HumanSetup` per seat, each
+  with `seat`, `name` and the `pid` of the player he controls). Each player has a `seat` (−1 for the
+  computer). `viewHuman(s)` and `s.viewSeat` say whose eyes the screen uses; `syncHumanIds` keeps pids
+  current through substitutions and kicks. Offline is the one-human case of the same code.
+- **Line-up.** Each human gets the first starter at his position (WR: X, Z, slot; LB: Mike, Will, Sam;
+  and so on). Who calls is the offline rule: a human QB calls the offense and a human LB the defense,
+  at most one of each per team; otherwise the coach calls. On kicks one human per team plays.
+- **Head-to-head (the user's rule).** `humanMatchups` runs after the line-up: a human CB, S or LB across
+  from a human WR, TE, RB or FB (per `H2H`) is put in man on him whatever the call; the defender who had
+  that man takes the human's old job and spot. The computer QB's target value has `HUMAN_EDGE`: ×1.15
+  for any human receiver and ×1.6 for one covered by a human.
+- **Ready.** The snap countdown starts when every human on the field except a human QB has pressed Ready
+  (`s.readyIds`). A human QB snaps when he likes; the old pre-snap time limit still applies.
+- **Calls.** `awaitingCall` can be `'both'`: both callers choose at once, each sees only his side, and
+  the huddle ends when both have called (or the play clock runs out and the coach calls the rest).
+- **Room** (`sim/src/net/room.ts`, no networking, fully tested): the lobby (4-letter code, host, seats,
+  teams, positions limited per team, quarter length, created players), start, a queue of numbered inputs
+  per seat (one used per tick, extra one-shot presses merged rather than lost), commands (call, decision,
+  timeout) checked against the seat, and snapshots.
+- **Snapshots** (`sim/src/net/delta.ts`): a full state when a client joins, then only what changed
+  (`diff`/`applyPatch`), numbers rounded to 3 decimals, and only the AI fields the screen uses. About
+  30 snapshots a second at about 18 KB/s of JSON before compression (measured with net-smoke.mjs).
+- **Server** (`server/`, `npm run server`, port 3001 or `PORT`): Socket.io, every room stepped at
+  60 Hz, snapshots every second tick. Empty rooms close after 2 minutes.
+- **Client:** "Play Online" on the main menu → name → create a room or join with its code → the lobby
+  (the host picks the two NFL teams and the quarter length; everyone picks positions and a team, and
+  may use his created player) → Start. `NetRunner` draws snapshots interpolated, predicts your own
+  player with the server's movement code, and replays inputs the server hasn't used yet (errors fade
+  over a few frames; over 2.5 yards it snaps). The pause button becomes a menu: the game doesn't stop
+  online.
+- **Leaving.** A seat that disconnects is played by the computer. The browser keeps a seat token, and
+  reopening the page rejoins the same seat.
+- **Server address:** `?server=` in the page address, else `VITE_SERVER_URL` at build time, else the
+  page's host on port 3001.
+
+**Rejected:**
+- **Peer-to-peer or lockstep.** Lockstep makes everyone wait for the slowest connection and breaks on
+  any divergence; peer-to-peer needs one player to be the host. E-Football-Two already learned to use
+  an authoritative server.
+- **Sending whole states 30 times a second.** About 91 KB each: far too much for a phone.
+- **Predicting everything** (the ball, other players). Interpolation is enough for them and can't be
+  wrong; only your own movement needs to feel instant.
+- **Pausing online.** One person can't stop everyone else's game.
+
+**Bugs found by the two-browser check:**
+- The server ran commands only when the client asked for an answer (`cb?.(room.command(...))` skips the
+  call when `cb` is missing). Play calls from the cards were dropped and the play clock called for the
+  human. Fixed: the command runs first.
+- On phones the touch layer covered the Ready button (same z-index, later in the page), so a tap
+  missed it. This affected offline phone play too. Fixed: the Ready button is above the touch layer.
+
+**Not built:** hosting. Vercel serves only the static client; the server needs a Node host that keeps
+WebSockets open (Render, Railway, Fly, Heroku). Deploying is the user's call.

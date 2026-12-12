@@ -668,7 +668,7 @@ export function stepLive(s: GameState, inputs: Inputs, dt: number): void {
   // Brains / humans.
   for (const p of s.players) {
     if (!p.onField || p.downT > 0) continue
-    if (p.human && p.id === s.humanId) humanTick(s, p, inputs[p.id] ?? neutralInput(p.lookYaw), dt, rng)
+    if (p.human) humanTick(s, p, inputs[p.id] ?? neutralInput(p.lookYaw), dt, rng)
     else brain(s, p, dt, rng)
     if (play.result) return
   }
@@ -684,7 +684,7 @@ export function stepLive(s: GameState, inputs: Inputs, dt: number): void {
   for (const p of s.players) if (p.onField && p.downT > 0) groundSlide(p, dt)
   // Movement for the computer players who aren't locked in a block.
   for (const p of s.players) {
-    if (!p.onField || (p.human && p.id === s.humanId)) continue
+    if (!p.onField || p.human) continue
     if (p.engaged >= 0 || p.downT > 0) continue
     locomote(p, p.ai.dvx, p.ai.dvz, p.ai.sprint, dt)
     p.sprinting = p.ai.sprint

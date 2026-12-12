@@ -2,7 +2,7 @@
 // is the QB (offense) or the Mike linebacker (defense). Three suggested calls with their play art fill the
 // screen, the coach's pick first; "All plays" opens the whole book. Everyone else gets the coach's call.
 import {
-  DEF_BY_ID, DEF_CALLS, FORMATIONS, PLAYBOOK, PLAY_BY_ID, attackDir, defKind, defenseArt, offenseArt, submitCall,
+  DEF_BY_ID, DEF_CALLS, FORMATIONS, PLAYBOOK, PLAY_BY_ID, attackDir, defKind, defenseArt, offenseArt, submitCall, callingSide,
   type GameState, type PlayArt,
 } from '@efb/sim'
 import { useEffect, useMemo, useState } from 'react'
@@ -37,8 +37,10 @@ function defCard(id: string): CardInfo | null {
   return { id, name: d.name, sub: d.front === 'nickel' ? 'Nickel' : '4-3', badge: k.toUpperCase(), badgeClass: 'k-' + k, blurb: d.blurb, art: defenseArt(id) }
 }
 
-export function PlayCall({ state, onDone }: { state: GameState; onDone: () => void }) {
-  const side = state.awaitingCall
+export function PlayCall({ state, onDone, submit }: { state: GameState; onDone: () => void; submit?: (side: 'offense' | 'defense', id: string, mirror: 1 | -1) => boolean }) {
+  // Online, each caller sees only his own side (D82).
+  const side = callingSide(state)
+  const send = (sd: 'offense' | 'defense', id: string, m: 1 | -1) => (submit ? submit(sd, id, m) : submitCall(state, sd, id, m))
   const [flip, setFlip] = useState<1 | -1>(1)
   const [browse, setBrowse] = useState(false)
   const [filter, setFilter] = useState<Filter>('all')
@@ -75,7 +77,7 @@ export function PlayCall({ state, onDone }: { state: GameState; onDone: () => vo
       const id = i >= 0 && i < suggested.length && !browse ? suggested[i].id : e.code === 'Enter' ? (side === 'offense' ? coach?.offense : coach?.defense) : undefined
       if (!id) return
       e.preventDefault()
-      if (submitCall(state, side, id, mirror)) onDone()
+      if (send(side, id, mirror)) onDone()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -86,7 +88,7 @@ export function PlayCall({ state, onDone }: { state: GameState; onDone: () => vo
   const ord = ['1st', '2nd', '3rd', '4th'][sit.down - 1] ?? `${sit.down}th`
   const situation = `${ord} & ${sit.yardLine + sit.distance >= 100 ? 'Goal' : sit.distance} · ball on ${sit.yardLine <= 50 ? 'own' : 'opp'} ${sit.yardLine <= 50 ? sit.yardLine : 100 - sit.yardLine}`
   const pick = (id: string) => {
-    if (submitCall(state, side, id, mirror)) onDone()
+    if (send(side, id, mirror)) onDone()
   }
   const coachId = side === 'offense' ? coach?.offense : coach?.defense
 

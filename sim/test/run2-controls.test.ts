@@ -139,7 +139,7 @@ describe('special teams (D23)', () => {
     const me = s.players[s.humanId]
     expect(me).toBeDefined()
     expect(me.human).toBe(true)
-    const receiving = s.human!.team !== s.sit.possession
+    const receiving = s.humans[0]!.team !== s.sit.possession
     expect(me.ai.tag).toBe(receiving ? 'RET' : 'COV3')
   })
 
@@ -165,7 +165,7 @@ describe('human timeout (D32)', () => {
     expect(s.lastRunoff).toBeGreaterThan(0)
     const clock = s.sit.clock
     const runoff = s.lastRunoff
-    const team = s.human!.team
+    const team = s.humans[0]!.team
     const before = s.timeouts[team]
     expect(callTimeout(s, team)).toBe(true)
     expect(s.timeouts[team]).toBe(before - 1)

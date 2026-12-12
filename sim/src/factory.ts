@@ -17,7 +17,7 @@ export function makePlayer(id: number, team: TeamId, unit: Unit, pos: Pos, num: 
     id, team, unit, pos, num, name: '', ovr: 75, heightIn: 0, r: defaultRatings(pos), mass: MASS_LB[pos], onField: false,
     x: FIELD.CENTER_X, z: 60, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, lookYaw: 0, lookPitch: 0,
     stamina: 100, sprinting: false, move: 'none', moveT: 0, moveDir: 0, moveCd: 0, downT: 0, fall: 1, downLook: 'fall', downSide: 1, downDelay: 0, slideX: 0, slideZ: 0, jamT: 0, jamCd: 0, jamFoe: -1,
-    handsUp: false, catchIntent: 'none', tracking: false, engaged: -1, engageT: 0, shedT: 0, human: false, charge: 0, handsT: 0, swatT: 0, blockT: 0, rushCd: 0, ai: blankAi(),
+    handsUp: false, catchIntent: 'none', tracking: false, engaged: -1, engageT: 0, shedT: 0, human: false, seat: -1, charge: 0, handsT: 0, swatT: 0, blockT: 0, rushCd: 0, ai: blankAi(),
   }
 }
 
@@ -43,7 +43,7 @@ export function baseState(seed: number): GameState {
       possession: 0, quarter: 1, clock: 300, playClock: 40, down: 1, distance: 10, yardLine: 25,
       ballX: FIELD.CENTER_X, score: [0, 0],
     },
-    humanId: -1, human: null, play: null, nextCall: null, events: [], eventSeq: 0, stats: emptyStats(), pstats: {},
+    humanId: -1, humans: [], viewSeat: 0, readyIds: [], play: null, nextCall: null, events: [], eventSeq: 0, stats: emptyStats(), pstats: {},
     timer: 0, awaitingCall: '', offers: { offense: [], defense: [] }, over: false, quarterLen: 300, clockRuns: false, firstPossession: 0, recentCalls: [[], []],
     pending: null, twoPoint: false, timeouts: [3, 3], queuedTimeout: -1, lastRunoff: 0, twoMinWarned: false, readyCountdown: false, decision: null, ot: null,
     strict: false,
@@ -56,6 +56,7 @@ export function newFreeRoam(seed = 1, pos: Pos = 'WR', dummies = false): GameSta
   const p = makePlayer(0, 0, 'O', pos, 11)
   p.onField = true
   p.human = true
+  p.seat = 0
   p.x = FIELD.CENTER_X - 12
   p.z = 33
   s.players.push(p)

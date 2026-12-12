@@ -13,6 +13,9 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ## Work queue: the user's request of 2026-12-11 (night), worked one at a time
 
+- [x] **Multiplayer first** (the user's request of 2026-12-11, late): D82. Two-browser check passed;
+      not hosted anywhere.
+
 Ticked when it's built and verified, with its decision number.
 
 - [x] Disable third person (first person only): D63
@@ -32,7 +35,7 @@ Ticked when it's built and verified, with its decision number.
 - [~] DB: click to fight through a block: D76 (sim-tested; desktop browser checked; phone not shot)
 - [x] Zone coverage: no crossing zones, no defender lined up across the field from his zone; better
       alignment (no man alone on an island against three receivers): D77 (desktop and phone shots)
-- [~] End-of-quarter and halftime screens: D78 (sim-tested; desktop checked; the phone run timed out)
+- [x] End-of-quarter and halftime screens: D78 (desktop and phone shots; the play banner and toasts now hide behind the break)
 - [~] Ready speeds the clock to when the snap would have come; computer clock management (hurry-up,
       chewing clock), timeouts, end-of-half field goals: D79 (sim-tested; not checked in a browser)
 - [~] Varied tackle animations by angle and speed; gang tackles: D80 (sim-tested; not checked in a browser)
@@ -42,6 +45,59 @@ Ticked when it's built and verified, with its decision number.
 - [ ] All 32 stadiums from the photos (screenshots from the same spots compared with the photos);
       shared stadiums take the home team's stand colors; the Bengals in all white get white stands
 - [ ] Delete the photo folder once stadiums and jerseys are done
+
+## 2026-12-11 (late night): M7 online play (D82)
+
+**What was built:** online play, as the user asked before the rest of the queue. See D82 for the
+details.
+- The sim takes several humans (`s.humans`).
+- An authoritative Socket.io server: `npm run server`, port 3001.
+- Rooms with 4-letter codes: up to 3 humans a team, the host picks the teams and quarter length,
+  everyone picks positions.
+- Delta snapshots at 30 Hz; your own player is predicted.
+- The user's online rules: head-to-head humans are always in man, and the computer QB favors that
+  matchup.
+- The computer takes over a seat whose player leaves.
+
+**How it was checked:**
+- `npx tsc -p sim|client|server --noEmit`: all pass.
+- Tests: 197 passed in 36 files, including:
+  - multi-human.test.ts (6 tests): the head-to-head rule, Ready from everyone, both callers, a
+    four-human game;
+  - room.test.ts (10 tests): lobby rules, inputs and acks, snapshots rebuilding the exact server
+    state, dropped seats, rejoin.
+- `npm run build`: passes.
+- `scripts/net-smoke.mjs` (two socket clients): 30 snapshots a second, about 18 KB/s of JSON before
+  compression.
+- `scripts/online-check.mjs`: two real browsers against the real server.
+  - The host is on a 1280×720 desktop as QB/LB for Buffalo; the guest is on an 844×390 touch phone as
+    WR/CB for Kansas City.
+  - The room was created and joined, the lobby showed both seats, and the game started on both screens
+    with the right players.
+  - Plays then cycled every 5–6 s (call → Ready → snap → play), with the clock, score and phase in step
+    on both screens.
+  - Screenshots looked at (C:/tmp/d82): both lobbies, the host's play cards (offense, and defense after
+    the turnover), the guest's CB and WR views with the Ready button, and the host's QB pre-snap view.
+
+**Bugs this found, both fixed:**
+- Play calls from the cards never reached the game. The server skipped commands sent without a reply
+  callback. Each huddle waited for the 30 s play clock.
+- On phones the touch layer covered the Ready button. This was also true offline.
+
+**Also checked:** the offline game after the refactor, through a half at both sizes (drive-d78.mjs). This
+gave D78 its missing phone shots. Fixed there: the play-result banner and toasts drew on top of END OF Q1
+and HALFTIME; they now hide during the break.
+
+**Not checked / unfinished:**
+- Not hosted. Vercel can't run the server; it needs a Node host with WebSockets. Deploying is the
+  user's call.
+- Only tested on one machine (localhost). Lag and packet loss weren't simulated, so prediction has
+  only been seen with near-zero latency.
+- Three-a-side rooms only in sim tests (the four-human game), not with six browsers.
+- Rejoining after a reload: tested in room.test.ts, not by reloading a browser.
+- Created players online: wired in the lobby, not tried in a browser.
+
+**Next:** the browser checks for D79 and D80, the D76 phone shot, then uniforms and stadiums.
 
 ## 2026-12-11 (evening): D78–D81 committed at the user's request (stopping point)
 

@@ -196,6 +196,8 @@ export interface Player {
   /** Seconds this player ignores blocks after shedding one. */
   shedT: number
   human: boolean
+  /** The human seat driving this player (online play has several), −1 for the computer. */
+  seat: number
   /** Throw power a human QB has set (0..1), shown on the power bar and the aim arc. */
   charge: number
   /** Seconds left in a human's hands window (click to catch / intercept: forgiving on purpose). */
@@ -373,6 +375,12 @@ export interface Situation {
 }
 
 export interface HumanSetup {
+  /** Seat number (single player 0; online, the room's seat). */
+  seat: number
+  /** Display name online ('' single player). */
+  name: string
+  /** The player this human drives this play, −1 watching. */
+  pid: number
   /** Called the offense / defense this game (QB and Mike call plays, D13). */
   callsOffense: boolean
   callsDefense: boolean
@@ -418,9 +426,16 @@ export interface GameState {
   players: Player[]
   ball: Ball
   sit: Situation
-  /** The id of the player the human controls this play, −1 if watching (subbed out). */
+  /** The id of the player the viewing human (seat `viewSeat`) controls this play, −1 if watching. */
   humanId: number
-  human: HumanSetup | null
+  /** Every human in the game, one per seat (single player: one, seat 0; online: up to 3 a team). */
+  humans: HumanSetup[]
+  /** Whose eyes this copy of the game is seen through (the client sets it; the sim only uses it for
+   *  `humanId`). Online, the server's copy stays 0. */
+  viewSeat: number
+  /** Humans on the field who've pressed Ready this pre-snap (player ids). The snap countdown starts
+   *  once every human but a quarterback has. */
+  readyIds: number[]
   play: PlayState | null
   /** Pending calls for the next snap, chosen by the coach or the human caller. */
   nextCall: PlayCall | null
@@ -431,8 +446,9 @@ export interface GameState {
   pstats: Record<number, PlayerStats>
   /** Seconds left before the next phase change (dead-ball pause, huddle, pre-snap). */
   timer: number
-  /** Waiting for a human play call: 'offense' | 'defense' | ''. */
-  awaitingCall: '' | 'offense' | 'defense'
+  /** Waiting for a human play call: the offense's, the defense's, both (online: a caller on each team),
+   *  or none. */
+  awaitingCall: '' | 'offense' | 'defense' | 'both'
   /** The three calls offered on the play-call screen (coach's call first for offense). */
   offers: { offense: string[]; defense: string[] }
   /** The final whistle has blown. */

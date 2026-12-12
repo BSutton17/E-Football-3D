@@ -70,12 +70,12 @@ describe('game flow', () => {
     s.players[s.humanId].stamina = 10
     const me = s.humanId
     until(s, () => s.phase !== 'live')
-    expect(s.human!.benchedOff).toBe(true)
+    expect(s.humans[0]!.benchedOff).toBe(true)
     until(s, () => s.phase === 'presnap' && s.play?.special === '' && s.sit.possession === 0)
     expect(s.players[me].onField).toBe(false)
     expect(s.humanId).toBe(-1)
     // Rest on the sideline until he's back.
-    until(s, () => !s.human!.benchedOff, () => ({}), 60 * 200)
+    until(s, () => !s.humans[0]!.benchedOff, () => ({}), 60 * 200)
     expect(s.players[me].stamina).toBeGreaterThanOrEqual(70)
   })
 })

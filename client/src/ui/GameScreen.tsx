@@ -1,6 +1,6 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
-import { attackDir, canCallForBall, PERIOD_BREAK, crowdPressure, jamTarget, newGame, PLAY_BY_ID, submitDecision, tagOf, callTimeout, leaders, statLine, type GameEvent, type GameState, type Player } from '@efb/sim'
+import { attackDir, callingSide, canCallForBall, PERIOD_BREAK, crowdPressure, jamTarget, newGame, PLAY_BY_ID, tagOf, leaders, statLine, viewHuman, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
@@ -89,7 +89,8 @@ function resultBanner(s: GameState, offTeam: number): { main: string; sub: strin
         goodForOffense = y > 0
     }
   }
-  const tone = !s.human ? 'neutral' : goodForOffense === (s.human.team === offTeam) ? 'good' : 'bad'
+  const vh = viewHuman(s)
+  const tone = !vh ? 'neutral' : goodForOffense === (vh.team === offTeam) ? 'good' : 'bad'
   const sub = firstDown && play.result !== 'td' && !play.turnover ? 'FIRST DOWN' : ''
   return { main, sub, tone }
 }
@@ -265,10 +266,12 @@ function blockingNow(s: GameState, p: Player): boolean {
   return !!c && c.team === p.team && c.id !== p.id && (c.ai.tag !== 'QB' || !!s.play?.scramble)
 }
 
-export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => void }) {
+export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net?: GameRunner; onQuit: () => void }) {
   const settings = useSettings()
   const touch = useTouch()
   const runner = useMemo(() => {
+    // Online (D82): the lobby made the runner from the server's first snapshot.
+    if (net) return net
     const q = new URLSearchParams(location.search)
     const seed = Number(q.get('seed')) || (Date.now() >>> 0)
     // Your team is the home team (index 0) or the away team (1). Dev: ?team=1 forces the away side.
@@ -287,7 +290,11 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
     // Repaint before the scene mounts: uniforms, end zones and the crowd read TEAM_COLORS.
     paintTeams(g.teams)
     return new GameRunner(g)
-  }, [setup])
+  }, [setup, net])
+  const onQuit = () => {
+    runner.leave()
+    quit()
+  }
   const s = runner.state
   const [paused, setPaused] = useState(false)
   const [finalTab, setFinalTab] = useState<'team' | 'players'>('team')
@@ -311,7 +318,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
     input.onUi = (a) => {
       if (a === 'pause') setPaused((v) => !v)
       if (a === 'minimap') updateSettings({ minimap: !getSettings().minimap })
-      if (a === 'timeout' && runner.state.human) callTimeout(runner.state, runner.state.human.team)
+      if (a === 'timeout') runner.timeout()
     }
     const onLock = () => {
       const isLocked = document.pointerLockElement === canvas
@@ -380,8 +387,9 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
   if (s.phase === 'live') offAtSnap.current = s.sit.possession
   const banner = s.phase === 'dead' && s.phaseT < 2.4 ? resultBanner(s, offAtSnap.current) : null
 
-  const calling = !!s.awaitingCall
-  const deciding = !!s.decision && !!s.human && s.decision.team === s.human.team
+  const calling = !!callingSide(s)
+  const viewer = viewHuman(s)
+  const deciding = !!s.decision && !!viewer && s.decision.team === viewer.team
   // A 4th-down call by keyboard too (1, 2… or Enter for the coach's call), so no mouse is needed.
   useEffect(() => {
     if (!deciding) return
@@ -389,8 +397,8 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
       const d = runner.state.decision
       if (!d) return
       const i = e.code.startsWith('Digit') ? Number(e.code.slice(5)) - 1 : -1
-      if (i >= 0 && i < d.options.length) submitDecision(runner.state, d.options[i].id)
-      else if (e.code === 'Enter') submitDecision(runner.state, d.coach)
+      if (i >= 0 && i < d.options.length) runner.decide(d.options[i].id)
+      else if (e.code === 'Enter') runner.decide(d.coach)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -441,8 +449,8 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
   const special = s.play && (s.phase === 'presnap' || s.phase === 'live') ? s.play.special : ''
   const goal = sit.yardLine + sit.distance >= 100
   const held = input.heldPass()
-  const myUnitBenched = s.human && (s.human.team === off ? s.human.benchedOff : s.human.benchedDef)
-  const mine = s.human ? s.players.find((p) => p.human && p.unit === (s.human!.team === off ? 'O' : 'D')) : undefined
+  const myUnitBenched = viewer && (viewer.team === off ? viewer.benchedOff : viewer.benchedDef)
+  const mine = viewer ? s.players.find((p) => p.human && p.seat === viewer.seat && p.unit === (viewer.team === off ? 'O' : 'D')) : undefined
 
   return (
     <div className="play">
@@ -473,14 +481,15 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
           {myUnitBenched && mine ? `On the sideline catching your breath · stamina ${Math.round(mine.stamina)}%` : 'Watching this play'}
         </div>
       )}
-      {banner && (
+      {/* The quarter-break card takes the middle of the screen: the play's banner and toasts step aside. */}
+      {banner && !s.periodBreak && (
         <div className={'result-banner ' + banner.tone}>
           <b>{banner.main}</b>
           {banner.sub && <span>{banner.sub}</span>}
         </div>
       )}
       <div id="ball-ind" className="ball-ind">➤</div>
-      <div className="toasts">
+      <div className="toasts" style={s.periodBreak ? { display: 'none' } : undefined}>
         {toasts.map((t) => <div key={t.id} className={'toast' + (t.big ? ' big' : '')}>{t.text}</div>)}
       </div>
       {s.phase === 'presnap' && me?.ai.tag === 'QB' && me.team === off && !special && (
@@ -516,7 +525,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
             <p>{s.decision.detail}</p>
             <div className="decision-opts">
               {s.decision.options.map((o) => (
-                <button key={o.id} className={'btn' + (o.id === s.decision!.coach ? ' primary' : '')} onClick={() => submitDecision(runner.state, o.id)}>
+                <button key={o.id} className={'btn' + (o.id === s.decision!.coach ? ' primary' : '')} onClick={() => runner.decide(o.id)}>
                   {!touch && <kbd>{s.decision!.options.indexOf(o) + 1}</kbd>} {o.label}{o.id === s.decision!.coach ? ' (coach)' : ''}
                 </button>
               ))}
@@ -549,7 +558,7 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
         </div>
       )}
       {touch && !paused && !calling && s.phase !== 'over' && <TouchControls buttons={buttonsFor(s, me)} onPause={() => setPaused(true)} />}
-      {calling && <PlayCall state={s} onDone={() => {}} />}
+      {calling && <PlayCall state={s} submit={(side, id, mirror) => runner.call(side, id, mirror)} onDone={() => {}} />}
       {s.periodBreak && s.phase !== 'over' && <PeriodBreak s={s} touch={touch} />}
       {s.phase === 'over' && (
         <div className="overlay">
@@ -571,23 +580,24 @@ export function GameScreen({ setup, onQuit }: { setup: GameSetup; onQuit: () => 
       {paused && !showSettings && (
         <div className="overlay">
           <div className="menu-card">
-            <h2>Paused</h2>
+            <h2>{runner.online ? 'Menu' : 'Paused'}</h2>
+            {runner.online && <p className="hint">Online: the game keeps going while this is open.</p>}
             <MyGame s={s} />
             <div className="menu-buttons">
               <button className="btn primary" onClick={resume}>Resume</button>
-              {s.human && s.phase !== 'over' && (
+              {viewer && s.phase !== 'over' && (
                 <button
                   className="btn"
-                  disabled={s.timeouts[s.human.team] <= 0 || s.queuedTimeout >= 0}
+                  disabled={s.timeouts[viewer.team] <= 0 || s.queuedTimeout >= 0}
                   onClick={() => {
-                    if (s.human && callTimeout(s, s.human.team)) resume()
+                    if (runner.timeout()) resume()
                   }}
                 >
-                  {s.queuedTimeout >= 0 ? 'Timeout called' : `Call timeout (${s.timeouts[s.human.team]} left)`}
+                  {s.queuedTimeout >= 0 ? 'Timeout called' : `Call timeout (${s.timeouts[viewer.team]} left)`}
                 </button>
               )}
               <button className="btn" onClick={() => setShowSettings(true)}>Settings</button>
-              <button className="btn" onClick={onQuit}>Quit to menu</button>
+              <button className="btn" onClick={onQuit}>{runner.online ? 'Leave game' : 'Quit to menu'}</button>
             </div>
           </div>
         </div>
