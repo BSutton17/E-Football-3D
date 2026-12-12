@@ -1,13 +1,14 @@
 // Play online (D82): create a room or join one with its 4-letter code, pick your team and your two
 // positions, and the host picks the matchup and starts. Up to 3 humans a team; the computer plays
 // everyone else. When the game starts, the server's first snapshot becomes a NetRunner.
-import { NFL_BY_ID, NFL_TEAMS, ONLINE, type GameState, type LobbyInfo, type Pos, type Snapshot, type TeamId } from '@efb/sim'
+import { NFL_BY_ID, NFL_TEAMS, ONLINE, pickUniforms, teamInfo, uniformsFor, type GameState, type LobbyInfo, type Pos, type Snapshot, type TeamId } from '@efb/sim'
 import { useEffect, useRef, useState } from 'react'
 import type { Socket } from 'socket.io-client'
 import { NetRunner } from '../net/NetRunner'
 import { ask, clearSession, connect, disconnect, myToken, savedName, saveName, savedSession, saveSession, serverUrl } from '../net/connection'
 import { paintTeams } from '../render/teamColors'
 import { hasCustom, loadCustom } from './CharacterCreator'
+import { Kit } from './Kit'
 
 const POS_LABEL: Record<string, string> = {
   QB: 'Quarterback', RB: 'Running back', WR: 'Receiver', TE: 'Tight end', LB: 'Linebacker', CB: 'Cornerback', S: 'Safety', DE: 'Defensive end',
@@ -148,7 +149,7 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
     const custom = mineToo ? [offPos, defPos].filter((p) => hasCustom(p)).map((p) => loadCustom(p)) : []
     s?.emit('pick', { team, offPos, defPos, custom }, (ok: boolean) => !ok && setError('That spot is taken.'))
   }
-  const settings = (home: string, away: string, qm: number) => s?.emit('settings', { home, away, quarterMinutes: qm })
+  const settings = (home: string, away: string, qm: number, uniforms?: [string, string]) => s?.emit('settings', { home, away, quarterMinutes: qm, uniforms })
   const teamName = (t: TeamId) => NFL_BY_ID[t === 0 ? lobby.home : lobby.away]?.name ?? (t === 0 ? 'Home' : 'Away')
   const full = (t: TeamId) => teamSeats(t).filter((q) => q.seat !== me.seat).length >= ONLINE.maxPerTeam
 
@@ -179,6 +180,32 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
                     </select>
                   ) : null}
                 </div>
+                {team ? (() => {
+                  // D84: the uniform set; the host picks, everyone sees it.
+                  const ti = teamInfo(team)
+                  const other = NFL_BY_ID[t === 0 ? lobby.away : lobby.home]
+                  const want = lobby.uniforms ?? ['', '']
+                  const picked = other ? pickUniforms(t === 0 ? ti : teamInfo(other), t === 0 ? teamInfo(other) : ti, [want[0] || undefined, want[1] || undefined])[t] : uniformsFor(ti)[0].id
+                  const u = uniformsFor(ti).find((x) => x.id === picked) ?? uniformsFor(ti)[0]
+                  return (
+                    <div className="net-uni">
+                      <Kit u={u} size={22} />
+                      {host ? (
+                        <select
+                          value={picked}
+                          onChange={(e) => settings(lobby.home, lobby.away, lobby.quarterMinutes, (t === 0 ? [e.target.value, want[1]] : [want[0], e.target.value]) as [string, string])}
+                          aria-label={`${t === 0 ? 'Home' : 'Away'} uniform`}
+                        >
+                          {uniformsFor(ti).map((x) => (
+                            <option key={x.id} value={x.id}>{x.label}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span>{u.label}</span>
+                      )}
+                    </div>
+                  )
+                })() : null}
                 <ul className="net-seats">
                   {teamSeats(t).map((q) => (
                     <li key={q.seat} className={q.seat === me.seat ? 'me' : ''}>

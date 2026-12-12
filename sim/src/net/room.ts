@@ -8,7 +8,8 @@
 import { DT } from '../constants'
 import { newGame } from '../game/setup'
 import { callTimeout, submitCall, submitDecision, callingSide } from '../game/flow'
-import { NFL_BY_ID } from '../teams/apply'
+import { NFL_BY_ID, teamInfo } from '../teams/apply'
+import { uniformsFor } from '../teams/uniforms'
 import type { Pos } from '../ratings'
 import type { CustomPlayer } from '../teams/custom'
 import { step } from '../step'
@@ -42,6 +43,8 @@ export interface LobbyInfo {
   seats: SeatInfo[]
   home: string
   away: string
+  /** D84: the uniform set ids picked for [home, away] ('' = the default). */
+  uniforms: [string, string]
   quarterMinutes: number
   started: boolean
 }
@@ -76,6 +79,7 @@ export class Room {
   home = 'BUF'
   away = 'KC'
   quarterMinutes = 5
+  uniforms: [string, string] = ['', '']
   state: GameState | null = null
   /** The human setups of seats that dropped, kept to hand back on rejoin. */
   private gone: Map<number, HumanSetup> = new Map()
@@ -100,6 +104,7 @@ export class Room {
       seats: this.seats.map(({ seat, name, team, offPos, defPos, connected, host }) => ({ seat, name, team, offPos, defPos, connected, host })),
       home: this.home,
       away: this.away,
+      uniforms: [...this.uniforms],
       quarterMinutes: this.quarterMinutes,
       started: this.started,
     }
@@ -207,10 +212,17 @@ export class Room {
   }
 
   /** The host sets the matchup and the quarter length. */
-  settings(seat: number, home: string, away: string, quarterMinutes: number): boolean {
+  settings(seat: number, home: string, away: string, quarterMinutes: number, uniforms?: [string, string]): boolean {
     if (!this.isHost(seat) || this.started) return false
     if (!NFL_BY_ID[home] || !NFL_BY_ID[away] || home === away) return false
     if (!ONLINE.quarterMinutes.includes(quarterMinutes)) return false
+    // A new team starts in its default set; a set must be one of that team's.
+    const pick = (i: 0 | 1, id: string) => {
+      const want = String(uniforms?.[i] ?? this.uniforms[i])
+      if (id !== (i === 0 ? this.home : this.away)) return ''
+      return uniformsFor(teamInfo(NFL_BY_ID[id])).some((u) => u.id === want) ? want : ''
+    }
+    this.uniforms = [pick(0, home), pick(1, away)]
     this.home = home
     this.away = away
     this.quarterMinutes = quarterMinutes
@@ -227,6 +239,7 @@ export class Room {
     this.state = newGame({
       seed,
       teams: [this.home, this.away],
+      uniforms: [this.uniforms[0] || undefined, this.uniforms[1] || undefined],
       quarterSeconds: this.quarterMinutes * 60,
       humans: this.seats.map((s) => ({ seat: s.seat, name: s.name, team: s.team, offPos: s.offPos, defPos: s.defPos, custom: s.custom })),
     })

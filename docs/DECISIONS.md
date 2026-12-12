@@ -2120,3 +2120,41 @@ on)".
 - The two-browser online check: each browser sent its ping on going online, and 10 plays ran.
 - Phone shot of the waking message with no server.
 - Not tried on Heroku itself.
+
+## D84: Real uniform sets for all 32 teams, picked before the game
+
+The user asked for uniforms from their reference images, with the jerseys picked before the game.
+
+**What was built:**
+- **The data** (`sim/src/teams/uniforms.ts`): 136 sets, 3–6 per team, read by eye from the uniform
+  sheets in `Stadium Photos/`. The Chiefs' sheet is an SVG, rendered first. Each set has:
+  - helmet, facemask, jersey, numbers, sleeve stripe, pants, pants stripe and socks;
+  - colors only: no logos, helmet decals or tiger stripes.
+- **Drawing.** Facemask, socks and numbers come from the set. There are two new instanced parts: a
+  sleeve band above the elbow, and a stripe down each side of the pants (lathe strips on the thigh).
+  That adds 2 draw calls.
+- **Defaults** (`pickUniforms`):
+  - the home team wears its first set (the Cowboys' first is their white home set);
+  - the away team wears whichever of its first set and its first white set is farther from the home
+    jersey;
+  - if that still clashes, it wears whichever of all its sets is farthest.
+  - A test checks that no default matchup of any two of the 32 teams clashes.
+- **Picking.** A new "Pick the uniforms" step sits between teams and positions. Both teams' sets are
+  drawn as small kit figures, and the screen warns when the two picks look alike. Picks are saved per
+  team. Online, the host picks a set per team in the lobby, and changing a team resets its set.
+- The choice is `TeamInfo.uniform` in the game state, so every online client draws the same sets.
+
+**Rejected:**
+- Painting from two team colors as before: it can't show white pants, colored socks or alternate sets.
+- Textures with logos: the project uses no logos or brands.
+- A helmet stripe: the user had the "mohawk" removed (D65).
+
+**Checked:**
+- uniforms.test.ts (5 tests); full suite 203 passed in 37 files; type checks; build.
+- Screenshots looked at:
+  - Bengals vs Chiefs (desktop, side camera) and Packers vs Bears (phone), on the field;
+  - the picker at both sizes, where the Cowboys switch to navy when the Bengals pick white;
+  - the online lobby with the host's pickers;
+  - the online two-browser check still runs (10 plays).
+- The colors are eyeballed from the sheets: some shades (silver pants, rivalry sets) are close
+  matches, not exact.

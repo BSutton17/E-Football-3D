@@ -13,6 +13,7 @@ import { FORMATIONS, OL_SPOTS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
 import { NFL_BY_ID, applyNflTeam } from '../teams/apply'
 import { applyCustom, type CustomPlayer } from '../teams/custom'
+import { pickUniforms } from '../teams/uniforms'
 import { ROUTE_LABEL, ROUTE_READY, buildRoute } from '../plays/routes'
 
 // ── Rosters ──────────────────────────────────────────────────────────────────────────────────────
@@ -49,6 +50,8 @@ export interface NewGameOptions {
   quarterSeconds?: number
   /** NFL team ids [home, away] (teams/nfl.ts). Missing = generic Home/Away. */
   teams?: [string, string]
+  /** Uniform set ids [home, away] (teams/uniforms.ts, D84). Missing = the defaults (pickUniforms). */
+  uniforms?: [string | undefined, string | undefined]
 }
 
 export function newGame(opts: NewGameOptions): GameState {
@@ -80,6 +83,9 @@ export function newGame(opts: NewGameOptions): GameState {
       if (t) applyNflTeam(s, team as TeamId, t)
     })
   }
+  const [hu, au] = pickUniforms(s.teams[0], s.teams[1], opts.uniforms)
+  s.teams[0].uniform = hu
+  s.teams[1].uniform = au
   const humans = opts.humans ?? (opts.human ? [{ ...opts.human, seat: 0, name: '' }] : [])
   for (const o of [...humans].sort((a, b) => a.seat - b.seat)) {
     const h: HumanSetup = {

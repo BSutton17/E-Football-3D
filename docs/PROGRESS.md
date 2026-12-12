@@ -41,10 +41,35 @@ Ticked when it's built and verified, with its decision number.
 - [x] Varied tackle animations by angle and speed; gang tackles: D80 (desktop shots of held, side, fall, big)
 - [x] Player builder: a much better UI; height and weight cap the stats; per-position height and weight
       ranges (researched); 95 overall maximum: D81 (sim-tested; desktop and phone shots)
-- [ ] Uniforms from the user's reference images; pick the jerseys before the game
+- [x] Uniforms from the user's reference images; pick the jerseys before the game: D84 (136 sets; desktop and phone shots)
 - [ ] All 32 stadiums from the photos (screenshots from the same spots compared with the photos);
       shared stadiums take the home team's stand colors; the Bengals in all white get white stands
 - [ ] Delete the photo folder once stadiums and jerseys are done
+
+## 2026-12-11 (night): uniforms (D84), stopping point at the user's request
+
+**What was built:** real uniform sets for all 32 teams (136 sets, colors only), read from the user's
+uniform sheets.
+- On the field: helmet, facemask, jersey, numbers, sleeve stripe, pants, pants stripe and socks.
+- A "Pick the uniforms" step before positions. The away team defaults to a set that reads apart, and a
+  warning shows when the two picks look alike.
+- The host picks uniforms in the online lobby.
+
+**How it was checked:** type checks for all three packages; 203 tests passed in 37 files, including
+uniforms.test.ts (no default pairing of any two teams clashes); build. Screenshots looked at:
+- C:/tmp/d84: Bengals vs Chiefs, desktop, side camera;
+- C:/tmp/d84g: Packers vs Bears, phone;
+- C:/tmp/d84p: the picker at both sizes;
+- C:/tmp/d82/host-2-lobby: the online lobby.
+
+The two-browser online check passed again.
+
+**Not done / unfinished:**
+- Colors are eyeballed from the sheets, so a few shades are approximate.
+- No helmet decals, tiger stripes or jersey trim beyond one sleeve band, on purpose (no logos, and
+  draw calls).
+- Stadiums from the photos haven't been started. They're next, and then `Stadium Photos/` can be
+  deleted.
 
 ## 2026-12-11 (late night): the server is ready for Heroku eco (D83)
 

@@ -99,9 +99,10 @@ io.on('connection', (socket: Socket) => {
     if (ok) sendLobby(live)
   })
 
-  socket.on('settings', (msg: { home: string; away: string; quarterMinutes: number }, cb?: (ok: boolean) => void) => {
+  socket.on('settings', (msg: { home: string; away: string; quarterMinutes: number; uniforms?: [string, string] }, cb?: (ok: boolean) => void) => {
     if (!live) return cb?.(false)
-    const ok = live.room.settings(seat, String(msg?.home), String(msg?.away), Number(msg?.quarterMinutes))
+    const uni = Array.isArray(msg?.uniforms) ? ([String(msg.uniforms[0] ?? ''), String(msg.uniforms[1] ?? '')] as [string, string]) : undefined
+    const ok = live.room.settings(seat, String(msg?.home), String(msg?.away), Number(msg?.quarterMinutes), uni)
     cb?.(ok)
     if (ok) sendLobby(live)
   })

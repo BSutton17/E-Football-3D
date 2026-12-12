@@ -280,6 +280,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
     const g = newGame({
       seed,
       teams,
+      uniforms: [setup.uni?.[teams[0]], setup.uni?.[teams[1]]],
       human: {
         team, offPos: setup.offPos, defPos: setup.defPos,
         custom: [...(setup.createOff ? [loadCustom(setup.offPos)] : []), ...(setup.createDef ? [loadCustom(setup.defPos)] : [])],

@@ -98,6 +98,30 @@ function maskGeo() {
   return mergeGeometries([bar(-0.03, 0.2), bar(-0.1, 0.185), mid])!
 }
 
+/** D84: a sleeve stripe, a band around the upper arm just above the elbow (over the sleeve). */
+function sleeveBandGeo() {
+  // The upper arm's radius there is about 0.071 at the top of the band and 0.068 at the bottom.
+  const g = new THREE.CylinderGeometry(0.0754, 0.0722, 0.045, 14, 1, true)
+  g.translate(0, -0.2, 0)
+  return g
+}
+
+/** D84: the stripe down each side of the pants: two narrow strips on the thigh's surface (outer and inner). */
+function pantsStripeGeo() {
+  // The thigh profile from limbGeo(0.115, 0.112, 0.082, THIGH, 0.3), a hair outside it.
+  const r = (y: number) => (y > -0.138 ? 0.115 + ((0.112 - 0.115) * -y) / 0.138 : 0.112 + ((0.082 - 0.112) * (-y - 0.138)) / (THIGH - 0.138))
+  const pts: THREE.Vector2[] = []
+  for (let k = 0; k <= 8; k++) {
+    const y = -0.43 + (k / 8) * 0.41
+    pts.push(new THREE.Vector2(r(y) * 1.025, y))
+  }
+  const w = 0.2
+  return mergeGeometries([
+    new THREE.LatheGeometry(pts, 2, Math.PI / 2 - w / 2, w),
+    new THREE.LatheGeometry(pts, 2, (3 * Math.PI) / 2 - w / 2, w),
+  ])!
+}
+
 const PARTS: Record<string, Part> = {
   // Hips: rounded, a bit wider than deep.
   pelvis: { geo: trunkGeo([[0, -0.13], [0.15, -0.11], [0.21, -0.02], [0.2, 0.08], [0.17, 0.13], [0, 0.14]], 0.72, 0.02), per: 1, color: (t) => TEAM_COLORS[t].pants },
@@ -105,11 +129,13 @@ const PARTS: Record<string, Part> = {
   torso: { geo: trunkGeo([[0, -0.02], [0.19, 0], [0.2, 0.12], [0.235, 0.3], [0.25, 0.44], [0.2, 0.54], [0, 0.56]], 0.66), per: 1, color: (t) => TEAM_COLORS[t].jersey },
   pads: { geo: padsGeo(), per: 1, color: (t) => TEAM_COLORS[t].jersey },
   helmet: { geo: ellipsoid(0.175, 0.17, 0.19, 0, 0, 0.005, 16, 12), per: 1, color: (t) => TEAM_COLORS[t].helmet },
-  mask: { geo: maskGeo(), per: 1, color: () => '#c4c4c4' },
+  mask: { geo: maskGeo(), per: 1, color: (t) => TEAM_COLORS[t].mask },
   thigh: { geo: limbGeo(0.115, 0.112, 0.082, THIGH, 0.3), per: 2, color: (t) => TEAM_COLORS[t].pants },
-  shin: { geo: limbGeo(0.078, 0.084, 0.052, SHIN, 0.3), per: 2, color: (t) => TEAM_COLORS[t].trim === '#ffffff' ? TEAM_COLORS[t].jersey : '#f0f0f0' },
+  stripe: { geo: pantsStripeGeo(), per: 2, color: (t) => TEAM_COLORS[t].stripe },
+  shin: { geo: limbGeo(0.078, 0.084, 0.052, SHIN, 0.3), per: 2, color: (t) => TEAM_COLORS[t].socks },
   shoe: { geo: ellipsoid(0.068, 0.048, 0.15, 0, -0.005, 0.05, 10, 6), per: 2, color: () => '#161616' },
   upper: { geo: limbGeo(0.088, 0.078, 0.062, UPPER, 0.3), per: 2, color: (t) => TEAM_COLORS[t].jersey },
+  band: { geo: sleeveBandGeo(), per: 2, color: (t) => TEAM_COLORS[t].sleeve },
   fore: { geo: limbGeo(0.06, 0.062, 0.045, FORE, 0.3), per: 2, color: (_t, p) => SKIN[(p.id * 7 + p.num) % SKIN.length] },
   glove: { geo: ellipsoid(0.055, 0.07, 0.04, 0, -0.02, 0.01, 8, 6), per: 2, color: (t) => (t === 0 ? '#e8e8e8' : '#222222') },
 }
@@ -1110,6 +1136,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
         const kn = side === 1 ? kL : kR
         limb.copy(hip).multiply(t.makeTranslation(side * HIP_W * sw, -0.02, 0)).multiply(r.makeRotationZ(side * cur[o + F.spread])).multiply(r.makeRotationX(-a))
         place('thigh', i, p, recolor, c, () => m.copy(limb).multiply(sc.makeScale(sw, 1, sw)))
+        place('stripe', i, p, recolor, c, () => m.copy(limb).multiply(sc.makeScale(sw, 1, sw)))
         limb.multiply(t.makeTranslation(0, -THIGH, 0)).multiply(r.makeRotationX(kn))
         place('shin', i, p, recolor, c, () => m.copy(limb))
         limb.multiply(t.makeTranslation(0, -SHIN, 0)).multiply(r.makeRotationX(a - kn))
@@ -1131,6 +1158,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
         limb.copy(chest).multiply(t.makeTranslation(side * SHOULDER_W * sw, TORSO - 0.1, 0))
         limb.multiply(r.makeRotationZ(side * ab)).multiply(r.makeRotationX(-th))
         place('upper', i, p, recolor, c, () => m.copy(limb))
+        place('band', i, p, recolor, c, () => m.copy(limb))
         limb.multiply(t.makeTranslation(0, -UPPER, 0)).multiply(r.makeRotationX(-el))
         place('fore', i, p, recolor, c, () => m.copy(limb))
         place('glove', i, p, recolor, c, () => m.copy(limb).multiply(t.makeTranslation(0, -FORE - 0.02, 0)))

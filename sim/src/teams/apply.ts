@@ -18,6 +18,8 @@ export interface TeamInfo {
   off: number
   def: number
   phrase: string
+  /** The uniform set this team wears in this game (teams/uniforms.ts, D84). */
+  uniform?: string
 }
 
 export const GENERIC_TEAMS: [TeamInfo, TeamInfo] = [
