@@ -5,6 +5,16 @@ export async function run(page, { name, shot, wait }) {
   page.on('pageerror', (e) => console.log('PAGEERROR', String(e).slice(0, 300)))
   const phone = name !== 'desktop'
   const seen = new Set()
+  // Run as WR/CB (the coach calls every play) and press Ready in the pre-snap so plays come quickly.
+  await page.waitForFunction(() => !!window.__runner?.state, null, { timeout: 120000 })
+  await page.evaluate(() => {
+    setInterval(() => {
+      const s = window.__runner.state
+      if (s.phase !== 'presnap' || s.readyIds.includes(s.humanId)) return
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter' }))
+      setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter', key: 'Enter' })), 40)
+    }, 300)
+  })
   for (let n = 0, tries = 0; n < (phone ? 2 : 4) && tries < 14; tries++) {
     await page.waitForFunction(() => window.__runner?.state?.phase === 'live', null, { timeout: 240000 })
     await page.waitForFunction(() => window.__runner.state.phase !== 'live', null, { polling: 'raf', timeout: 60000 })

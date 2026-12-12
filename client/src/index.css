@@ -242,6 +242,8 @@ button { font: inherit; color: inherit; }
   .scorebug b { font-size: 15px; }
   .assignment { top: 36px; font-size: 12px; }
   .toasts { top: 64px; }
+  /* Only the two newest: more run into the play banner on a phone. */
+  .toast:nth-last-child(n+3) { display: none; }
   .toast.big { font-size: 18px; }
   .playcall-wrap { padding: 6px; }
   .pc-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }

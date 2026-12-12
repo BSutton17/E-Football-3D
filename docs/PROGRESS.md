@@ -32,19 +32,59 @@ Ticked when it's built and verified, with its decision number.
 - [x] QB: double-tap a back's or tight end's number to keep him in to block: D74
 - [x] Receiver: click to call for the ball (50/75/95% by how open he is, 0.75 s between calls), told
       apart from a jam by context: D75
-- [~] DB: click to fight through a block: D76 (sim-tested; desktop browser checked; phone not shot)
+- [x] DB: click to fight through a block: D76 (sim-tested; desktop checked; phone shows FIGHT and SWIM when blocked)
 - [x] Zone coverage: no crossing zones, no defender lined up across the field from his zone; better
       alignment (no man alone on an island against three receivers): D77 (desktop and phone shots)
 - [x] End-of-quarter and halftime screens: D78 (desktop and phone shots; the play banner and toasts now hide behind the break)
-- [~] Ready speeds the clock to when the snap would have come; computer clock management (hurry-up,
-      chewing clock), timeouts, end-of-half field goals: D79 (sim-tested; not checked in a browser)
-- [~] Varied tackle animations by angle and speed; gang tackles: D80 (sim-tested; not checked in a browser)
+- [x] Ready speeds the clock to when the snap would have come; computer clock management (hurry-up,
+      chewing clock), timeouts, end-of-half field goals: D79 (sim-tested; scoreboard clock checked in a browser)
+- [x] Varied tackle animations by angle and speed; gang tackles: D80 (desktop shots of held, side, fall, big)
 - [x] Player builder: a much better UI; height and weight cap the stats; per-position height and weight
       ranges (researched); 95 overall maximum: D81 (sim-tested; desktop and phone shots)
 - [ ] Uniforms from the user's reference images; pick the jerseys before the game
 - [ ] All 32 stadiums from the photos (screenshots from the same spots compared with the photos);
       shared stadiums take the home team's stand colors; the Bengals in all white get white stands
 - [ ] Delete the photo folder once stadiums and jerseys are done
+
+## 2026-12-11 (late night): browser checks for D76, D79 and D80; phone fixes
+
+**How it was checked:** after these changes, `npx tsc -p client --noEmit` and `npm run build` pass. The
+sim was untouched since the D82 run, where 197 tests passed in 36 files. Screenshots looked at in
+C:/tmp/d80, C:/tmp/d79 and C:/tmp/d76.
+- **D80, tackle looks** (`drive-d80.mjs`, run as WR/CB with `&cam=follow`). Desktop caught four looks,
+  each shot at the whistle, mid-fall and down:
+  - **held:** three tacklers wrap the standing carrier, then the pile goes down;
+  - **side:** both land sideways;
+  - **fall:** a plain fall;
+  - **big:** a big hit drives the carrier back.
+
+  The phone run caught big and side, but the camera was too far away to judge the motion. The script
+  now presses Ready by itself.
+- **D79, the scoreboard clock** (`drive-d79.mjs`, new). The test that matters came on the phone's
+  second play, with the clock running:
+  - the scoreboard showed 285 while the game clock was already at 271, and counted down in real time
+    through the huddle;
+  - Ready started the countdown, and the scoreboard reached 271 exactly at the snap.
+
+  On the three plays that stopped the clock, it stayed put, as it should.
+
+  Not seen in a browser: a computer hurry-up or kneel-down, timeouts, end-of-half field goals. Those
+  are covered by the sim tests only.
+- **D76 on the phone** (`drive-d76.mjs`). The LB was blocked by the center, and FIGHT and both SWIM
+  buttons showed. One tap went in, but the play ended within about a second, so the shed itself rests
+  on the sim tests and the earlier desktop check. The old phone run had stalled on the Ready-button bug
+  fixed in D82.
+
+**Fixed:** on phones, four stacked toasts ran into the play-result banner. Short screens now show only
+the two newest.
+
+**Seen, not fixed:**
+- At close contact the first-person camera can sit inside the blocker, who fills the view (the
+  phone-engaged and phone-fought shots).
+- The D80 phone shots don't show the tackles up close.
+
+**Next:** uniforms from the user's images (with jersey selection before the game), then the 32
+stadiums.
 
 ## 2026-12-11 (late night): M7 online play (D82)
 
