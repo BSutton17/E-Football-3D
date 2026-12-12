@@ -2231,3 +2231,29 @@ thing you'd know it by. **They haven't been compared with the photos.** That che
 
 **Draw calls.** A stacked stadium was about 15 draw calls. The extras add at most 6: wall, cap, roof
 lamps, hung frame and screen, light bar and lamps, landmark.
+
+## D86: Head-to-head humans are matched up only when the call is man
+
+The user: "When it's a one on one it puts the defensive person on man even if everyone else is in
+zone."
+
+D82 followed the rule saved in ROADMAP M7: a human defender across from a human receiver is in man on
+him "whatever the call". In practice that pulled one defender out of a zone call. The defense lost his
+zone, and the human defender couldn't play the coverage his team called.
+
+**Now:** `humanMatchups` only touches a human defender whom the call already has in man (Cover 1, 2-Man,
+Cover 0, the man blitzes, goal line). He's switched onto the human across from him, and the teammate
+who had that man takes over his old man job, as before. On a zone call (or when he's rushing), he keeps
+the job the call gave him. The computer QB's ×1.6 head-to-head bonus follows from this: it only applies
+when a human defender is actually manned up on the human receiver, so on zone calls a human receiver
+gets the ordinary ×1.15.
+
+**Rejected:**
+- **Turning the whole defense into man when two humans face each other.** That overrides the caller
+  even more.
+- **Dropping the matchup entirely.** On man calls, putting the two humans on each other is still what
+  the user asked for in M7.
+
+**Checked:** `multi-human.test.ts` now forces Cover 1 (the human CB is in man on the human WR, with the
+×1.6 bonus) and Cover 3 (the human CB isn't in man, and the receiver gets only ×1.15). The lobby hint and
+ROADMAP M7 now describe the new rule.

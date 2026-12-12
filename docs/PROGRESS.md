@@ -48,6 +48,23 @@ Ticked when it's built and verified, with its decision number.
 - [ ] Delete the photo folder once stadiums and jerseys are done (the user's machine; wait for the
       photo comparison)
 
+## 2026-12-12: head-to-head humans are matched up only on man calls (D86)
+
+**What was built:** the user reported that in a one-on-one, the human defender was put in man even
+when the rest of the defense was in zone. That was D82's "whatever the call" rule. Now `humanMatchups`
+only moves a human defender whom the call already has in man onto the human across from him. On zone
+calls he plays his zone. The computer QB's head-to-head bonus (×1.6) only applies when the man
+matchup actually happens. The lobby hint and ROADMAP M7 are updated.
+
+**How it was checked:**
+- All three type checks pass.
+- 207 tests passed in 38 files. `multi-human.test.ts` now covers both a Cover 1 call (manned up) and a
+  Cover 3 call (stays in zone).
+- The build passes.
+- Lobby screenshots at 1280×720 and 844×390.
+- Not checked in a two-browser online game. The rule is sim-side, and both tests run the real game
+  step.
+
 ## 2026-12-12: all 32 stadiums (D85), built from public venue facts, not yet from the photos
 
 **What was built:** the user asked to finish the uniforms and the stadiums.

@@ -187,9 +187,10 @@ full short game in the browser without a soft lock.
 - **Built (D82, 2026-12-11):** the server, rooms, prediction and these rules. Hosting is not done.
 - **The user's rules for online play** (saved 2026-12-11):
   - **Teams:** at most 3 human players per team.
-  - **Head-to-head humans are always matched up man to man.** When two humans line up across from each
-    other, the defender is always in man coverage on the offensive player, whatever the call. Examples:
-    a WR and a CB, an RB and the Mike linebacker, a TE and a safety.
+  - **Head-to-head humans are matched up man to man on a man call.** When two humans line up across
+    from each other and the call has the defender in man, he covers the offensive player. Examples: a WR
+    and a CB, an RB and the Mike linebacker, a TE and a safety. On a zone call he plays his zone like
+    everyone else (changed 2026-12-12 at the user's request, D86; it used to be "whatever the call").
   - **The computer QB looks for that matchup.** When a human receiver is manned up by a human defender,
     the computer QB is more likely to throw to him on a pass play.
 

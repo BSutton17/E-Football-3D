@@ -380,7 +380,7 @@ export function setupPlay(s: GameState): void {
     endX: bx, reason: '', throwT: -1, catcher: -1, firstDown: false, turnover: false, tacklers: 0, lastHitT: -9, scramble: false, noise: (random(s.rng) * 0x7fffffff) | 0,
     special: '', kickT: -1, kickOutcome: '', fairCatch: false, flags: [],
   }
-  // Humans across from each other are always man to man (D82, online rule).
+  // Humans across from each other are matched up when the call is man (D82, D86).
   humanMatchups(s, losZ, dir, dcall.press)
   // Which player each human drives this play (−1 = on the sideline / not in this formation).
   syncHumanIds(s)
@@ -493,12 +493,13 @@ function zoneDiscipline(defs: Player[], eligible: Player[], bx: number, press: b
 export const H2H: Partial<Record<Pos, Pos[]>> = { CB: ['WR', 'TE'], S: ['TE', 'WR', 'RB', 'FB'], LB: ['RB', 'FB', 'TE'] }
 
 /**
- * The user's online rule (D82): when two humans line up across from each other, the defender is in man
- * on the offensive player whatever the call. The defender who had that man takes over the human's job
- * and his spot.
+ * The user's online rule (D82, narrowed in D86): when two humans line up across from each other and the
+ * call has the defender in man, he's in man on the human (the defender who had that man takes over the
+ * human's old man job and his spot). A defender the call puts in zone (or rushing) keeps his job: a
+ * zone call stays a zone call for everyone.
  */
 export function humanMatchups(s: GameState, losZ: number, dir: 1 | -1, press: boolean): void {
-  const def = s.players.filter((p) => p.human && p.onField && p.team !== s.sit.possession && H2H[p.pos])
+  const def = s.players.filter((p) => p.human && p.onField && p.team !== s.sit.possession && H2H[p.pos] && p.ai.role === 'man')
   const off = s.players.filter((p) => p.human && p.onField && p.team === s.sit.possession && ['WR', 'TE', 'RB', 'FB'].includes(p.pos))
   if (!def.length || !off.length) return
   const pairs: { d: Player; o: Player; cost: number }[] = []

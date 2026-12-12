@@ -1,5 +1,5 @@
 // D82: several humans in one game (online). Each seat drives its own players; two human receivers line
-// up at X and Z; humans across from each other are always man to man; the computer QB favors that
+// up at X and Z; humans across from each other are man to man when the call is man (D86); the computer QB favors that
 // matchup; Ready waits for every human; both teams' callers call.
 import { describe, expect, it } from 'vitest'
 import { DT, HUMAN_EDGE, awaits, callingSide, humanEdge, newGame, neutralInput, step, submitCall, type GameState, type PlayerInput } from '../src/index'
@@ -48,28 +48,35 @@ describe('several humans', () => {
     expect([a.ai.tag, b.ai.tag].sort()).toEqual(['X', 'Z'])
   })
 
-  it('a human corner is always in man on the human receiver across from him, whatever the call', () => {
-    const s = game()
-    let checked = 0
-    for (let i = 0; i < 60 * 60 * 6 && checked < 6; i++) {
-      // Force a zone call on defense every play.
-      if (s.phase === 'huddle' && s.nextCall) s.nextCall.defense = 'cover3'
-      const was = s.phase
-      step(s, inputsFor(s, () => ({ hike: s.phase === 'presnap' })), DT)
-      if (was === 'huddle' && s.phase === 'presnap' && s.play?.special === '') {
-        const def = s.players.filter((p) => p.human && p.onField && p.team !== s.sit.possession && p.pos === 'CB')
-        const off = s.players.filter((p) => p.human && p.onField && p.team === s.sit.possession && p.pos === 'WR')
-        if (!def.length || !off.length) continue
-        for (const d of def) {
-          expect(d.ai.role).toBe('man')
-          expect(off.map((o) => o.id)).toContain(d.ai.target)
-          expect(humanEdge(s, s.players[d.ai.target])).toBe(HUMAN_EDGE.headToHead)
+  // D86: only when the call has him in man; a zone call keeps him in his zone.
+  for (const [call, man] of [['cover1', true], ['cover3', false]] as const) {
+    it(`a human corner on a ${call} call is ${man ? 'in man on the human receiver' : 'left in his zone'}`, () => {
+      const s = game()
+      let checked = 0
+      for (let i = 0; i < 60 * 60 * 6 && checked < 6; i++) {
+        if (s.phase === 'huddle' && s.nextCall) s.nextCall.defense = call
+        const was = s.phase
+        step(s, inputsFor(s, () => ({ hike: s.phase === 'presnap' })), DT)
+        if (was === 'huddle' && s.phase === 'presnap' && s.play?.special === '' && s.play.call.defense === call) {
+          const def = s.players.filter((p) => p.human && p.onField && p.team !== s.sit.possession && p.pos === 'CB')
+          const off = s.players.filter((p) => p.human && p.onField && p.team === s.sit.possession && p.pos === 'WR')
+          if (!def.length || !off.length) continue
+          for (const d of def) {
+            if (man) {
+              expect(d.ai.role).toBe('man')
+              expect(off.map((o) => o.id)).toContain(d.ai.target)
+              expect(humanEdge(s, s.players[d.ai.target])).toBe(HUMAN_EDGE.headToHead)
+            } else {
+              expect(d.ai.role).not.toBe('man')
+              for (const o of off) expect(humanEdge(s, o)).toBe(HUMAN_EDGE.human)
+            }
+          }
+          checked++
         }
-        checked++
       }
-    }
-    expect(checked).toBeGreaterThan(0)
-  })
+      expect(checked).toBeGreaterThan(0)
+    })
+  }
 
   it('Ready starts the snap countdown only once every human on the field has pressed it', () => {
     const s = game()

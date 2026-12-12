@@ -130,7 +130,7 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
             <button className="btn" disabled={!online || code.length !== 4} onClick={join}>Join</button>
           </div>
           {error && <p className="net-error">{error}</p>}
-          <p className="hint">Up to 3 players a team; the computer plays everyone else. Players across from each other are always matched up man to man.</p>
+          <p className="hint">Up to 3 players a team; the computer plays everyone else. On a man call, a defender lined up across from another player covers him; on a zone call he plays his zone.</p>
           <div className="pick-foot">
             <button className="btn" onClick={onBack}>Back</button>
           </div>
