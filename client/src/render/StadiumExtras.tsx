@@ -92,57 +92,95 @@ function cyl(r0: number, r1: number, h: number, x: number, y: number, z: number,
 }
 
 // ── The roof over the whole building ────────────────────────────────────────────────────────────────
+//
+// D87, from the photos: under a real roof the field is the brightest thing in the building. The lamps hang
+// from the steel, so the underside of the roof is dark steel in shadow, crossed by lighter trusses with
+// rows of lamps along them. Translucent panels, and a retractable roof (closed for the game, as in every
+// photo), let in a dim daylight, never a glow. Inside, the wall above the stands is dark too, except at a
+// glass end, where the daylight comes in. The outside of the building stays light for the high camera.
 
 interface Shell {
-  wall: THREE.BufferGeometry
-  cap: THREE.BufferGeometry
+  /** The wall seen from inside (its front faces point in) and from outside: same shape, own colors. */
+  wallIn: THREE.BufferGeometry
+  wallOut: THREE.BufferGeometry
+  /** The roof's underside: solid steel, and the translucent panels (or the closed retractable roof). */
+  steel: THREE.BufferGeometry
+  sky: THREE.BufferGeometry | null
+  /** The whole roof seen from above. */
+  capOut: THREE.BufferGeometry
+  trusses: THREE.BufferGeometry | null
   lamps: THREE.BufferGeometry
 }
 
-/** The outer wall, the roof (with its opening, for a retractable roof) and the lamps under it. */
+/** How far out (0 at the centre, 1 at the wall) a point is on the building's rounded plan. */
+function reach(x: number, z: number, hx: number, hz: number): number {
+  return (Math.abs((x - CX) / hx) ** N + Math.abs((z - CZ) / hz) ** N) ** (1 / N)
+}
+
 function shell(style: StadiumStyle, stack: Stack): Shell {
   const { hx, hz, top } = footprint(stack)
   // The roof clears the video boards on top of the end stands (as tall as 18 yd, D85).
   const boardH = Math.max(0, ...(stack.boards ?? []).map((b) => Math.min(18, Math.max(11, (b.w ?? 40) * 0.3)) + 2.6))
   const eave = top + 2 + boardH
   const hungTop = style.hung === 'box' ? 52 : style.hung === 'halo' ? 54 : style.hung === 'oval' ? 50 : 0
-  const rise = Math.max(style.roof === 'retract' ? 10 : 18, hungTop + 10 - eave)
+  const rise = Math.max(style.roof === 'retract' ? 12 : 18, hungTop + 10 - eave)
   const capY = (s: number) => eave + rise * (1 - s * s)
   const NT = 96
   const NR = 18
-  // The wall: plain, or glass at a glass end.
-  const wall: THREE.BufferGeometry[] = []
-  const concrete = new THREE.Color('#d3d6d9')
-  const glass = new THREE.Color('#8fb0c4')
+
+  // The wall, in bands; a glass end is panes between dark transoms, every third column a mullion.
   const isGlass = (z: number) =>
-    (style.glassEnd === 'north' || style.glassEnd === 'both') && z > CZ + hz * 0.62 ? true : (style.glassEnd === 'south' || style.glassEnd === 'both') && z < CZ - hz * 0.62
-  {
-    const pos: number[] = []
-    const col: number[] = []
-    for (let i = 0; i < NT; i++) {
-      const [x0, z0] = plan((i / NT) * Math.PI * 2, 1, hx, hz)
-      const [x1, z1] = plan(((i + 1) / NT) * Math.PI * 2, 1, hx, hz)
-      const c = isGlass((z0 + z1) / 2) ? glass : concrete
-      // Two triangles from the ground to the eave; glass ends get bands of mullions (darker strips).
-      const bands = isGlass((z0 + z1) / 2) ? 4 : 1
+    ((style.glassEnd === 'north' || style.glassEnd === 'both') && z > CZ + hz * 0.62) ||
+    ((style.glassEnd === 'south' || style.glassEnd === 'both') && z < CZ - hz * 0.62)
+  const C = (h: string) => new THREE.Color(h)
+  const IN = { wall: C('#1c2024'), glass: C('#93a6b4'), mull: C('#262b31'), band: C('#3a4047') }
+  const OUT = { wall: C('#d3d6d9'), glass: C('#8fb0c4'), mull: C('#5d6a74'), band: C('#c4c8cc') }
+  const wpos: number[] = []
+  const win: number[] = []
+  const wout: number[] = []
+  const quad = (x0: number, z0: number, x1: number, z1: number, ya: number, yb: number, ci: THREE.Color, co: THREE.Color) => {
+    wpos.push(x0, ya, z0, x1, ya, z1, x1, yb, z1, x0, ya, z0, x1, yb, z1, x0, yb, z0)
+    for (let k = 0; k < 6; k++) {
+      win.push(ci.r, ci.g, ci.b)
+      wout.push(co.r, co.g, co.b)
+    }
+  }
+  for (let i = 0; i < NT; i++) {
+    const [x0, z0] = plan((i / NT) * Math.PI * 2, 1, hx, hz)
+    const [x1, z1] = plan(((i + 1) / NT) * Math.PI * 2, 1, hx, hz)
+    if (isGlass((z0 + z1) / 2)) {
+      const bands = 5
       for (let b = 0; b < bands; b++) {
         const ya = (eave * b) / bands
-        const yb = (eave * (b + 1)) / bands - (bands > 1 ? 0.4 : 0)
-        pos.push(x0, ya, z0, x1, ya, z1, x1, yb, z1, x0, ya, z0, x1, yb, z1, x0, yb, z0)
-        for (let k = 0; k < 6; k++) col.push(c.r, c.g, c.b)
+        const yb = (eave * (b + 1)) / bands
+        const pane = i % 3 === 0 ? IN.mull : IN.glass
+        quad(x0, z0, x1, z1, ya, yb - 0.6, pane, i % 3 === 0 ? OUT.mull : OUT.glass)
+        quad(x0, z0, x1, z1, yb - 0.6, yb, IN.mull, OUT.mull)
       }
+    } else {
+      // A dark wall with a faint concourse band at the top of the stands.
+      quad(x0, z0, x1, z1, 0, top + 1, IN.wall, OUT.wall)
+      quad(x0, z0, x1, z1, top + 1, top + 2, IN.band, OUT.band)
+      quad(x0, z0, x1, z1, top + 2, eave, IN.wall, OUT.wall)
     }
+  }
+  const wall = (col: number[]) => {
     const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3))
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
     g.computeVertexNormals()
-    wall.push(g)
+    return g
   }
-  // The cap: rings from the eave up to the crown, less the opening of a retractable roof.
-  const open = (x: number, z: number) =>
-    style.roof !== 'retract' ? false : style.opening === 'round' ? ((x - CX) / 40) ** 2 + ((z - CZ) / 50) ** 2 < 1 : Math.abs(x - CX) < 34 && Math.abs(z - CZ) < 66
-  const pos: number[] = []
-  const uv: number[] = []
+
+  // Which parts of the roof let daylight in: all but the outer ring of a light roof, else the closed
+  // panels of a retractable roof (a long slot, or the round oculus).
+  const isSky = (x: number, z: number) => {
+    if (style.bright) return reach(x, z, hx, hz) < 0.8
+    if (style.roof !== 'retract') return false
+    return style.opening === 'round' ? ((x - CX) / 40) ** 2 + ((z - CZ) / 50) ** 2 < 1 : Math.abs(x - CX) < 30 && Math.abs(z - CZ) < 62
+  }
+  // The cap, in rings from the eave to the crown. The steel darkens toward the crown, away from the lamps.
+  const parts = { steel: { pos: [] as number[], uv: [] as number[], col: [] as number[] }, sky: { pos: [] as number[], uv: [] as number[], col: [] as number[] } }
   for (let k = 0; k < NR; k++) {
     const s0 = 1 - k / NR
     const s1 = 1 - (k + 1) / NR
@@ -153,63 +191,133 @@ function shell(style: StadiumStyle, stack: Stack): Shell {
       const b = plan(t1, s0, hx, hz)
       const c = plan(t1, s1, hx, hz)
       const d = plan(t0, s1, hx, hz)
-      if (open((a[0] + c[0]) / 2, (a[1] + c[1]) / 2)) continue
+      const sky = isSky((a[0] + c[0]) / 2, (a[1] + c[1]) / 2)
+      const out = sky ? parts.sky : parts.steel
       const P = [
-        [a[0], capY(s0), a[1]],
-        [b[0], capY(s0), b[1]],
-        [c[0], capY(s1), c[1]],
-        [d[0], capY(s1), d[1]],
+        [a[0], capY(s0), a[1], s0],
+        [b[0], capY(s0), b[1], s0],
+        [c[0], capY(s1), c[1], s1],
+        [d[0], capY(s1), d[1], s1],
       ]
       for (const j of [0, 1, 2, 0, 2, 3]) {
-        pos.push(...P[j])
-        uv.push(P[j][0] / 9, P[j][2] / 9)
+        out.pos.push(P[j][0], P[j][1], P[j][2])
+        out.uv.push(P[j][0] / 10, P[j][2] / 10)
+        const f = sky ? 0.82 + 0.18 * P[j][3] : 0.5 + 0.5 * P[j][3]
+        out.col.push(f, f, f)
       }
     }
   }
-  const capGeo = new THREE.BufferGeometry()
-  capGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  capGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  capGeo.computeVertexNormals()
-  const caps: THREE.BufferGeometry[] = [capGeo]
-  // A slot roof's panels, slid back and parked over each end.
-  if (style.roof === 'retract' && style.opening !== 'round') {
-    for (const e of [-1, 1]) {
-      const z = CZ + e * 80
-      const s = Math.abs(z - CZ) / hz
-      const g = new THREE.BoxGeometry(72, 1.4, 30)
-      g.translate(CX, capY(Math.min(1, s)) + 1.6, z)
-      const gi = g.toNonIndexed()
-      const u = new Float32Array(gi.attributes.position.count * 2)
-      gi.setAttribute('uv', new THREE.BufferAttribute(u, 2))
-      caps.push(gi)
+  const capGeo = (p: { pos: number[]; uv: number[]; col: number[] }) => {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2))
+    g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3))
+    g.computeVertexNormals()
+    return g
+  }
+  const steel = capGeo(parts.steel)
+  const sky = parts.sky.pos.length ? capGeo(parts.sky) : null
+
+  // The main trusses, hung under the roof with the lamps along them: two along the field for a slot roof
+  // (and Detroit's), a ring round the oculus, a catwalk ring under a dome.
+  const lines: [number, number][][] = []
+  const ring = (rx: number, rz: number) => {
+    const pts: [number, number][] = []
+    for (let i = 0; i <= 48; i++) pts.push([CX + rx * Math.cos((i / 48) * Math.PI * 2), CZ + rz * Math.sin((i / 48) * Math.PI * 2)])
+    return pts
+  }
+  if ((style.roof === 'retract' && style.opening !== 'round') || style.glassEnd === 'south') {
+    for (const sx of [-1, 1]) {
+      const pts: [number, number][] = []
+      for (let z = CZ - hz * 0.86; z <= CZ + hz * 0.86 + 0.01; z += 6) pts.push([CX + sx * 32, z])
+      lines.push(pts)
+    }
+  } else if (style.opening === 'round') lines.push(ring(42, 52))
+  else lines.push(ring(hx * 0.62, hz * 0.62))
+  const DEPTH = 3.2
+  const steelParts: THREE.BufferGeometry[] = []
+  const lampParts: THREE.BufferGeometry[] = []
+  const o = new THREE.Object3D()
+  for (const pts of lines) {
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x0, z0] = pts[i]
+      const [x1, z1] = pts[i + 1]
+      const mx = (x0 + x1) / 2
+      const mz = (z0 + z1) / 2
+      const y = capY(Math.min(1, reach(mx, mz, hx, hz)))
+      const len = Math.hypot(x1 - x0, z1 - z0)
+      const yaw = Math.atan2(x1 - x0, z1 - z0)
+      steelParts.push(box(1.4, DEPTH, len + 0.2, mx, y - DEPTH - 1.2, mz, '#5f666e', yaw))
+      // Two lamps under each length of truss, aimed at the field.
+      for (const f of [0.25, 0.75]) {
+        const g = new THREE.PlaneGeometry(1.8, 0.8)
+        o.position.set(x0 + (x1 - x0) * f, y - DEPTH - 1.7, z0 + (z1 - z0) * f)
+        o.lookAt(CX, 0, CZ)
+        o.updateMatrix()
+        g.applyMatrix4(o.matrix)
+        lampParts.push(g)
+      }
     }
   }
-  // Lamps: a ring of banks under the roof, aimed at the field.
-  const lamps: THREE.BufferGeometry[] = []
-  const o = new THREE.Object3D()
-  const ls = style.roof === 'retract' ? 0.82 : 0.55
-  for (let i = 0; i < 30; i++) {
-    const [x, z] = plan((i / 30) * Math.PI * 2, ls, hx, hz)
-    const g = new THREE.PlaneGeometry(5, 1.6)
-    o.position.set(x, capY(ls) - 1.2, z)
+  // And a ring of lamps round the eave, under the edge of the roof.
+  for (let i = 0; i < 64; i++) {
+    const [x, z] = plan((i / 64) * Math.PI * 2, 0.9, hx, hz)
+    const g = new THREE.PlaneGeometry(1.6, 0.7)
+    o.position.set(x, capY(0.9) - 1, z)
     o.lookAt(CX, 0, CZ)
     o.updateMatrix()
     g.applyMatrix4(o.matrix)
-    lamps.push(g)
+    lampParts.push(g)
   }
-  return { wall: merge(wall), cap: merge(caps), lamps: merge(lamps) }
+  return {
+    wallIn: wall(win),
+    wallOut: wall(wout),
+    steel,
+    sky,
+    capOut: sky ? merge([steel, sky]) : steel,
+    trusses: steelParts.length ? merge(steelParts) : null,
+    lamps: merge(lampParts),
+  }
 }
 
-/** The translucent panels of a light roof: a pale grid of cushions. */
-function cushionTexture(): THREE.CanvasTexture {
+/** The steel under a roof: dark panels between lighter beams, with braces across them. */
+function steelTexture(): THREE.CanvasTexture {
+  const cv = document.createElement('canvas')
+  cv.width = cv.height = 128
+  const g = cv.getContext('2d')!
+  g.fillStyle = '#22262b'
+  g.fillRect(0, 0, 128, 128)
+  g.strokeStyle = '#363c43'
+  g.lineWidth = 2
+  g.beginPath()
+  g.moveTo(0, 0)
+  g.lineTo(128, 128)
+  g.moveTo(128, 0)
+  g.lineTo(0, 128)
+  g.stroke()
+  g.fillStyle = '#545b63'
+  g.fillRect(0, 0, 128, 5)
+  g.fillRect(0, 0, 5, 128)
+  g.fillStyle = '#3b4148'
+  g.fillRect(0, 62, 128, 3)
+  const t = new THREE.CanvasTexture(cv)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+}
+
+/** Translucent panels seen from below: a dim daylight between dark ribs. */
+function panelTexture(): THREE.CanvasTexture {
   const cv = document.createElement('canvas')
   cv.width = cv.height = 64
   const g = cv.getContext('2d')!
-  g.fillStyle = '#f7fafc'
+  g.fillStyle = '#939ca4'
   g.fillRect(0, 0, 64, 64)
-  g.fillStyle = '#c3ccd3'
-  g.fillRect(0, 0, 64, 3)
-  g.fillRect(0, 0, 3, 64)
+  g.fillStyle = '#7f8891'
+  g.fillRect(0, 31, 64, 2)
+  g.fillStyle = '#3a4047'
+  g.fillRect(0, 0, 64, 4)
+  g.fillRect(0, 0, 4, 64)
   const t = new THREE.CanvasTexture(cv)
   t.colorSpace = THREE.SRGBColorSpace
   t.wrapS = t.wrapT = THREE.RepeatWrapping
@@ -355,7 +463,8 @@ function landmark(kind: NonNullable<StadiumStyle['landmark']>, stack: Stack): { 
 export function StadiumExtras({ style, stack }: { style: StadiumStyle; stack: Stack }) {
   const roofed = style.roof === 'dome' || style.roof === 'retract'
   const sh = useMemo(() => (roofed ? shell(style, stack) : null), [style, stack, roofed])
-  const cushion = useMemo(() => (style.bright ? cushionTexture() : null), [style])
+  const steelTex = useMemo(() => (roofed ? steelTexture() : null), [roofed])
+  const panelTex = useMemo(() => (sh?.sky ? panelTexture() : null), [sh])
   const hung = useMemo(() => (style.hung ? hungBoard(style.hung) : null), [style])
   const hungTex = useMemo(() => {
     if (!style.hung) return null
@@ -368,18 +477,31 @@ export function StadiumExtras({ style, stack }: { style: StadiumStyle; stack: St
   const mark = useMemo(() => (style.landmark ? landmark(style.landmark, stack) : null), [style, stack])
   return (
     <group>
-      {sh && (
+      {sh && steelTex && (
         <>
-          <mesh geometry={sh.wall}>
-            <meshLambertMaterial vertexColors side={THREE.DoubleSide} emissive="#3b4148" />
+          {/* Inside: unlit, so the roof stays as dark as the photos however the scene is lit. */}
+          <mesh geometry={sh.wallIn}>
+            <meshBasicMaterial vertexColors side={THREE.FrontSide} />
           </mesh>
-          <mesh geometry={sh.cap}>
-            {cushion ? (
-              <meshLambertMaterial map={cushion} color="#f4f7fa" emissive="#a7b1ba" side={THREE.DoubleSide} />
-            ) : (
-              <meshLambertMaterial color="#dfe3e8" emissive="#6c737b" side={THREE.DoubleSide} />
-            )}
+          <mesh geometry={sh.wallOut}>
+            <meshLambertMaterial vertexColors side={THREE.BackSide} emissive="#3b4148" />
           </mesh>
+          <mesh geometry={sh.steel}>
+            <meshBasicMaterial map={steelTex} vertexColors side={THREE.FrontSide} />
+          </mesh>
+          {sh.sky && panelTex && (
+            <mesh geometry={sh.sky}>
+              <meshBasicMaterial map={panelTex} vertexColors side={THREE.FrontSide} />
+            </mesh>
+          )}
+          <mesh geometry={sh.capOut}>
+            <meshLambertMaterial color="#dfe3e8" emissive="#6c737b" side={THREE.BackSide} />
+          </mesh>
+          {sh.trusses && (
+            <mesh geometry={sh.trusses}>
+              <meshBasicMaterial vertexColors />
+            </mesh>
+          )}
           <mesh geometry={sh.lamps}>
             <meshBasicMaterial color="#fffbea" side={THREE.DoubleSide} />
           </mesh>

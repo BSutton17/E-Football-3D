@@ -2257,3 +2257,49 @@ gets the ordinary ×1.15.
 **Checked:** `multi-human.test.ts` now forces Cover 1 (the human CB is in man on the human WR, with the
 ×1.6 bonus) and Cover 3 (the human CB isn't in man, and the receiver gets only ×1.15). The lobby hint and
 ROADMAP M7 now describe the new rule.
+
+## D87: Indoor stadiums look indoor; canopies in shade; compared against the photos
+
+The user: "indoor stadiums don't feel like they are indoor, the roofs should be darker since the lights
+cause shadows instead of being brightly illuminated."
+
+D85 was built without the photos. Its roofs were a pale cap lit from inside (a glowing cushion grid on
+the translucent ones), which read as an overcast sky. Every interior photo in `Stadium Photos/`
+(Detroit, Las Vegas, Dallas, Atlanta, Houston, Indianapolis, Arizona) shows the opposite: the field is
+the brightest thing in the building, the roof's underside is dark steel crossed by lighter trusses, and
+the light comes from rows of lamps hung on those trusses.
+
+**Now (`StadiumExtras.tsx`):**
+- **The roof underside** is unlit dark steel: a beam grid with braces, darker toward the crown, away
+  from the lamps. Seen from above, the roof is still the light grey it was, so the outside view
+  doesn't change. It's the same shape drawn twice, inside faces and outside faces, with their own
+  materials.
+- **Translucent roofs** (LV, MIN, LA, ARI) let in a dim daylight between dark ribs, and only inside
+  the outer ring of steel.
+- **Retractable roofs are shown closed.** In every photo they're closed for the game. The closed panels
+  (the slot over the field, Atlanta's oculus) use the same dim panel look.
+- **Trusses with lamps:**
+  - slot roofs and Detroit: two main trusses along the field, as in the photos;
+  - Atlanta: a ring round the oculus;
+  - other domes: a catwalk ring.
+  
+  Every roof also gets a ring of lamps under the eave.
+- **The inside wall** above the stands is dark, with a faint concourse band. Glass ends are panes
+  between mullions and transoms, in a daylight tone that's bright but not white.
+- **Canopies** (MIA, BUF, PHI, SEA and the others built from profiles) now have a shaded underside;
+  only the top and the front edge stay white, as in the photos.
+- **Charlotte** gets the uptown skyline beyond the north end, as its photos show.
+
+**Compared with the photos and unchanged:** BAL, BUF (already the new 2026 building), CHI, CIN, CLE,
+DEN, GB, JAX, KC, MIA, NE, PHI, PIT, SEA, SF, TB, TEN, WAS. Their seat colors, decks, open ends,
+canopies and landmarks match. MetLife's real seats are grey, but the earlier rule stands: shared
+buildings take the home team's colors.
+
+**Rejected:**
+- **Dimming the scene lights indoors.** That would darken the field and players too, and the photos
+  show them bright. The roof is unlit, so it stays dark however the scene is lit.
+- **Showing the retractable roofs open, as D85 did.** It isn't what the photos show, and it makes the
+  building feel outdoors.
+
+**Draw calls:** a roofed stadium has two more meshes than before (outside wall and outside cap), plus
+the panels and trusses. That's about 4 more in all.

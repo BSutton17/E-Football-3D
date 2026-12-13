@@ -12,7 +12,7 @@ import { join } from 'node:path'
 const outDir = process.argv[2] ?? 'C:/tmp/d82'
 mkdirSync(outDir, { recursive: true })
 const PORT = 4180
-const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: 'client', shell: true, stdio: 'ignore' })
+const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { cwd: 'client', shell: true, stdio: 'ignore' })
 const url = `http://localhost:${PORT}/?start=online&dev=1`
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 

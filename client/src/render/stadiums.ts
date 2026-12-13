@@ -82,8 +82,9 @@ const STADIUMS: Record<string, StadiumStyle> = {
       boards: [{ end: 1, x: 26.7, w: 44 }, { end: -1, x: 26.7, w: 44 }],
     },
   },
-  // Black-and-blue seats, a club level on the sidelines, two-deck ends, open corners.
-  CAR: { ...S('open', 3), seats: '#1e2a3a', stack: venue([low(26), club(12), up(24)], [low(26), up(20, 0)], [low(26)], { boards: [{ end: 1, x: 26.7, w: 46 }, { end: -1, x: 26.7, w: 46 }] }) },
+  // Black-and-blue seats, a club level on the sidelines, two-deck ends, open corners; uptown's towers
+  // beyond the north end (the photos).
+  CAR: { ...S('open', 3), seats: '#1e2a3a', stack: venue([low(26), club(12), up(24)], [low(26), up(20, 0)], [low(26)], { boards: [{ end: 1, x: 26.7, w: 46 }, { end: -1, x: 26.7, w: 46 }], skyline: 'north' }) },
   // Tall, steep sidelines (suites stacked on one side, a club deck on the other) with the upper decks
   // cantilevered out over the lower bowl; short one-deck ends; the old colonnades outside; navy seats.
   CHI: {

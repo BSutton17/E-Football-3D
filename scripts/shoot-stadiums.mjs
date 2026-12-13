@@ -3,7 +3,7 @@
 //   cams  — comma list, default "wide,stands"; teams — comma list, default all 32.
 // Serves client/dist itself (run `npm run build` first).
 import { chromium } from 'playwright'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -11,7 +11,7 @@ const ALL = 'ARI,ATL,BAL,BUF,CAR,CHI,CIN,CLE,DAL,DEN,DET,GB,HOU,IND,JAX,KC,LV,LA
 const [outDir = 'test-results/stadiums', cams = 'wide,stands', teams = ALL, extra = ''] = process.argv.slice(2)
 mkdirSync(outDir, { recursive: true })
 const PORT = 4181
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: 'client', shell: true, stdio: 'ignore', detached: true })
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { cwd: 'client', shell: true, stdio: 'ignore', detached: true })
 let browser
 try {
   for (let i = 0; i < 80; i++) {
@@ -34,5 +34,6 @@ try {
   }
 } finally {
   await browser?.close()
-  try { process.kill(-server.pid) } catch { server.kill() }
+  if (process.platform === 'win32' && server.pid) spawnSync('taskkill', ['/F', '/T', '/PID', String(server.pid)], { stdio: 'ignore' })
+  else try { process.kill(-server.pid) } catch { server.kill() }
 }

@@ -42,11 +42,41 @@ Ticked when it's built and verified, with its decision number.
 - [x] Player builder: a much better UI; height and weight cap the stats; per-position height and weight
       ranges (researched); 95 overall maximum: D81 (sim-tested; desktop and phone shots)
 - [x] Uniforms from the user's reference images; pick the jerseys before the game: D84 (136 sets; desktop and phone shots)
-- [~] All 32 stadiums; shared stadiums take the home team's stand colors; the Bengals in all white
-      get white stands: D85. All 32 are built and shot. **Not yet compared with the photos**: the
-      photo folder is only on the user's machine, and this was a cloud session (see the entry below).
+- [x] All 32 stadiums; shared stadiums take the home team's stand colors; the Bengals in all white
+      get white stands: D85. Compared with the photos, indoor roofs redone: D87.
 - [ ] Delete the photo folder once stadiums and jerseys are done (the user's machine; wait for the
       photo comparison)
+- [ ] Cover 6 and Cover 9: the zones are in the wrong place
+- [ ] Phones: make the game playable (auto catch, look assist, and the like), so mouse and keyboard
+      aren't a big advantage
+
+## 2026-12-12: indoor stadiums look indoor; every stadium checked against the photos (D87)
+
+**What was built:**
+- **Roofed stadiums** (DET, NO, LV, MIN, LA, ARI, ATL, DAL, HOU, IND):
+  - the underside of the roof is dark steel with lighter trusses, and rows of lamps hang along the
+    main trusses and round the eave;
+  - translucent roofs and the closed retractable panels let in a dim daylight;
+  - the wall above the stands is dark;
+  - glass ends are daylight panes between mullions.
+  
+  Retractable roofs are now shown closed, as in every photo.
+- **Canopies** have a shaded underside.
+- **Charlotte** gets its skyline.
+- The other 18 open-air stadiums matched their photos and weren't changed.
+- The stadium screenshot script now kills its own server tree and passes Vite's `--bypass-lock`. A
+  Vite preview on port 4180 that wasn't started by this session was left running.
+
+**How it was checked:**
+- All three type checks pass.
+- 207 tests passed in 38 files.
+- The build passes.
+- I looked at the `stands` and `wide` cameras for all 10 roofed stadiums, `stands` for the other 20,
+  and contact sheets of the photos for every team.
+- A game in Las Vegas at 1280×720 and 844×390 touch.
+
+**What's next:** small uniform fixes against the sheets, then deleting the photo folder, then the
+Cover 6 and Cover 9 zones, then phone assists.
 
 ## 2026-12-12: head-to-head humans are matched up only on man calls (D86)
 

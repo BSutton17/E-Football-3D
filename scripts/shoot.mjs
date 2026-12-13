@@ -18,7 +18,7 @@ const [outDir = 'test-results', query = '', waitMs = '2500'] = args.filter((a) =
 mkdirSync(outDir, { recursive: true })
 
 const PORT = 4179
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], {
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], {
   cwd: 'client',
   shell: true,
   stdio: 'ignore',

@@ -146,10 +146,13 @@ function build(stack: Stack, seatColor: THREE.Color): Built {
   const tagColor: Record<string, THREE.Color> = {}
   for (const [k, v] of Object.entries(COLORS)) tagColor[k] = new THREE.Color(v)
   tagColor.seat = seatColor
+  const canopyShade = new THREE.Color('#3c4248')
   const at = (q: THREE.Vector3, n: THREE.Vector3, w: number, y: number) => new THREE.Vector3(q.x + n.x * w, y, q.z + n.z * w)
 
   const sweep = (path: PathPt[], edges: Edge[], capped: boolean) => {
     const dir = readDir(path)
+    // A canopy's underside (its first roof edge, out over the seats) is in shadow (D87, the photos).
+    const underside = edges.find((x) => x.tag === 'roof')
     let a: [number, number] = [0, 0]
     for (const e of edges) {
       const b = e.to
@@ -167,7 +170,7 @@ function build(stack: Stack, seatColor: THREE.Color): Built {
         if (textured) {
           const k = dir / TILE_YD[e.tag as 'ribbon' | 'honor']
           textured.quad(va, vb, vc, vd, [oa.cum[i] * k, 0, ob.cum[i] * k, 1, ob.cum[i + 1] * k, 1, oa.cum[i + 1] * k, 0], white)
-        } else (e.tag === 'roof' ? roofs : solid).quad(va, vb, vc, vd, [0, 0, 0, 0, 0, 0, 0, 0], tagColor[e.tag])
+        } else (e.tag === 'roof' ? roofs : solid).quad(va, vb, vc, vd, [0, 0, 0, 0, 0, 0, 0, 0], e === underside ? canopyShade : tagColor[e.tag])
         // The painted crowd on seats away from the field: a sheet just above the steps.
         if (e.tag === 'seat' && !e.fans) {
           const ku = 1 / (TILE_COLS * SEAT)
@@ -662,7 +665,7 @@ export function StackedStadium({ style, stack }: { style: StadiumStyle; stack: S
       </mesh>
       {built.roofs && (
         <mesh geometry={built.roofs}>
-          <meshLambertMaterial color="#eef1f4" emissive="#7d848c" side={THREE.DoubleSide} />
+          <meshLambertMaterial vertexColors emissive="#3a3f45" side={THREE.DoubleSide} />
         </mesh>
       )}
       <mesh geometry={built.sheets}>
