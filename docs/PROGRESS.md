@@ -41,14 +41,27 @@ Ticked when it's built and verified, with its decision number.
 - [x] Varied tackle animations by angle and speed; gang tackles: D80 (desktop shots of held, side, fall, big)
 - [x] Player builder: a much better UI; height and weight cap the stats; per-position height and weight
       ranges (researched); 95 overall maximum: D81 (sim-tested; desktop and phone shots)
-- [x] Uniforms from the user's reference images; pick the jerseys before the game: D84 (136 sets; desktop and phone shots)
+- [x] Uniforms from the user's reference images; pick the jerseys before the game: D84 (136 sets; desktop and phone shots); touch-ups after a set-by-set check: D88
 - [x] All 32 stadiums; shared stadiums take the home team's stand colors; the Bengals in all white
       get white stands: D85. Compared with the photos, indoor roofs redone: D87.
-- [ ] Delete the photo folder once stadiums and jerseys are done (the user's machine; wait for the
-      photo comparison)
+- [x] Delete the photo folder once stadiums and jerseys are done (deleted 2026-12-12, after D87 and D88)
 - [ ] Cover 6 and Cover 9: the zones are in the wrong place
 - [ ] Phones: make the game playable (auto catch, look assist, and the like), so mouse and keyboard
       aren't a big advantage
+
+## 2026-12-12: uniform touch-ups (D88); photo folder deleted
+
+**What was built:** I compared every set with its sheet. The only fixes were five facemask colors
+(Steelers, Jets, Vikings, Seahawks throwback) and Washington's black alternate numbers, which were
+invisible and are now gold. After this commit, `Stadium Photos/` was deleted from the user's machine,
+as asked. It was never in git (it's in .gitignore). Working copies of the uniform sheets are still in
+`C:/tmp/uni` on this machine.
+
+**How it was checked:**
+- All three type checks pass.
+- 207 tests passed in 38 files, including "no default pairing clashes".
+- The build passes.
+- In-game side-camera shots at 1280×720 and 844×390 touch: PIT home vs SEA away, WAS alternate vs PIT.
 
 ## 2026-12-12: indoor stadiums look indoor; every stadium checked against the photos (D87)
 

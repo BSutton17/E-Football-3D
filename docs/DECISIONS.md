@@ -2303,3 +2303,21 @@ buildings take the home team's colors.
 
 **Draw calls:** a roofed stadium has two more meshes than before (outside wall and outside cap), plus
 the panels and trusses. That's about 4 more in all.
+
+## D88: Uniform touch-ups from a set-by-set check against the sheets
+
+The user: "The uniforms look good, just minor tweaks is all."
+
+I rendered all 136 sets as flat figures next to each team's uniform sheet
+(`scripts/dump-uniforms.ts` writes them out as JSON) and compared them one by one. The colors of
+helmets, jerseys, pants, stripes and socks matched. What didn't match:
+- **Facemasks:** grey had been the default where a mask was hard to see.
+  - Steelers home, away and alternate: black.
+  - Jets white and throwback: white.
+  - Vikings alternate and throwback: white.
+  - Seahawks throwback: royal blue.
+- **Washington's black alternate:** the numbers were burgundy on black. The sheet outlines them in
+  gold, and our model can't draw outlines, so they were invisible. They're gold now.
+
+**Rejected:** adding number outlines. That's a second number layer on every jersey, which is a bigger
+change than "minor tweaks", and now only Washington's black set needs one.

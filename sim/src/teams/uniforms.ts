@@ -42,9 +42,9 @@ const ROWS: Record<string, readonly Row[]> = {
   ],
   NYJ: [
     ['Color', '#125740', '#e8e8e8', '#125740', '#ffffff', '#ffffff', '#125740', '#ffffff', '#125740'],
-    ['White', '#ffffff', '#9a9a9a', '#ffffff', '#125740', '#125740', '#ffffff', '#125740', '#ffffff'],
+    ['White', '#ffffff', '#ffffff', '#ffffff', '#125740', '#125740', '#ffffff', '#125740', '#ffffff'],
     ['Alt', '#000000', '#125740', '#000000', '#ffffff', '#125740', '#000000', '#125740', '#000000'],
-    ['Throwback', '#ffffff', '#9a9a9a', '#ffffff', '#125740', '#125740', '#ffffff', '#125740', '#ffffff'],
+    ['Throwback', '#ffffff', '#ffffff', '#ffffff', '#125740', '#125740', '#ffffff', '#125740', '#ffffff'],
     ['Rivalry', '#1c1c1c', '#1c1c1c', '#2f3430', '#c8c8c8', '#9a9a9a', '#2f3430', '#9a9a9a', '#1c1c1c'],
   ],
   BAL: [
@@ -66,9 +66,9 @@ const ROWS: Record<string, readonly Row[]> = {
     ['Throwback', '#ffffff', '#311D00', '#ffffff', '#311D00', '#FF3C00', '#ffffff', '#FF3C00', '#ffffff'],
   ],
   PIT: [
-    ['Home', '#101820', '#9a9a9a', '#101820', '#ffffff', '#FFB612', '#FFB612', '#101820', '#101820'],
-    ['Away', '#101820', '#9a9a9a', '#ffffff', '#101820', '#FFB612', '#FFB612', '#101820', '#101820'],
-    ['Alternate', '#101820', '#9a9a9a', '#101820', '#FFB612', '#FFB612', '#101820', '#FFB612', '#101820'],
+    ['Home', '#101820', '#101820', '#101820', '#ffffff', '#FFB612', '#FFB612', '#101820', '#101820'],
+    ['Away', '#101820', '#101820', '#ffffff', '#101820', '#FFB612', '#FFB612', '#101820', '#101820'],
+    ['Alternate', '#101820', '#101820', '#101820', '#FFB612', '#FFB612', '#101820', '#FFB612', '#101820'],
     ['Throwback', '#FFB612', '#9a9a9a', '#FFB612', '#ffffff', '#101820', '#C8B480', '#C8B480', '#FFB612'],
   ],
   HOU: [
@@ -140,7 +140,7 @@ const ROWS: Record<string, readonly Row[]> = {
   WAS: [
     ['Color', '#5A1414', '#FFB612', '#5A1414', '#ffffff', '#FFB612', '#ffffff', '#FFB612', '#5A1414'],
     ['White', '#5A1414', '#FFB612', '#ffffff', '#5A1414', '#5A1414', '#5A1414', '#FFB612', '#ffffff'],
-    ['Alt', '#101010', '#101010', '#101010', '#5A1414', '#5A1414', '#101010', '#FFB612', '#101010'],
+    ['Alt', '#101010', '#101010', '#101010', '#FFB612', '#5A1414', '#101010', '#FFB612', '#101010'],
   ],
   CHI: [
     ['Color', '#0B162A', '#0B162A', '#0B162A', '#ffffff', '#C83803', '#ffffff', '#C83803', '#0B162A'],
@@ -165,8 +165,8 @@ const ROWS: Record<string, readonly Row[]> = {
   MIN: [
     ['Color', '#4F2683', '#101010', '#4F2683', '#ffffff', '#FFC62F', '#ffffff', '#FFC62F', '#4F2683'],
     ['White', '#4F2683', '#101010', '#ffffff', '#4F2683', '#FFC62F', '#4F2683', '#FFC62F', '#ffffff'],
-    ['Alt', '#ffffff', '#9a9a9a', '#ffffff', '#4F2683', '#B0B7BC', '#ffffff', '#4F2683', '#ffffff'],
-    ['Throwback', '#4F2683', '#9a9a9a', '#3F1C70', '#ffffff', '#FFC62F', '#ffffff', '#FFC62F', '#3F1C70'],
+    ['Alt', '#ffffff', '#ffffff', '#ffffff', '#4F2683', '#B0B7BC', '#ffffff', '#4F2683', '#ffffff'],
+    ['Throwback', '#4F2683', '#ffffff', '#3F1C70', '#ffffff', '#FFC62F', '#ffffff', '#FFC62F', '#3F1C70'],
     ['Rivalry', '#3B2A55', '#9E7C3C', '#3B2A55', '#ffffff', '#9E7C3C', '#3B2A55', '#ffffff', '#3B2A55'],
   ],
   ATL: [
@@ -217,7 +217,7 @@ const ROWS: Record<string, readonly Row[]> = {
     ['Away', '#002244', '#002244', '#ffffff', '#002244', '#002244', '#002244', '#69BE28', '#ffffff'],
     ['Rivalries', '#14323a', '#14323a', '#A5ACAF', '#69BE28', '#69BE28', '#A5ACAF', '#002244', '#002244'],
     ['Alternate', '#002244', '#002244', '#69BE28', '#002244', '#002244', '#69BE28', '#002244', '#69BE28'],
-    ['Throwback', '#B0B7BC', '#9a9a9a', '#2B4FB5', '#ffffff', '#69BE28', '#B0B7BC', '#2B4FB5', '#2B4FB5'],
+    ['Throwback', '#B0B7BC', '#2B4FB5', '#2B4FB5', '#ffffff', '#69BE28', '#B0B7BC', '#2B4FB5', '#2B4FB5'],
   ],
 }
 
