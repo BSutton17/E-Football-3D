@@ -16,7 +16,8 @@ describe('play calling with a human receiver', () => {
         const me = s.players[s.humanId]
         step(s, me ? { [me.id]: neutralInput(me.lookYaw) } : {}, DT)
         const play = s.play
-        if (s.phase === 'live' && play && play !== lastPlay && !play.special && s.sit.possession === 0) {
+        // A kneel-down is the clock plan running out a half, not a play call (D97).
+        if (s.phase === 'live' && play && play !== lastPlay && !play.special && s.sit.possession === 0 && play.call.offense !== 'kneel') {
           lastPlay = play
           const run = PLAY_BY_ID[play.call.offense]?.kind === 'run'
           total++

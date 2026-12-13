@@ -6,10 +6,11 @@ import { FORMATIONS, type SlotRole } from './formations'
 import { ROUTE_READY, classifyPath } from './routes'
 
 export type PlayKind = 'run' | 'pass' | 'screen' | 'pa'
-export type RunScheme = 'insideZone' | 'outsideZone' | 'power' | 'counter' | 'draw' | 'dive' | 'sneak' | 'kneel'
+export type RunScheme = 'insideZone' | 'outsideZone' | 'power' | 'counter' | 'draw' | 'dive' | 'sneak' | 'kneel' | 'jetSweep'
 
 export interface RunSpec {
-  carrier: 'RB' | 'QB'
+  /** Who carries: the back, the QB, or (a jet sweep, D97) the man in jet motion. */
+  carrier: SlotRole | 'QB'
   scheme: RunScheme
   /** Aiming point, yards from the ball toward the play side (+ = right as drawn). */
   hole: number
@@ -161,6 +162,22 @@ export const PLAYBOOK: OffPlay[] = [
     routes: { X: 'block', SL: 'block', SR: 'block', Z: 'flat' },
     reads: [], drop: 0, run: { carrier: 'RB', scheme: 'insideZone', hole: 2.4 },
     blurb: 'Jet motion one way pulls the linebackers; the back runs inside zone the other way.', tags: ['short'],
+  },
+  // Jet sweeps (D97): the man in jet motion takes the handoff at full speed as he passes the QB and
+  // races for the edge; everyone else seals the defense inside.
+  {
+    id: 'jetSweep', name: 'Jet Sweep', formation: 'gunDoubles', kind: 'run',
+    motion: { role: 'Z', pts: [[4.2, 4.3]], jet: true },
+    routes: { X: 'block', SL: 'block', SR: 'block', RB: 'block' },
+    reads: [], drop: 0, run: { carrier: 'Z', scheme: 'jetSweep', hole: -8, lead: 'RB' },
+    blurb: 'Z in jet motion takes the handoff at full speed as he passes the QB and races for the far edge; the back leads.', tags: [],
+  },
+  {
+    id: 'jetSweepSingle', name: 'Jet Sweep (under center)', formation: 'singleback', kind: 'run',
+    motion: { role: 'Z', pts: [[3.8, 1.8]], jet: true },
+    routes: { X: 'block', SR: 'block', Y: 'block', RB: 'block' },
+    reads: [], drop: 0, run: { carrier: 'Z', scheme: 'jetSweep', hole: -13, lead: 'RB' },
+    blurb: 'Z flies across behind the QB, who turns and hands it to him on the run; the tight end and the back seal the edge.', tags: [],
   },
   {
     id: 'motionFlood', name: 'Motion Flood', formation: 'gunDoubles', kind: 'pass',

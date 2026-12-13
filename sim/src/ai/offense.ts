@@ -10,6 +10,7 @@ import { cutRetention } from './routeRunning'
 import type { GameState, Player } from '../types'
 import { carrierOf, free, sinceSnap, stand, steerTo } from './common'
 import { PLAY_BY_ID } from '../plays/playbook'
+import { FORMATIONS } from '../plays/formations'
 
 /** Defenders who are coming after the QB (crossed or crossing the line). */
 function rushers(s: GameState, team: number): Player[] {
@@ -463,6 +464,23 @@ export function blockFor(s: GameState, p: Player, carrier: Player): void {
   steerTo(p, best.x - (ex / e) * 0.8, best.z - (ez / e) * 0.8, true, 6)
 }
 
+/**
+ * A jet sweep (D97): he's already flying across from his motion. Keep the speed, run right past the
+ * QB's belly (just in front of him, toward the line) for the handoff, then bend for the edge.
+ */
+export const JET_MESH = { ahead: 0.6, behind: 0.7, past: 1.2 }
+function jetMesh(s: GameState, p: Player, qb: Player, holeX: number): void {
+  const play = s.play!
+  const side = Math.sign(holeX - qb.x) || 1
+  const passed = (p.x - qb.x) * side > JET_MESH.past
+  // From the gun he crosses in front of the QB; under centre, behind him.
+  const under = FORMATIONS[PLAY_BY_ID[play.call.offense].formation]?.underCenter
+  const mz = qb.z + play.dir * (under ? -JET_MESH.behind : JET_MESH.ahead)
+  if (!passed) return steerTo(p, qb.x + side * (JET_MESH.past + 1), mz, true, 12)
+  // Missed it somehow (the QB kept it): get out of the way toward the edge.
+  steerTo(p, holeX, play.losZ - play.dir, true)
+}
+
 /** The back before the handoff: get to the mesh point (draw: pass-set first). */
 export function thinkRunnerPreHandoff(s: GameState, p: Player, qb: Player): void {
   const play = s.play!
@@ -470,6 +488,7 @@ export function thinkRunnerPreHandoff(s: GameState, p: Player, qb: Player): void
   const t = sinceSnap(s)
   const dir = play.dir
   const holeX = s.sit.ballX + (call.run?.hole ?? 0) * play.call.mirror
+  if (call.run?.scheme === 'jetSweep') return jetMesh(s, p, qb, holeX)
   if (call.run?.scheme === 'draw' && t < 0.45) return steerTo(p, p.x, p.z, false)
   if (call.run?.scheme === 'counter' && t < 0.35) return steerTo(p, p.x - Math.sign(holeX - s.sit.ballX) * 2, p.z, true)
   // Mesh: aim at the QB's side toward the hole, then on toward the hole.

@@ -341,7 +341,7 @@ export function setupPlay(s: GameState): void {
       continue
     }
     const rname = routeOf(tag)
-    if (play.run && play.run.carrier === 'RB' && tag === 'RB' && play.kind !== 'pa') {
+    if (play.run && play.run.carrier !== 'QB' && tag === play.run.carrier && play.kind !== 'pa') {
       p.ai.role = 'runner'
       p.ai.label = `Run: ${play.name}`
       continue

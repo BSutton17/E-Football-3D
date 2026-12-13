@@ -93,8 +93,30 @@ describe('pre-snap motion', () => {
     }
   })
 
+  it('a jet sweep hands the ball to the man in motion, on the run', () => {
+    for (const id of ['jetSweep', 'jetSweepSingle']) {
+      const { s, idle, hike } = presnap(id, 'cover3')
+      const mo = s.play!.motion!
+      const z = s.players[mo.id]
+      expect(z.ai.tag).toBe('Z')
+      step(s, hike(), DT)
+      until(s, () => s.phase !== 'presnap', idle)
+      until(s, () => s.play?.carrier === z.id || s.phase !== 'live', idle, 60 * 6)
+      expect(s.play?.carrier, id).toBe(z.id)
+      expect(hypot2(z.vx, z.vz), id).toBeGreaterThan(4)
+      // The art: a motion line, then his run line from its end through the mesh to the far edge.
+      const art = offenseArt(id, 1)
+      const m = art.lines.find((l) => l.kind === 'motion')!
+      const run = art.lines.find((l) => l.kind === 'run')!
+      expect(run.owner).toBe(m.owner)
+      expect(run.pts[0]).toEqual(m.pts[m.pts.length - 1])
+      expect(Math.sign(run.pts[run.pts.length - 1].x)).toBe(-Math.sign(m.pts[0].x))
+      expect(art.lines.some((l) => l.owner === 'Z' && l.kind === 'route')).toBe(false)
+    }
+  })
+
   it('computer offenses run the motion plays and they end like football plays', () => {
-    for (const off of ['jetFlat', 'jetZone', 'motionFlood', 'hbMotionWheel']) {
+    for (const off of ['jetFlat', 'jetZone', 'motionFlood', 'hbMotionWheel', 'jetSweep', 'jetSweepSingle']) {
       const { rows } = runPlays(11, 20, { forceOff: off })
       expect(rows.length, off).toBe(20)
       const avg = rows.reduce((a, r) => a + r.yards, 0) / rows.length

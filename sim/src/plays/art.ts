@@ -68,7 +68,7 @@ export function offenseArt(playId: string, mirror: 1 | -1): PlayArt {
     const role = sp.role
     const at = spot[role]
     const name = play.routes[role]
-    if (run && run.carrier === 'RB' && role === 'RB' && play.kind !== 'pa') continue
+    if (run && run.carrier !== 'QB' && role === run.carrier && play.kind !== 'pa') continue
     if (run && play.kind === 'pa' && role === 'RB') {
       art.lines.push({ owner: role, kind: 'fake', pts: [at, { x: holeX * 0.5, y: at.y + 2.5 }] })
       if (!name || name === 'block') continue
@@ -102,10 +102,12 @@ export function offenseArt(playId: string, mirror: 1 | -1): PlayArt {
     }
   })
   if (run) {
-    const carrier = run.carrier === 'QB' ? 'QB' : 'RB'
-    if (play.kind !== 'pa') {
+    const carrier = run.carrier
+    if (play.kind !== 'pa' && spot[carrier]) {
       const from = spot[carrier]
-      const mesh = run.carrier === 'QB' ? from : { x: Math.sign(holeX || 1) * 0.7, y: Math.max(from.y, -f.qbDepth - 0.2) }
+      // A jet sweep (D97) meshes on the way across: in front of a shotgun QB, behind one under centre.
+      const jet = { x: 0, y: -f.qbDepth + (f.underCenter ? -0.7 : 0.6) }
+      const mesh = run.carrier === 'QB' ? from : run.scheme === 'jetSweep' ? jet : { x: Math.sign(holeX || 1) * 0.7, y: Math.max(from.y, -f.qbDepth - 0.2) }
       art.lines.push({ owner: carrier, kind: 'run', pts: [from, mesh, { x: holeX, y: 0.2 }, { x: holeX + Math.sign(holeX) * 0.5, y: 5 }] })
     }
   }
@@ -226,7 +228,7 @@ export function liveArt(s: GameState, only?: 'off' | 'def'): PlayArt | null {
         const tag = ai.tag as keyof NonNullable<typeof call.colors>
         art.lines.push({ owner: id, kind: 'route', pts, color: call?.colors?.[tag] })
       } else if (ai.role === 'runner') {
-        art.lines.push({ owner: id, kind: 'run', pts: [at, { x: holeX, y: 0.2 }, { x: holeX + Math.sign(holeX) * 0.5, y: 5 }] })
+        art.lines.push({ owner: id, kind: 'run', pts: [from, { x: holeX, y: 0.2 }, { x: holeX + Math.sign(holeX) * 0.5, y: 5 }] })
       } else if (ai.role === 'runBlock' || ai.role === 'passPro' || ai.role === 'screenBlock') {
         const pull = ai.flag === 1 || ai.flag === 2
         art.lines.push({

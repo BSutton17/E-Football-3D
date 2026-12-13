@@ -28,4 +28,11 @@ export async function run(page, { name, shot, wait }) {
   console.log('snapped after', ((Date.now() - t0) / 1000).toFixed(1), 's')
   await wait(500)
   await shot('snap')
+  // D97: on a jet sweep, the handoff to the man in motion, then the run.
+  if (await page.evaluate(() => window.__runner.state.play?.isRun)) {
+    await page.waitForFunction(() => window.__runner.state.play?.handedOff, null, { timeout: 8000, polling: 30 }).catch(() => {})
+    console.log('handoff', await page.evaluate(() => { const s = window.__runner.state; const c = s.players[s.play.carrier]; return { tag: c?.ai.tag, motion: c?.id === s.play.motion?.id } }))
+    await wait(700)
+    await shot('run')
+  }
 }

@@ -162,8 +162,10 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
   // Runs: open up and meet the back at the mesh point (under centre: step back to ~3 yd).
   if (call.kind === 'run') {
     const side = Math.sign(call.run!.hole * play.call.mirror) || 1
-    const meshZ = f.underCenter ? play.losZ - dir * 3.0 : startZ
-    steerTo(qb, s.sit.ballX + side * 0.5, meshZ, true, 8)
+    // A jet sweep (D97): stay home and hand it to him as he flies by (under centre, a short step back).
+    const jet = call.run!.scheme === 'jetSweep'
+    const meshZ = f.underCenter ? play.losZ - dir * (jet ? 1.4 : 3.0) : startZ
+    steerTo(qb, s.sit.ballX + (jet ? 0 : side * 0.5), meshZ, true, 8)
     qb.lookYaw = Math.atan2(side, 0)
     return { kind: 'none' }
   }

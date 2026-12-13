@@ -70,6 +70,43 @@ Ticked when it's built and verified, with its decision number.
 
 - [x] Plays with pre-snap motion, shown by a blue arrow; HIKE starts the motion and the ball is
       snapped automatically when he gets there: D96
+- [x] Jet sweeps: the man in jet motion takes the handoff as he passes the QB: D97
+
+## 2026-12-13: jet sweeps (D97)
+
+**What was built:**
+- **Two jet sweeps:** Jet Sweep (Shotgun Doubles) and Jet Sweep (under center) (Singleback). Z goes in
+  jet motion, the ball is snapped as he arrives, and the QB hands it to him on the run. He races for
+  the far edge with the back leading.
+- **The motion man as carrier.** A designed run can now give the ball to any skill player, not only
+  the back.
+- **Art:** the blue motion, then his run line through the mesh, on the cards, the minimap and the
+  Motion tab.
+
+**How it was checked:**
+- All three type checks pass.
+- 236 tests passed in 46 files.
+  - `motion.test.ts` adds a jet-sweep test for both plays: the hike starts the motion, the snap is
+    automatic, Z gets the ball while still moving faster than 4 yd/s, and the art is right.
+  - The computer-vs-computer test runs both plays.
+- The build passes.
+- Computer-vs-computer runs, 240 plays each:
+  - Jet Sweep: 6.5 yd a carry;
+  - Jet Sweep (under center): 3.8 yd a carry.
+
+  The tuning is in D97.
+- Screenshots looked at, at 1280×720 and 844×390 (touch), as the QB:
+  - the Motion tab with both sweep cards;
+  - the pre-snap;
+  - the motion running with SNAP on the phone;
+  - the snap;
+  - the handoff, confirmed to Z the man in motion (a 6-yd gain on desktop).
+
+**Not done / limits:**
+- A human playing the jet man (as a receiver) wasn't tried in the browser.
+- The human QB can't keep it or fake it; the handoff is automatic.
+- Four Verticals is still about 18 yd a play (D96).
+
 
 ## 2026-12-13: pre-snap motion (D96)
 

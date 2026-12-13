@@ -2817,3 +2817,57 @@ his arm reaches. It needs its own look.
 - `afterplay.test.ts`: a player still walking straight to his huddle counts as gathering, and the
   threshold is back to D68's 0.7. Players who ran deep routes are often still on their way when it
   samples, which D95's 0.65 only papered over.
+
+## D97: Jet sweeps: the man in jet motion takes the handoff on the run
+
+The user: "This should also allow jet sweeps" (after D96's motion plays).
+
+**How it works:**
+- **Any skill player can carry now.** A run's `carrier` may be any slot. A man whose slot is the
+  carrier is set up as the runner, so the existing handoff hands him the ball when he passes within
+  reach of the QB.
+- **The play.** A jet-sweep play sends Z in jet motion toward the QB. The ball is snapped automatically
+  as he arrives (D96), still at full speed.
+- **Before the handoff** (`jetMesh` in `offense.ts`), he sprints to a mesh point just past the QB's
+  shoulder:
+  - from the shotgun, 0.6 yd in front of the QB;
+  - under center, 0.7 yd behind him.
+
+  Once he is past the QB, he heads for the aiming point on the far side, and the normal carrier logic
+  takes over after the handoff.
+- **The QB** stays where he took the snap and hands it off; he doesn't step to a back. Under center
+  the mesh is shallower than on other runs.
+- **Blocking.** Everyone else blocks. The back leads to the edge.
+- **The art** draws the blue motion, then his orange run line from the end of the motion, through the
+  mesh, to the far edge. The cards, the minimap and the play browser's Motion tab all show it.
+
+**The plays:**
+
+| Play | Formation | Motion | Aiming point | Run yards per carry | Median | Losses | 10+ yd runs |
+|---|---|---|---|---|---|---|---|
+| Jet Sweep | Shotgun Doubles | Z, ending 4.3 yd deep | 8 yd outside the ball | 6.5 | 4 | 15% | 55 |
+| Jet Sweep (under center) | Singleback | Z, ending 1.8 yd deep | 13 yd outside the ball | 3.8 | 4 | 6% | 17 |
+
+The table is from computer-vs-computer runs, 240 plays each. For comparison, outside zone from
+singleback averages 3.75 yd a carry. Jet sweeps are meant as a change-up, a bigger-play run used now
+and then. This is a rough target, not a sourced number.
+
+**Tuning:**
+- **The shotgun sweep first aimed 13 yd wide:** 2.2 yd a carry, 28% losses. A trace showed a flat run
+  to the sideline while the edge defenders were unblocked. Aiming 8 yd out turns it upfield sooner
+  (5.7–6.5 yd a carry).
+- **Under center**, aiming 8 yd wide was worse (2.8). It runs around a tight end, so it keeps the
+  wider aim. A 1.8 yd mesh depth was tried against 2.2 and was slightly better (3.9 vs 3.7).
+
+**A test fix:** `wr-calls.test.ts` counted the clock plan's end-of-half kneel-down as a run call. The
+new plays shifted the random sequence, so the game now reached a kneel after two runs. The test now
+skips kneels. They aren't play calls, and the coach's rule against three straight runs doesn't cover
+them.
+
+**Rejected:**
+- **A pitch or toss to the jet man.** The game has no pitch-ball flight. A hand-to-hand exchange on
+  the run is also how most NFL jet sweeps are run.
+- **A new "jet runner" role.** The existing runner role and handoff work once the carrier can be any
+  slot. That's less code and the same behavior.
+
+**Still open:** Four Verticals is still about 18 yd a play (see D96).
