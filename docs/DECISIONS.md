@@ -2534,3 +2534,44 @@ an AI until they reconnect again."
   - back online, the guest's seat is his again and his screen is live.
 - In software rendering (3 fps, two pages) the host was briefly benched by the silent-seat rule during
   long stalls. On the GPU (60 fps) never. A real device would have to stall for 5 s first.
+
+## D93: Every stadium checked against photos from several angles; the missing details added
+
+The user: "Go through every NFL stadium and use online images from different angles to improve the
+accuracy of how each stadium looks. Some have small details missing."
+
+**How:**
+- For every stadium I fetched about 6–8 free photos from Wikimedia Commons (aerial, inside and
+  outside; no account, a slow polite pace).
+- I rendered our version from four cameras (wide, end, top, a lower-bowl seat), then put each
+  stadium's photos and renders on one sheet and compared them.
+- Some searches returned unrelated photos (old stadiums of the same name, other buildings), so for a
+  few stadiums the check rests on fewer views.
+
+**What I prioritized:** what a player sees from the field. The roofed stadiums' exteriors (all one
+plain shell) are only visible from the high dev camera, so I left them.
+
+**Added (batch 1):**
+- **Light towers** (`lights: { kind: 'towers' }`): tall cross-braced steel rigs above the stands, each
+  with a lamp head tipped at the field.
+  - Tennessee's red lattice towers, four each side: the first thing you notice there.
+  - Baltimore's tall white rigs.
+  - Washington's white frames, all round.
+  - Jacksonville's grey ones.
+  - Tampa's short white ones.
+  - These stadiums drop the generic light bar.
+- **Wavy rim** (`crest` in a stack): the top deck rises toward the middle of each side and end and
+  dips into the corners, and the light bar rides it.
+  - Arrowhead's crown (0.38 of the top deck's height).
+  - Denver's gentler wave (0.22).
+- **See-through glass ends:** the panes are their own translucent mesh, and the city stands behind
+  them at Las Vegas, Minnesota and Indianapolis. The photos from inside all show a skyline through the
+  glass.
+- **Las Vegas:** the tall dark torch in the north end, in front of the glass.
+- **Houston:** the roof is white translucent fabric (bright inside, as every interior photo shows),
+  and the end-zone boards are much wider (66 yd).
+
+**Rejected:**
+- **Downloading many more photos per stadium.** Wikimedia rate-limits fast clients. Six to eight
+  views per stadium were enough to find what was missing.
+- **Modelling the roofed stadiums' exteriors.** They're never seen in play.

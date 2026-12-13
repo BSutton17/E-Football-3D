@@ -8,7 +8,7 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { TEAM_COLORS } from './teamColors'
 import type { StadiumStyle } from './stadiums'
-import { extent, type Edge, type Stack, type Tag } from './stacks'
+import { crestAt, crestPoints, extent, type Edge, type Stack, type Tag } from './stacks'
 import { profiles, StadiumExtras } from './StadiumExtras'
 import { boardTexture, CORNER_R, Crowd, crowdTexture, GAP_END, GAP_SIDE, SEAT, TILE_COLS, TILE_ROWS, type FanSeat } from './Stadium'
 
@@ -22,12 +22,11 @@ interface PathPt {
   n: THREE.Vector3
 }
 
-function straight(x0: number, z0: number, x1: number, z1: number, nx: number, nz: number): PathPt[] {
+function straight(x0: number, z0: number, x1: number, z1: number, nx: number, nz: number, steps = 1): PathPt[] {
   const n = new THREE.Vector3(nx, 0, nz)
-  return [
-    { p: new THREE.Vector3(x0, 0, z0), n },
-    { p: new THREE.Vector3(x1, 0, z1), n },
-  ]
+  const out: PathPt[] = []
+  for (let i = 0; i <= steps; i++) out.push({ p: new THREE.Vector3(x0 + ((x1 - x0) * i) / steps, 0, z0 + ((z1 - z0) * i) / steps), n })
+  return out
 }
 
 /** A quarter circle round a corner, from angle a0 to a1 (0 = facing out along x, π/2 = along z). */
@@ -45,14 +44,14 @@ function arc(sx: number, sz: number, a0: number, a1: number): PathPt[] {
 }
 
 /** The two sidelines, the straight part behind each end zone, and the four corners between them. */
-function paths(): { sides: PathPt[][]; ends: PathPt[][]; corners: PathPt[][] } {
+function paths(steps = 1): { sides: PathPt[][]; ends: PathPt[][]; corners: PathPt[][] } {
   const za = -GAP_END + 4
   const zb = L + GAP_END - 4
   const xa = -GAP_SIDE + 4
   const xb = W + GAP_SIDE - 4
   return {
-    sides: [straight(-GAP_SIDE, za, -GAP_SIDE, zb, -1, 0), straight(W + GAP_SIDE, za, W + GAP_SIDE, zb, 1, 0)],
-    ends: [straight(xa, -GAP_END, xb, -GAP_END, 0, -1), straight(xa, L + GAP_END, xb, L + GAP_END, 0, 1)],
+    sides: [straight(-GAP_SIDE, za, -GAP_SIDE, zb, -1, 0, steps), straight(W + GAP_SIDE, za, W + GAP_SIDE, zb, 1, 0, steps)],
+    ends: [straight(xa, -GAP_END, xb, -GAP_END, 0, -1, steps), straight(xa, L + GAP_END, xb, L + GAP_END, 0, 1, steps)],
     corners: [arc(-1, -1, 0, Math.PI / 2), arc(1, -1, Math.PI / 2, 0), arc(-1, 1, 0, Math.PI / 2), arc(1, 1, Math.PI / 2, 0)],
   }
 }
@@ -150,12 +149,19 @@ function build(stack: Stack, seatColor: THREE.Color, canopyLight = false): Built
   const canopyShade = new THREE.Color(canopyLight ? '#e6eaed' : '#3c4248')
   const at = (q: THREE.Vector3, n: THREE.Vector3, w: number, y: number) => new THREE.Vector3(q.x + n.x * w, y, q.z + n.z * w)
 
-  const sweep = (path: PathPt[], edges: Edge[], capped: boolean) => {
+  // A wavy rim (D93): each point of a side or an end has its own squeeze of the top deck; corners are
+  // all at the low end of the wave.
+  const crest = stack.crest ?? 0
+  const sweep = (path: PathPt[], edges: Edge[], capped: boolean, wave: 'run' | 'flat' = 'run') => {
     const dir = readDir(path)
+    const fs = path.map((_, i) => (crest ? (wave === 'flat' ? 1 - crest : crestAt(crest, i / (path.length - 1))) : 1))
+    const ptsAt = fs.map((f) => crestPoints(edges, f))
+    const pt = (i: number, k: number): [number, number] => (k < 0 ? [0, 0] : ptsAt[i][k])
     // A canopy's underside (its first roof edge, out over the seats) is in shadow (D87, the photos).
     const underside = edges.find((x) => x.tag === 'roof')
     let a: [number, number] = [0, 0]
-    for (const e of edges) {
+    for (let k = 0; k < edges.length; k++) {
+      const e = edges[k]
       const b = e.to
       const oa = offset(path, a[0])
       const ob = offset(path, b[0])
@@ -164,10 +170,11 @@ function build(stack: Stack, seatColor: THREE.Color, canopyLight = false): Built
         const P = path[i]
         const Q = path[i + 1]
         if (P.p.distanceTo(Q.p) < 1e-6 && P.n.distanceTo(Q.n) < 1e-6) continue
-        const va = at(P.p, P.n, a[0], a[1])
-        const vb = at(P.p, P.n, b[0], b[1])
-        const vc = at(Q.p, Q.n, b[0], b[1])
-        const vd = at(Q.p, Q.n, a[0], a[1])
+        const [aP, bP, aQ, bQ] = [pt(i, k - 1), pt(i, k), pt(i + 1, k - 1), pt(i + 1, k)]
+        const va = at(P.p, P.n, aP[0], aP[1])
+        const vb = at(P.p, P.n, bP[0], bP[1])
+        const vc = at(Q.p, Q.n, bQ[0], bQ[1])
+        const vd = at(Q.p, Q.n, aQ[0], aQ[1])
         if (textured) {
           const k = dir / TILE_YD[e.tag as 'ribbon' | 'honor']
           textured.quad(va, vb, vc, vd, [oa.cum[i] * k, 0, ob.cum[i] * k, 1, ob.cum[i + 1] * k, 1, oa.cum[i + 1] * k, 0], white)
@@ -177,7 +184,7 @@ function build(stack: Stack, seatColor: THREE.Color, canopyLight = false): Built
           const ku = 1 / (TILE_COLS * SEAT)
           const v1 = (e.rows ?? 1) / TILE_ROWS
           sheets.quad(
-            at(P.p, P.n, a[0], a[1] + 0.45), at(Q.p, Q.n, a[0], a[1] + 0.45), at(Q.p, Q.n, b[0], b[1] + 0.45), at(P.p, P.n, b[0], b[1] + 0.45),
+            at(P.p, P.n, aP[0], aP[1] + 0.45), at(Q.p, Q.n, aQ[0], aQ[1] + 0.45), at(Q.p, Q.n, bQ[0], bQ[1] + 0.45), at(P.p, P.n, bP[0], bP[1] + 0.45),
             [oa.cum[i] * ku, 0, oa.cum[i + 1] * ku, 0, oa.cum[i + 1] * ku, v1, oa.cum[i] * ku, v1], white,
           )
         }
@@ -208,14 +215,14 @@ function build(stack: Stack, seatColor: THREE.Color, canopyLight = false): Built
     }
     // Close the open ends of a run of stands: the profile as a solid slab of concrete.
     if (capped) {
-      const sh = new THREE.Shape()
-      sh.moveTo(0, 0)
-      for (const e of edges) sh.lineTo(e.to[0], e.to[1])
-      sh.closePath()
-      const g = new THREE.ShapeGeometry(sh)
-      const pa = g.attributes.position
-      const idx = g.index!.array
-      for (const end of [path[0], path[path.length - 1]]) {
+      for (const [end, i] of [[path[0], 0], [path[path.length - 1], path.length - 1]] as const) {
+        const sh = new THREE.Shape()
+        sh.moveTo(0, 0)
+        for (const q of ptsAt[i]) sh.lineTo(q[0], q[1])
+        sh.closePath()
+        const g = new THREE.ShapeGeometry(sh)
+        const pa = g.attributes.position
+        const idx = g.index!.array
         const verts: THREE.Vector3[] = []
         for (let k = 0; k < pa.count; k++) verts.push(at(end.p, end.n, pa.getX(k), pa.getY(k)))
         solid.tris(verts, idx, tagColor.concrete)
@@ -224,7 +231,7 @@ function build(stack: Stack, seatColor: THREE.Color, canopyLight = false): Built
   }
 
   // Left sideline, right sideline; south end, north end; the two south corners, then the two north.
-  const { sides, ends, corners } = paths()
+  const { sides, ends, corners } = paths(crest ? 16 : 1)
   const pr = profiles(stack)
   sweep(sides[0], pr.side, true)
   sweep(sides[1], pr.side2, true)
@@ -232,7 +239,7 @@ function build(stack: Stack, seatColor: THREE.Color, canopyLight = false): Built
   sweep(ends[1], pr.end, true)
   corners.forEach((p, i) => {
     const edges = i < 2 ? pr.corner2 : pr.corner
-    if (edges.length) sweep(p, edges, true)
+    if (edges.length) sweep(p, edges, true, 'flat')
   })
 
   // The field wall: a padded wall all the way round, in front of the first row (and across an open
@@ -619,6 +626,84 @@ function Skyline({ end }: { end: 'north' | 'south' }) {
 
 // ── The video board ─────────────────────────────────────────────────────────────────────────────────
 
+// ── Light towers (D93) ──────────────────────────────────────────────────────────────────────────────
+// Some open stadiums carry their lights on tall steel rigs above the top of the stands, and you know the
+// place by them (Tennessee's red lattice towers, Baltimore's, Washington's). The rest keep the light bar
+// along the top of their stands (StadiumExtras). One steel mesh and one lamp mesh for all of them.
+
+/** Lamp heads: a grid of bright panels centred at c, facing (fx, fz) and tipped down by `tilt`. */
+function lampGrid(out: THREE.BufferGeometry[], c: THREE.Vector3, fx: number, fz: number, cols: number, rows: number, tilt: number, size: number) {
+  for (let r = 0; r < rows; r++) {
+    for (let k = 0; k < cols; k++) {
+      const g = new THREE.PlaneGeometry(size, size * 0.85)
+      g.translate((k - (cols - 1) / 2) * size * 1.25, (r - (rows - 1) / 2) * size * 1.1, 0.35)
+      g.rotateX(tilt)
+      g.rotateY(Math.atan2(fx, fz))
+      g.translate(c.x, c.y, c.z)
+      out.push(g)
+    }
+  }
+}
+
+export function lightTowers(style: StadiumStyle, stack: Stack): { steel: THREE.BufferGeometry; lamps: THREE.BufferGeometry } | null {
+  const spec = style.lights
+  if (spec?.kind !== 'towers') return null
+  const pr = profiles(stack)
+  const za = -GAP_END + 4
+  const zb = L + GAP_END - 4
+  const xa = -GAP_SIDE + 4
+  const xb = W + GAP_SIDE - 4
+  const boardsAt = (e: 1 | -1) => (stack.boards ?? []).filter((q) => q.end === e).map((q) => ({ x: q.x, w: q.w ?? 40 }))
+  // Each run of stands: a point on its front line, the way along it, its length, the way out, its profile.
+  const runs = [
+    { ox: -GAP_SIDE, oz: za, ax: 0, az: 1, len: zb - za, nx: -1, nz: 0, edges: pr.side, boards: [] as { x: number; w: number }[], n: spec.n ?? 4 },
+    { ox: W + GAP_SIDE, oz: za, ax: 0, az: 1, len: zb - za, nx: 1, nz: 0, edges: pr.side2, boards: [], n: spec.n ?? 4 },
+  ]
+  if (spec.ends) {
+    runs.push({ ox: xa, oz: -GAP_END, ax: 1, az: 0, len: xb - xa, nx: 0, nz: -1, edges: pr.end2, boards: boardsAt(-1), n: 2 })
+    runs.push({ ox: xa, oz: L + GAP_END, ax: 1, az: 0, len: xb - xa, nx: 0, nz: 1, edges: pr.end, boards: boardsAt(1), n: 2 })
+  }
+  const steel: THREE.BufferGeometry[] = []
+  const lamps: THREE.BufferGeometry[] = []
+  const H = spec.h ?? 13
+  for (const r of runs) {
+    const fx = -r.nx
+    const fz = -r.nz
+    const at = (d: number, w: number, y: number) => new THREE.Vector3(r.ox + r.ax * d + r.nx * w, y, r.oz + r.az * d + r.nz * w)
+    const { back, top } = extent(r.edges)
+    const w = back - 1.2
+    for (let i = 0; i < r.n; i++) {
+      // Spread along the run, the outer ones in from its ends; on an end, beside its video board.
+      let d = (r.len * (i + 0.5)) / r.n
+      if (r.boards.length) d = i === 0 ? 7 : r.len - 7
+      if (r.boards.some((b) => Math.abs(r.ox + r.ax * d - b.x) < b.w / 2 + 6)) continue
+      // A lattice frame: two legs leaning in, cross-braced, the lamp head on top tipped at the field.
+      const l0 = at(d - 3.2, w, top)
+      const r0 = at(d + 3.2, w, top)
+      const l1 = at(d - 2.2, w - 0.8, top + H)
+      const r1 = at(d + 2.2, w - 0.8, top + H)
+      steel.push(bar(l0, l1, 0.45), bar(r0, r1, 0.45))
+      const K = 4
+      for (let k = 0; k < K; k++) {
+        const a0 = l0.clone().lerp(l1, k / K)
+        const b0 = r0.clone().lerp(r1, k / K)
+        const a1 = l0.clone().lerp(l1, (k + 1) / K)
+        const b1 = r0.clone().lerp(r1, (k + 1) / K)
+        steel.push(bar(a0, b1, 0.22), bar(b0, a1, 0.22), bar(a1, b1, 0.25))
+      }
+      const c = at(d, w - 1.2, top + H + 2.6)
+      const frame = new THREE.BoxGeometry(10, 5.2, 0.6)
+      frame.rotateX(0.35)
+      frame.rotateY(Math.atan2(fx, fz))
+      frame.translate(c.x - fx * 0.3, c.y, c.z - fz * 0.3)
+      steel.push(frame)
+      lampGrid(lamps, c, fx, fz, 6, 3, 0.35, 1.3)
+    }
+  }
+  if (!lamps.length) return null
+  return { steel: merge(steel), lamps: merge(lamps) }
+}
+
 function videoBoards(stack: Stack): { frame: THREE.BufferGeometry; screen: THREE.BufferGeometry } | null {
   if (!stack.boards?.length) return null
   const frame: THREE.BufferGeometry[] = []
@@ -657,6 +742,7 @@ export function StackedStadium({ style, stack }: { style: StadiumStyle; stack: S
   const built = useMemo(() => build(stack, seatColor, !!style.canopyLight), [stack, seatColor, style.canopyLight])
   const roof = useMemo(() => (stack.canopy ? canopy(stack.canopy) : null), [stack])
   const board = useMemo(() => videoBoards(stack), [stack])
+  const lights = useMemo(() => lightTowers(style, stack), [style, stack])
   const tex = useMemo(() => ({ wall: wallTexture(!!style.stripes, style.wall), ribbon: ribbonTexture(!!style.stripes), honor: honorTexture(), board: boardTexture() }), [home, fansKey, style])
   const sheetTex = useMemo(() => crowdTexture(seatColor, true), [seatColor, fansKey])
   return (
@@ -701,6 +787,16 @@ export function StackedStadium({ style, stack }: { style: StadiumStyle; stack: S
           </mesh>
           <mesh geometry={board.screen}>
             <meshBasicMaterial map={tex.board} />
+          </mesh>
+        </>
+      )}
+      {lights && (
+        <>
+          <mesh geometry={lights.steel}>
+            <meshLambertMaterial color={style.lights?.color ?? '#3a3f45'} />
+          </mesh>
+          <mesh geometry={lights.lamps}>
+            <meshBasicMaterial color="#fffbea" side={THREE.DoubleSide} />
           </mesh>
         </>
       )}

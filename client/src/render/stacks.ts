@@ -47,6 +47,9 @@ export interface Stack {
   canopy?: { front: number; ends: number; back: number; y: number; drop: number; rest: [number, number] }
   /** A city skyline beyond one end (seen over the open end). */
   skyline?: 'north' | 'south'
+  /** D93: the top deck's rim waves: highest at the middle of each side and end, lower toward the
+   *  corners by this fraction of the top deck's height (Arrowhead's crown, Denver's). */
+  crest?: number
 }
 
 // ── Profiles from a few numbers (D85) ───────────────────────────────────────────────────────────────
@@ -119,6 +122,29 @@ export function profile(decks: Deck[], opts: ProfileOpts = {}): Edge[] {
     go(0, -(y), 'white')
   } else go(0, -y, 'white')
   return out
+}
+
+/**
+ * A wavy rim (D93): the top deck squeezed toward its front by f (1 = as drawn). Points from the top deck's
+ * seats on are pulled toward the deck's front row; the foot of the back wall stays on the ground.
+ * Returns the profile's points (each edge's `to`) for that f.
+ */
+export function crestPoints(edges: Edge[], f: number): [number, number][] {
+  let last = -1
+  edges.forEach((e, i) => {
+    if (e.tag === 'seat') last = i
+  })
+  if (f >= 0.999 || last < 1) return edges.map((e) => e.to)
+  // The top deck starts after the last structure under it: walk back over its seat edges.
+  let first = last
+  while (first > 0 && edges[first - 1].tag === 'seat') first--
+  const pv = edges[first - 1].to
+  return edges.map((e, i) => (i < first ? e.to : [pv[0] + (e.to[0] - pv[0]) * f, e.to[1] === 0 ? 0 : pv[1] + (e.to[1] - pv[1]) * f]))
+}
+
+/** How much of the top deck stands at t (0..1) along a side or an end, for a crest. */
+export function crestAt(crest: number, t: number): number {
+  return 1 - crest * (1 - Math.sin(Math.PI * Math.min(1, Math.max(0, t))))
 }
 
 /** The highest point of a profile and how far out its back is. */

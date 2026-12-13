@@ -43,7 +43,7 @@ export interface StadiumStyle {
   /** A video board hung over the field: a four-sided box, a ring round the oculus, or a long oval. */
   hung?: 'box' | 'halo' | 'oval'
   /** Something you'd know the place by, beyond an end. */
-  landmark?: 'ship' | 'lighthouse' | 'colonnade' | 'spires'
+  landmark?: 'ship' | 'lighthouse' | 'colonnade' | 'spires' | 'torch'
   // ── D90 ──
   /** The steel under a roof: dark (the default, D87) or painted white and lit (Dallas). */
   steel?: 'dark' | 'light'
@@ -51,6 +51,11 @@ export interface StadiumStyle {
   canopyLight?: boolean
   /** A wall of glass at one end of a roofed stadium (or both). */
   glassEnd?: 'north' | 'south' | 'both'
+  // ── D93 (photos from several angles) ──
+  /** The floodlights on tall steel lattice rigs above the top of the stands ('towers', in `color`:
+   *  Tennessee, Baltimore, Washington), or none at all. Without it an open stadium has the light bar
+   *  along the top of its sidelines. `n`: rigs a sideline; `ends`: two on each end too; `h`: height. */
+  lights?: { kind: 'towers' | 'none'; color?: string; ends?: boolean; n?: number; h?: number }
 }
 
 const S = (roof: Roof, tiers: 1 | 2 | 3, bright = false): StadiumStyle => ({ roof, tiers, bright })
@@ -74,8 +79,9 @@ const STADIUMS: Record<string, StadiumStyle> = {
   // A round opening in the roof (the "pinwheel" panels shown open) and a ring-shaped video board hung
   // round it; three decks all the way round; dark seats.
   ATL: { ...S('retract', 3), opening: 'round', hung: 'halo', seats: '#2b2b30', stack: venue([low(28), club(12, 2), up(28)], [low(28), club(10), up(26)], [low(28), club(10), up(26)]) },
-  // Purple seats, three decks on the sidelines, two at the ends, open corners above the lower bowl.
-  BAL: { ...S('open', 3), seats: '#4b2e83', stack: venue([low(26), club(12), up(24)], [low(26), up(22, 0)], [low(26)], { boards: [{ end: 1, x: 26.7, w: 48 }, { end: -1, x: 26.7, w: 48 }] }) },
+  // Purple seats, three decks on the sidelines, two at the ends, open corners above the lower bowl; the
+  // tall white light rigs along the top of every side (D93, the photos).
+  BAL: { ...S('open', 3), seats: '#4b2e83', lights: { kind: 'towers', color: '#dfe2e5', n: 4, h: 11, ends: true }, stack: venue([low(26), club(12), up(24)], [low(26), up(22, 0)], [low(26)], { boards: [{ end: 1, x: 26.7, w: 48 }, { end: -1, x: 26.7, w: 48 }] }) },
   // The new stadium (2026): steep stands close to the field, a canopy over most of the seats on all four
   // sides, blue seats.
   BUF: {
@@ -113,7 +119,7 @@ const STADIUMS: Record<string, StadiumStyle> = {
   // four-sided video board hung over the field between the 20s.
   DAL: { ...S('retract', 3), hung: 'box', steel: 'light', glassEnd: 'both', seats: '#3c4f6b', stack: venue([low(30), club(12, 2), up(30)], [low(28), club(10), up(24, 0)], [low(28), club(10), up(24, 0)]) },
   // Orange seats; three decks that run round the corners; the upper rim's wave; boards at both ends.
-  DEN: { ...S('open', 3), seats: '#d0622a', stack: venue([low(26), club(14), up(28)], [low(26), club(10), up(24, 0)], [low(26), club(10), up(24, 0)], { boards: [{ end: -1, x: 26.7, w: 50 }, { end: 1, x: 26.7, w: 40 }] }) },
+  DEN: { ...S('open', 3), seats: '#d0622a', stack: venue([low(26), club(14), up(28)], [low(26), club(10), up(24, 0)], [low(26), club(10), up(24, 0)], { boards: [{ end: -1, x: 26.7, w: 50 }, { end: 1, x: 26.7, w: 40 }], crest: 0.22 }) },
   // A fixed dome; Honolulu-blue seats; the old warehouse's windows along one end.
   DET: { ...S('dome', 2), glassEnd: 'south', seats: '#1f6fa8', stack: venue([low(28), up(26, 2)], [low(28), up(22, 1)], [low(28), up(22, 1)], { boards: [{ end: 1, x: 26.7, w: 48 }, { end: -1, x: 26.7, w: 48 }] }) },
   // One great bowl of aluminum benches round the whole field, a green wall, suites and seats stacked
@@ -128,8 +134,9 @@ const STADIUMS: Record<string, StadiumStyle> = {
       boards: [{ end: 1, x: 26.7, w: 40 }, { end: -1, x: 26.7, w: 40 }],
     },
   },
-  // A retractable roof (shown open), red seats, three decks, boards at both ends.
-  HOU: { ...S('retract', 3), seats: '#a6192e', stack: venue([low(28), club(12), up(28)], [low(28), up(26)], [low(28), up(26)], { boards: [{ end: 1, x: 26.7, w: 56 }, { end: -1, x: 26.7, w: 56 }] }) },
+  // A retractable roof of white translucent fabric (bright inside, D93: the photos), red seats, three
+  // decks, and end-zone boards nearly as wide as the ends.
+  HOU: { ...S('retract', 3, true), seats: '#a6192e', stack: venue([low(28), club(12), up(28)], [low(28), up(26)], [low(28), up(26)], { boards: [{ end: 1, x: 26.7, w: 66 }, { end: -1, x: 26.7, w: 66 }] }) },
   // A retractable roof and the great window at the north end (a short end below it); blue seats.
   IND: {
     ...S('retract', 3), glassEnd: 'north', seats: '#1f4a9a',
@@ -140,11 +147,13 @@ const STADIUMS: Record<string, StadiumStyle> = {
       corner: P([low(26), up(14, 0)]),
       corner2: P([low(28), club(10), up(24)]),
       boards: [{ end: -1, x: 26.7, w: 48 }],
+      skyline: 'north',
     },
   },
-  // Teal seats, a club deck on the sidelines, a low north end (the party deck), huge boards.
+  // Teal seats, a club deck on the sidelines, a low north end (the party deck), huge boards, tall light
+  // rigs over the sidelines (D93).
   JAX: {
-    ...S('open', 2), seats: '#1d6f78',
+    ...S('open', 2), seats: '#1d6f78', lights: { kind: 'towers', color: '#a3a8ad', n: 3, h: 12 },
     stack: {
       side: P([low(30), club(10), up(22, 0)]),
       end: P([low(18)]),
@@ -154,11 +163,14 @@ const STADIUMS: Record<string, StadiumStyle> = {
       boards: [{ end: 1, x: 26.7, w: 62 }, { end: -1, x: 26.7, w: 62 }],
     },
   },
-  // Red seats in a steep two-deck bowl, a ring of suites between the decks, all the way round.
-  KC: { ...S('open', 2), seats: '#c8102e', stack: venue([low(30), up(30, 1, 2, 0.66)], [low(30), up(30, 1, 2, 0.66)], [low(30), up(30, 1, 2, 0.66)], { boards: [{ end: 1, x: 26.7, w: 40 }, { end: -1, x: 26.7, w: 40 }] }) },
-  // A translucent fixed roof, black seats, and the tall glass doors at the north end over a short end.
+  // Red seats in a steep two-deck bowl, a ring of suites between the decks, all the way round, and the
+  // upper deck's rim rising and falling round the bowl: high at the 50 and behind each end zone, low in
+  // the corners (D93, the photos).
+  KC: { ...S('open', 2), seats: '#c8102e', stack: venue([low(30), up(30, 1, 2, 0.66)], [low(30), up(30, 1, 2, 0.66)], [low(30), up(30, 1, 2, 0.66)], { boards: [{ end: 1, x: 26.7, w: 40 }, { end: -1, x: 26.7, w: 40 }], crest: 0.38 }) },
+  // A translucent fixed roof, black seats, the tall glass doors at the north end over a short end, and
+  // the torch standing in front of them (D93).
   LV: {
-    ...S('dome', 3, true), glassEnd: 'north', seats: '#1d1d1f',
+    ...S('dome', 3, true), glassEnd: 'north', seats: '#1d1d1f', landmark: 'torch',
     stack: {
       side: P([low(28), club(10), up(26)]),
       end: P([low(28), up(12, 0)]),
@@ -166,6 +178,7 @@ const STADIUMS: Record<string, StadiumStyle> = {
       corner: P([low(28), up(12, 0)]),
       corner2: P([low(28), up(24)]),
       boards: [{ end: -1, x: 26.7, w: 50 }],
+      skyline: 'north',
     },
   },
   // Shared (with LAR): a translucent canopy over the whole building and the long oval video board hung
@@ -193,6 +206,7 @@ const STADIUMS: Record<string, StadiumStyle> = {
       corner: P([low(26), up(16, 0)]),
       corner2: P([low(28), up(24)]),
       boards: [{ end: 1, x: 26.7, w: 46 }, { end: -1, x: 26.7, w: 46 }],
+      skyline: 'north',
     },
   },
   // Navy seats, two decks with suites on the sidelines, a low north end under the lighthouse and its
@@ -263,9 +277,10 @@ const STADIUMS: Record<string, StadiumStyle> = {
       skyline: 'north',
     },
   },
-  // The pirate ship over the north end; red seats; two decks on the sidelines.
+  // The pirate ship over the north end; red seats; two decks on the sidelines with white light rigs on
+  // top (D93).
   TB: {
-    ...S('open', 2), seats: '#a92a2a', landmark: 'ship',
+    ...S('open', 2), seats: '#a92a2a', landmark: 'ship', lights: { kind: 'towers', color: '#d9dbdd', n: 3, h: 7 },
     stack: {
       side: P([low(26), club(10), up(26, 0)]),
       end: P([low(26)]),
@@ -274,10 +289,12 @@ const STADIUMS: Record<string, StadiumStyle> = {
       boards: [{ end: -1, x: 26.7, w: 50 }, { end: 1, x: 6, w: 30 }],
     },
   },
-  // Navy and light-blue seats, two decks, open corners.
-  TEN: { ...S('open', 2), seats: '#2d5b8a', stack: venue([low(26), club(10), up(24, 0)], [low(26), up(18, 0)], [low(26)], { boards: [{ end: 1, x: 26.7, w: 44 }, { end: -1, x: 26.7, w: 44 }] }) },
-  // Burgundy seats, three decks on the sidelines, a two-deck bowl round the corners.
-  WAS: { ...S('open', 3), seats: '#6b1a22', stack: venue([low(28), club(12), up(26)], [low(28), up(22, 0)], [low(28), up(22, 0)], { boards: [{ end: 1, x: 26.7, w: 48 }, { end: -1, x: 26.7, w: 48 }] }) },
+  // Navy and light-blue seats, two decks, open corners, and the red lattice light towers over both
+  // sidelines that you know the place by (D93, the photos).
+  TEN: { ...S('open', 2), seats: '#2d5b8a', lights: { kind: 'towers', color: '#b3202c', n: 4, h: 15 }, stack: venue([low(26), club(10), up(24, 0)], [low(26), up(18, 0)], [low(26)], { boards: [{ end: 1, x: 26.7, w: 44 }, { end: -1, x: 26.7, w: 44 }] }) },
+  // Burgundy seats, three decks on the sidelines, a two-deck bowl round the corners, white steel light
+  // frames all round the top (D93).
+  WAS: { ...S('open', 3), seats: '#6b1a22', lights: { kind: 'towers', color: '#e6e8ea', n: 5, h: 8, ends: true }, stack: venue([low(28), club(12), up(26)], [low(28), up(22, 0)], [low(28), up(22, 0)], { boards: [{ end: 1, x: 26.7, w: 48 }, { end: -1, x: 26.7, w: 48 }] }) },
 }
 
 function metlife(): Stack {

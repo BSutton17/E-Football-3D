@@ -7,7 +7,7 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { boardTexture, CORNER_R, GAP_END, GAP_SIDE } from './Stadium'
 import type { StadiumStyle } from './stadiums'
-import { extent, type Edge, type Stack } from './stacks'
+import { crestAt, crestPoints, extent, type Edge, type Stack } from './stacks'
 
 const W = FIELD.WIDTH
 const L = FIELD.LENGTH
@@ -103,6 +103,8 @@ interface Shell {
   /** The wall seen from inside (its front faces point in) and from outside: same shape, own colors. */
   wallIn: THREE.BufferGeometry
   wallOut: THREE.BufferGeometry
+  /** A glass end's panes, see-through (D93: the city shows through them, as in the photos). */
+  glass: THREE.BufferGeometry | null
   /** The roof's underside: solid steel, and the translucent panels (or the closed retractable roof). */
   steel: THREE.BufferGeometry
   sky: THREE.BufferGeometry | null
@@ -136,6 +138,7 @@ function shell(style: StadiumStyle, stack: Stack): Shell {
   const IN = { wall: C('#1c2024'), glass: C('#93a6b4'), mull: C('#262b31'), band: C('#3a4047') }
   const OUT = { wall: C('#d3d6d9'), glass: C('#8fb0c4'), mull: C('#5d6a74'), band: C('#c4c8cc') }
   const wpos: number[] = []
+  const gpos: number[] = []
   const win: number[] = []
   const wout: number[] = []
   const quad = (x0: number, z0: number, x1: number, z1: number, ya: number, yb: number, ci: THREE.Color, co: THREE.Color) => {
@@ -153,8 +156,8 @@ function shell(style: StadiumStyle, stack: Stack): Shell {
       for (let b = 0; b < bands; b++) {
         const ya = (eave * b) / bands
         const yb = (eave * (b + 1)) / bands
-        const pane = i % 3 === 0 ? IN.mull : IN.glass
-        quad(x0, z0, x1, z1, ya, yb - 0.6, pane, i % 3 === 0 ? OUT.mull : OUT.glass)
+        if (i % 3 === 0) quad(x0, z0, x1, z1, ya, yb - 0.6, IN.mull, OUT.mull)
+        else gpos.push(x0, ya, z0, x1, ya, z1, x1, yb - 0.6, z1, x0, ya, z0, x1, yb - 0.6, z1, x0, yb - 0.6, z0)
         quad(x0, z0, x1, z1, yb - 0.6, yb, IN.mull, OUT.mull)
       }
     } else {
@@ -275,6 +278,13 @@ function shell(style: StadiumStyle, stack: Stack): Shell {
   return {
     wallIn: wall(win),
     wallOut: wall(wout),
+    glass: gpos.length
+      ? (() => {
+          const g = new THREE.BufferGeometry()
+          g.setAttribute('position', new THREE.Float32BufferAttribute(gpos, 3))
+          return g
+        })()
+      : null,
     steel,
     sky,
     capOut: sky ? merge([steel, sky]) : steel,
@@ -383,11 +393,17 @@ function rimLamps(stack: Stack): { lamps: THREE.BufferGeometry; masts: THREE.Buf
   const lamps: THREE.BufferGeometry[] = []
   const masts: THREE.BufferGeometry[] = []
   const o = new THREE.Object3D()
+  const za = -GAP_END + 4
+  const zb = L + GAP_END - 4
   for (const [edges, sx] of [[p.side, -1], [p.side2, 1]] as const) {
-    const [w, y] = lampSpot(edges)
-    const x = sx < 0 ? -GAP_SIDE - w : W + GAP_SIDE + w
     const roofed = edges.some((e) => e.tag === 'roof')
+    // A wavy rim (D93): the lamps ride the top of the stands wherever it is.
+    const wave = !!stack.crest && !roofed
     for (let z = -GAP_END + 8; z <= L + GAP_END - 8; z += 6) {
+      const pts = wave ? crestPoints(edges, crestAt(stack.crest!, (z - za) / (zb - za))) : null
+      const [w, y] = pts ? [Math.max(...pts.map((q) => q[0])) - 0.6, Math.max(...pts.map((q) => q[1])) + 2.4] : lampSpot(edges)
+      const x = sx < 0 ? -GAP_SIDE - w : W + GAP_SIDE + w
+      if (wave) masts.push(box(0.5, 2.4, 0.5, x + sx * 0.6, y - 2.4, z, '#3a3d41'))
       for (const dy of [0, 1.1]) {
         const g = new THREE.PlaneGeometry(4.2, 0.9)
         o.position.set(x, y + dy, z)
@@ -396,10 +412,14 @@ function rimLamps(stack: Stack): { lamps: THREE.BufferGeometry; masts: THREE.Buf
         g.applyMatrix4(o.matrix)
         lamps.push(g)
       }
-      if (!roofed && Math.round(z) % 12 === 0) masts.push(box(0.5, 2.6, 0.5, x + sx * 0.6, y - 2.6, z, '#3a3d41'))
+      if (!roofed && !wave && Math.round(z) % 12 === 0) masts.push(box(0.5, 2.6, 0.5, x + sx * 0.6, y - 2.6, z, '#3a3d41'))
     }
     // On open stands the lamps sit on a long light bar along the top (a canopy carries them itself).
-    if (!roofed) masts.push(box(0.6, 2.6, L + 2 * GAP_END - 12, x + sx * 0.5, y - 0.6, CZ, '#3a3d41'))
+    if (!roofed && !wave) {
+      const [w, y] = lampSpot(edges)
+      const x = sx < 0 ? -GAP_SIDE - w : W + GAP_SIDE + w
+      masts.push(box(0.6, 2.6, L + 2 * GAP_END - 12, x + sx * 0.5, y - 0.6, CZ, '#3a3d41'))
+    }
   }
   return { lamps: merge(lamps), masts: masts.length ? merge(masts) : null }
 }
@@ -480,6 +500,19 @@ function landmark(kind: NonNullable<StadiumStyle['landmark']>, stack: Stack): { 
         }
       }
     }
+  } else if (kind === 'torch') {
+    // Las Vegas (D93): the tall dark torch at the north end, in front of the glass, rising well over the
+    // end stands: a slender fluted column flaring to a cauldron with the flame in it.
+    const z = zN - 2
+    const y0 = north.top * 0.45
+    const Ht = north.top + 20 - y0
+    parts.push(cyl(3.6, 4.4, 2.4, CX, y0, z, '#2a2b2d', 12))
+    parts.push(cyl(1.6, 2.6, Ht * 0.8, CX, y0 + 2.4, z, '#2f3033', 10))
+    const bowl = new THREE.CylinderGeometry(4.2, 1.6, Ht * 0.2, 12, 1, true)
+    bowl.translate(CX, y0 + 2 + Ht * 0.9, z)
+    parts.push(paint(bowl, '#2f3033'))
+    glow = new THREE.ConeGeometry(3.4, 6, 10)
+    glow.translate(CX, y0 + 2 + Ht + 1.6, z)
   } else {
     // The old colonnades: a row of columns under a beam outside each sideline.
     for (const [edges, sx] of [[p.side, -1], [p.side2, 1]] as const) {
@@ -507,7 +540,8 @@ export function StadiumExtras({ style, stack }: { style: StadiumStyle; stack: St
     if (style.hung !== 'box') t.repeat.set(style.hung === 'halo' ? 7 : 5, 1)
     return t
   }, [style])
-  const rim = useMemo(() => (!roofed && style.canopy !== 'crescent' ? rimLamps(stack) : null), [style, stack, roofed])
+  // Light towers (D93) or none: no light bar along the top.
+  const rim = useMemo(() => (!roofed && style.canopy !== 'crescent' && !style.lights ? rimLamps(stack) : null), [style, stack, roofed])
   const mark = useMemo(() => (style.landmark ? landmark(style.landmark, stack) : null), [style, stack])
   return (
     <group>
@@ -520,6 +554,11 @@ export function StadiumExtras({ style, stack }: { style: StadiumStyle; stack: St
           <mesh geometry={sh.wallOut}>
             <meshLambertMaterial vertexColors side={THREE.BackSide} emissive="#3b4148" />
           </mesh>
+          {sh.glass && (
+            <mesh geometry={sh.glass}>
+              <meshBasicMaterial color="#a9bccb" transparent opacity={0.42} depthWrite={false} side={THREE.DoubleSide} />
+            </mesh>
+          )}
           <mesh geometry={sh.steel}>
             <meshBasicMaterial map={steelTex} vertexColors side={THREE.FrontSide} />
           </mesh>

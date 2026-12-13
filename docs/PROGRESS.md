@@ -55,6 +55,7 @@ Ticked when it's built and verified, with its decision number.
 - [x] Phones: no autopilot (run where you please); steering to the ball only once it's thrown to you:
       D91, revised
 - [ ] Every stadium: compare with online photos from several angles and add the missing details
+      (D93 batch 1 done: light towers, wavy rims, see-through glass ends, LV torch, HOU roof and boards)
 
 ## 2026-12-12: phone assists revised, online pause and reconnect (D91 revised, D92)
 
