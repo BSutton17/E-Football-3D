@@ -43,7 +43,12 @@ export interface StadiumStyle {
   /** A video board hung over the field: a four-sided box, a ring round the oculus, or a long oval. */
   hung?: 'box' | 'halo' | 'oval'
   /** Something you'd know the place by, beyond an end. */
-  landmark?: 'ship' | 'lighthouse' | 'colonnade'
+  landmark?: 'ship' | 'lighthouse' | 'colonnade' | 'spires'
+  // ── D90 ──
+  /** The steel under a roof: dark (the default, D87) or painted white and lit (Dallas). */
+  steel?: 'dark' | 'light'
+  /** A canopy of light steel and translucent panels: its underside isn't in shade (Miami). */
+  canopyLight?: boolean
   /** A wall of glass at one end of a roofed stadium (or both). */
   glassEnd?: 'north' | 'south' | 'both'
 }
@@ -106,7 +111,7 @@ const STADIUMS: Record<string, StadiumStyle> = {
   CLE: { ...S('open', 2), seats: '#c2551f', stack: venue([low(28), club(10), up(24, 0)], [low(28), up(20, 0)], [low(28), up(20, 0)], { boards: [{ end: 1, x: 26.7, w: 46 }, { end: -1, x: 26.7, w: 46 }] }) },
   // A huge building: a retractable roof between two arches, glass walls at both ends, and the long
   // four-sided video board hung over the field between the 20s.
-  DAL: { ...S('retract', 3), hung: 'box', glassEnd: 'both', seats: '#3c4f6b', stack: venue([low(30), club(12, 2), up(30)], [low(28), club(10), up(24, 0)], [low(28), club(10), up(24, 0)]) },
+  DAL: { ...S('retract', 3), hung: 'box', steel: 'light', glassEnd: 'both', seats: '#3c4f6b', stack: venue([low(30), club(12, 2), up(30)], [low(28), club(10), up(24, 0)], [low(28), club(10), up(24, 0)]) },
   // Orange seats; three decks that run round the corners; the upper rim's wave; boards at both ends.
   DEN: { ...S('open', 3), seats: '#d0622a', stack: venue([low(26), club(14), up(28)], [low(26), club(10), up(24, 0)], [low(26), club(10), up(24, 0)], { boards: [{ end: -1, x: 26.7, w: 50 }, { end: 1, x: 26.7, w: 40 }] }) },
   // A fixed dome; Honolulu-blue seats; the old warehouse's windows along one end.
@@ -167,13 +172,14 @@ const STADIUMS: Record<string, StadiumStyle> = {
   // over the field. The seats take the home team's color.
   LAC: { ...S('dome', 3, true), shared: true, hung: 'oval', stack: venue([low(30), club(12, 2), up(26)], [low(28), up(22)], [low(28), up(22)]) },
   LAR: { ...S('dome', 3, true), shared: true, hung: 'oval', stack: venue([low(30), club(12, 2), up(26)], [low(28), up(22)], [low(28), up(22)]) },
-  // A canopy over the seats on all four sides; aqua seats; a video board in each corner.
+  // A flat canopy of white steel and translucent panels over the seats on all four sides and the corners,
+  // held up by a spire at each corner; aqua seats; a video board in each corner (D90, the user's photos).
   MIA: {
-    ...S('canopy', 2), seats: '#1a8e94',
+    ...S('canopy', 2), seats: '#1a8e94', canopyLight: true, landmark: 'spires',
     stack: {
-      side: P([low(28), club(10), up(24)], { roof: { h: 7, reach: 26 } }),
-      end: P([low(26), up(22, 0)], { roof: { h: 7, reach: 22 } }),
-      corner: P([low(26), up(22, 0)], { roof: { h: 7, reach: 22 } }),
+      side: P([low(28), club(10), up(24)], { roof: { h: 7, reach: 28 } }),
+      end: P([low(26), up(22, 0)], { roof: { h: 7, reach: 26 } }),
+      corner: P([low(26), up(22, 0)], { roof: { h: 7, reach: 26 } }),
       boards: [{ end: 1, x: 2, w: 30 }, { end: 1, x: 51.3, w: 30 }, { end: -1, x: 2, w: 30 }, { end: -1, x: 51.3, w: 30 }],
     },
   },
@@ -242,17 +248,18 @@ const STADIUMS: Record<string, StadiumStyle> = {
       boards: [{ end: 1, x: 26.7, w: 60 }, { end: -1, x: 26.7, w: 60 }],
     },
   },
-  // Canopies arching over both sidelines, the open north end (low stands) with downtown beyond it,
-  // the south end with its board; navy seats.
+  // Canopies arching over both sidelines. The north end (D90, the user's photo): a lower bowl across the
+  // end, and behind it the steep bleachers of the north stand under the tall board, a board each side,
+  // downtown beyond. The south end with its board; navy seats.
   SEA: {
     ...S('canopy', 3), seats: '#1f3a5a',
     stack: {
       side: P([low(26), club(8), up(24)], { roof: { h: 6, reach: 28, lift: 4 } }),
-      end: P([low(18, 0.45)]),
+      end: P([low(24), up(24, 1, 1, 0.74)]),
       end2: P([low(26), up(22)]),
-      corner: P([low(18, 0.45)]),
+      corner: P([low(24)]),
       corner2: P([low(26)]),
-      boards: [{ end: -1, x: 26.7, w: 50 }],
+      boards: [{ end: -1, x: 26.7, w: 50 }, { end: 1, x: 26.7, w: 26 }, { end: 1, x: 6, w: 22 }, { end: 1, x: 47.3, w: 22 }],
       skyline: 'north',
     },
   },

@@ -5,7 +5,7 @@
 import { FIELD } from '@efb/sim'
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { boardTexture, GAP_END, GAP_SIDE } from './Stadium'
+import { boardTexture, CORNER_R, GAP_END, GAP_SIDE } from './Stadium'
 import type { StadiumStyle } from './stadiums'
 import { extent, type Edge, type Stack } from './stacks'
 
@@ -122,7 +122,7 @@ function shell(style: StadiumStyle, stack: Stack): Shell {
   // The roof clears the video boards on top of the end stands (as tall as 18 yd, D85).
   const boardH = Math.max(0, ...(stack.boards ?? []).map((b) => Math.min(18, Math.max(11, (b.w ?? 40) * 0.3)) + 2.6))
   const eave = top + 2 + boardH
-  const hungTop = style.hung === 'box' ? 52 : style.hung === 'halo' ? 54 : style.hung === 'oval' ? 50 : 0
+  const hungTop = style.hung === 'box' ? 56 : style.hung === 'halo' ? 54 : style.hung === 'oval' ? 50 : 0
   const rise = Math.max(style.roof === 'retract' ? 12 : 18, hungTop + 10 - eave)
   const capY = (s: number) => eave + rise * (1 - s * s)
   const NT = 96
@@ -234,7 +234,10 @@ function shell(style: StadiumStyle, stack: Stack): Shell {
     }
   } else if (style.opening === 'round') lines.push(ring(42, 52))
   else lines.push(ring(hx * 0.62, hz * 0.62))
-  const DEPTH = 3.2
+  // Painted steel (Dallas) is white and lit, and its trusses are the great deep arches (D90).
+  const light = style.steel === 'light'
+  const DEPTH = light ? 6 : 3.2
+  const trussColor = light ? '#dfe3e6' : '#5f666e'
   const steelParts: THREE.BufferGeometry[] = []
   const lampParts: THREE.BufferGeometry[] = []
   const o = new THREE.Object3D()
@@ -247,7 +250,7 @@ function shell(style: StadiumStyle, stack: Stack): Shell {
       const y = capY(Math.min(1, reach(mx, mz, hx, hz)))
       const len = Math.hypot(x1 - x0, z1 - z0)
       const yaw = Math.atan2(x1 - x0, z1 - z0)
-      steelParts.push(box(1.4, DEPTH, len + 0.2, mx, y - DEPTH - 1.2, mz, '#5f666e', yaw))
+      steelParts.push(box(light ? 3 : 1.4, DEPTH, len + 0.2, mx, y - DEPTH - 1.2, mz, trussColor, yaw))
       // Two lamps under each length of truss, aimed at the field.
       for (const f of [0.25, 0.75]) {
         const g = new THREE.PlaneGeometry(1.8, 0.8)
@@ -281,13 +284,13 @@ function shell(style: StadiumStyle, stack: Stack): Shell {
 }
 
 /** The steel under a roof: dark panels between lighter beams, with braces across them. */
-function steelTexture(): THREE.CanvasTexture {
+function steelTexture(light = false): THREE.CanvasTexture {
   const cv = document.createElement('canvas')
   cv.width = cv.height = 128
   const g = cv.getContext('2d')!
-  g.fillStyle = '#22262b'
+  g.fillStyle = light ? '#4a5057' : '#22262b'
   g.fillRect(0, 0, 128, 128)
-  g.strokeStyle = '#363c43'
+  g.strokeStyle = light ? '#8f979e' : '#363c43'
   g.lineWidth = 2
   g.beginPath()
   g.moveTo(0, 0)
@@ -295,10 +298,10 @@ function steelTexture(): THREE.CanvasTexture {
   g.moveTo(128, 0)
   g.lineTo(0, 128)
   g.stroke()
-  g.fillStyle = '#545b63'
+  g.fillStyle = light ? '#d4d8db' : '#545b63'
   g.fillRect(0, 0, 128, 5)
   g.fillRect(0, 0, 5, 128)
-  g.fillStyle = '#3b4148'
+  g.fillStyle = light ? '#a9b0b6' : '#3b4148'
   g.fillRect(0, 62, 128, 3)
   const t = new THREE.CanvasTexture(cv)
   t.colorSpace = THREE.SRGBColorSpace
@@ -307,11 +310,11 @@ function steelTexture(): THREE.CanvasTexture {
 }
 
 /** Translucent panels seen from below: a dim daylight between dark ribs. */
-function panelTexture(): THREE.CanvasTexture {
+function panelTexture(light = false): THREE.CanvasTexture {
   const cv = document.createElement('canvas')
   cv.width = cv.height = 64
   const g = cv.getContext('2d')!
-  g.fillStyle = '#939ca4'
+  g.fillStyle = light ? '#d9dee2' : '#939ca4'
   g.fillRect(0, 0, 64, 64)
   g.fillStyle = '#7f8891'
   g.fillRect(0, 31, 64, 2)
@@ -328,19 +331,21 @@ function panelTexture(): THREE.CanvasTexture {
 
 function hungBoard(kind: NonNullable<StadiumStyle['hung']>): { frame: THREE.BufferGeometry; screen: THREE.BufferGeometry } {
   if (kind === 'box') {
-    // Long, along the field between the 20s, a screen facing each sideline and smaller ones at the ends.
-    const y0 = 28
-    const H = 22
-    const frame = [box(5, H + 1.4, 52, CX, y0 - 0.7, CZ, '#25282c'), box(0.6, 6, 0.6, CX - 1.5, y0 + H, CZ - 20, '#25282c'), box(0.6, 6, 0.6, CX - 1.5, y0 + H, CZ + 20, '#25282c')]
+    // Dallas (D90, the user's photo): long screens facing each sideline (about 53 × 24 yd) and end
+    // screens about 17 yd wide, so the box is as thick as it is tall; hung 30 yd over the field.
+    const y0 = 30
+    const H = 24
+    const T = 17
+    const frame = [box(T, H + 1.4, 54, CX, y0 - 0.7, CZ, '#25282c'), box(0.8, 6, 0.8, CX - 4, y0 + H, CZ - 20, '#25282c'), box(0.8, 6, 0.8, CX + 4, y0 + H, CZ + 20, '#25282c')]
     const screens: THREE.BufferGeometry[] = []
     for (const e of [-1, 1]) {
-      const g = new THREE.PlaneGeometry(50, H)
+      const g = new THREE.PlaneGeometry(53, H)
       g.rotateY(e < 0 ? -Math.PI / 2 : Math.PI / 2)
-      g.translate(CX + e * 2.55, y0 + H / 2, CZ)
+      g.translate(CX + e * (T / 2 + 0.05), y0 + H / 2, CZ)
       screens.push(g)
-      const f = new THREE.PlaneGeometry(4.4, H * 0.6)
+      const f = new THREE.PlaneGeometry(T - 1, 9.7)
       if (e < 0) f.rotateY(Math.PI)
-      f.translate(CX, y0 + H * 0.2 + (H * 0.6) / 2, CZ + e * 26.05)
+      f.translate(CX, y0 + H - 9.7 / 2 - 1, CZ + e * 27.05)
       screens.push(f)
     }
     return { frame: merge(frame), screen: merge(screens) }
@@ -446,6 +451,35 @@ function landmark(kind: NonNullable<StadiumStyle['landmark']>, stack: Stack): { 
       for (const dz of [-2, 2]) parts.push(box(0.4, 5.6, 0.4, CX - 42 + i * 6, 24, zb + dz, '#cfd3d6'))
     }
     for (const sx of [-1, 1]) parts.push(box(5, 24, 5, CX + sx * 44, 0, zb, '#bfc3c6'))
+  } else if (kind === 'spires') {
+    // Miami (D90): a white spire at each corner of the canopy, standing on the roof, with stays down to it.
+    // On the corner canopy, halfway out along its roof, on the diagonal from the corner's arc centre.
+    const corner = extent(p.corner)
+    const reachOut = CORNER_R + corner.back - 13
+    const roofY = Math.max(extent(p.side).top, extent(p.end).top, corner.top)
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const x = (sx < 0 ? -GAP_SIDE + 4 : W + GAP_SIDE - 4) + sx * reachOut * Math.SQRT1_2
+        const z = (sz < 0 ? -GAP_END + 4 : L + GAP_END - 4) + sz * reachOut * Math.SQRT1_2
+        parts.push(cyl(1.6, 0.25, 34, x, roofY, z, '#eef0f2', 8))
+        parts.push(cyl(3.2, 3.2, 0.6, x, roofY, z, '#d7dbde', 12))
+        // Four stays from high on the spire down to the roof.
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const top = new THREE.Vector3(x, roofY + 26, z)
+          const foot = new THREE.Vector3(x + dx * 16, roofY, z + dz * 16)
+          const len = top.distanceTo(foot)
+          const o = new THREE.Object3D()
+          o.position.copy(foot)
+          o.lookAt(top)
+          o.rotateX(Math.PI / 2)
+          o.updateMatrix()
+          const c = new THREE.CylinderGeometry(0.12, 0.12, len, 4)
+          c.translate(0, len / 2, 0)
+          c.applyMatrix4(o.matrix)
+          parts.push(paint(c, '#cfd3d6'))
+        }
+      }
+    }
   } else {
     // The old colonnades: a row of columns under a beam outside each sideline.
     for (const [edges, sx] of [[p.side, -1], [p.side2, 1]] as const) {
@@ -463,8 +497,8 @@ function landmark(kind: NonNullable<StadiumStyle['landmark']>, stack: Stack): { 
 export function StadiumExtras({ style, stack }: { style: StadiumStyle; stack: Stack }) {
   const roofed = style.roof === 'dome' || style.roof === 'retract'
   const sh = useMemo(() => (roofed ? shell(style, stack) : null), [style, stack, roofed])
-  const steelTex = useMemo(() => (roofed ? steelTexture() : null), [roofed])
-  const panelTex = useMemo(() => (sh?.sky ? panelTexture() : null), [sh])
+  const steelTex = useMemo(() => (roofed ? steelTexture(style.steel === 'light') : null), [roofed, style])
+  const panelTex = useMemo(() => (sh?.sky ? panelTexture(style.steel === 'light') : null), [sh, style])
   const hung = useMemo(() => (style.hung ? hungBoard(style.hung) : null), [style])
   const hungTex = useMemo(() => {
     if (!style.hung) return null

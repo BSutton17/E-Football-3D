@@ -2365,3 +2365,36 @@ it checks that:
 - nobody runs across the field to his zone.
 
 I also printed the alignment against trips both ways and checked it.
+
+## D90: Dallas, Miami and Seattle, from the user's photos
+
+The user: "Make improvements to the Cowboys stadium (ceiling is a bit off and the jumbo tron is too
+skinny). The roof of miami's stadium is off. The seating area on the end of the seahawks stadium is
+missing." Photos were attached.
+
+**Dallas:**
+- **The steel is painted white and lit, not dark** (new `steel: 'light'`). The beams are light and
+  the closed roof panels a bright daylight white.
+- **The two main trusses** along the field are the great deep arches: 6 yd deep, 3 wide, white.
+- **The hung board** has the real proportions: long screens about 53 × 24 yd facing the sidelines,
+  end screens about 17 yd wide, so the box is about 17 yd thick, not 5. It hangs 30 yd over the field,
+  and the roof rises to clear it.
+
+**Miami:**
+- **The canopy** is white steel and translucent panels over all four sides and the corners (new
+  `canopyLight`). Its underside no longer gets D87's shade.
+- **The roof** reaches a little further over the seats.
+- **Four white spires** stand on the corner canopies with stays down to the roof (landmark
+  `spires`).
+
+**Seattle:**
+- **The north end** had only 18 low rows. It's now a full lower bowl with the steep north stand
+  behind it, under a tall centre board with a board on each side.
+- **Downtown** stays beyond the north end.
+
+**Dev cameras:** `?cam=end` (high in the south end, looking north) and `?cam=up` (from the lower bowl,
+up at the roof) were added for these checks.
+
+**Rejected:** modelling Miami's roof as one separate flat plate, with the stands' canopies removed.
+That would mean a new kind of roof in the stacked builder. The per-side canopies with continuous
+corners already read as one ring from the field.

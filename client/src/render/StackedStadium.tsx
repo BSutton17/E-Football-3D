@@ -132,7 +132,7 @@ interface Built {
   fans: FanSeat[]
 }
 
-function build(stack: Stack, seatColor: THREE.Color): Built {
+function build(stack: Stack, seatColor: THREE.Color, canopyLight = false): Built {
   const solid = new Bucket()
   const ribbon = new Bucket()
   const honor = new Bucket()
@@ -146,7 +146,8 @@ function build(stack: Stack, seatColor: THREE.Color): Built {
   const tagColor: Record<string, THREE.Color> = {}
   for (const [k, v] of Object.entries(COLORS)) tagColor[k] = new THREE.Color(v)
   tagColor.seat = seatColor
-  const canopyShade = new THREE.Color('#3c4248')
+  // Miami's canopy is white steel and translucent panels, lit from the field (D90): not in shade.
+  const canopyShade = new THREE.Color(canopyLight ? '#e6eaed' : '#3c4248')
   const at = (q: THREE.Vector3, n: THREE.Vector3, w: number, y: number) => new THREE.Vector3(q.x + n.x * w, y, q.z + n.z * w)
 
   const sweep = (path: PathPt[], edges: Edge[], capped: boolean) => {
@@ -653,7 +654,7 @@ export function StackedStadium({ style, stack }: { style: StadiumStyle; stack: S
   const fansKey = TEAM_COLORS[0].fans.join() + TEAM_COLORS[1].name
   // The stadium's own seat color; a shared building takes the home team's (D85).
   const seatColor = useMemo(() => new THREE.Color(style.seats ?? '#5d6168').lerp(new THREE.Color(TEAM_COLORS[0].fans[0]), style.shared ? 0.55 : 0), [style, home])
-  const built = useMemo(() => build(stack, seatColor), [stack, seatColor])
+  const built = useMemo(() => build(stack, seatColor, !!style.canopyLight), [stack, seatColor, style.canopyLight])
   const roof = useMemo(() => (stack.canopy ? canopy(stack.canopy) : null), [stack])
   const board = useMemo(() => videoBoards(stack), [stack])
   const tex = useMemo(() => ({ wall: wallTexture(!!style.stripes, style.wall), ribbon: ribbonTexture(!!style.stripes), honor: honorTexture(), board: boardTexture() }), [home, fansKey, style])
@@ -665,7 +666,7 @@ export function StackedStadium({ style, stack }: { style: StadiumStyle; stack: S
       </mesh>
       {built.roofs && (
         <mesh geometry={built.roofs}>
-          <meshLambertMaterial vertexColors emissive="#3a3f45" side={THREE.DoubleSide} />
+          <meshLambertMaterial vertexColors emissive={style.canopyLight ? '#7d848c' : '#3a3f45'} side={THREE.DoubleSide} />
         </mesh>
       )}
       <mesh geometry={built.sheets}>

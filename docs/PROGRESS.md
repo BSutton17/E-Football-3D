@@ -46,10 +46,25 @@ Ticked when it's built and verified, with its decision number.
       get white stands: D85. Compared with the photos, indoor roofs redone: D87.
 - [x] Delete the photo folder once stadiums and jerseys are done (deleted 2026-12-12, after D87 and D88)
 - [x] Cover 6 and Cover 9: the zones are in the wrong place: D89 (Cover 6 played to the strength; Cover 9 added as its mirror)
-- [ ] Stadium fixes from the user's photos: Dallas (ceiling, a wider hung board), Miami (the roof), Seattle (the
-      missing seats at the north end)
+- [x] Stadium fixes from the user's photos: Dallas (ceiling, a wider hung board), Miami (the roof), Seattle (the
+      missing seats at the north end): D90
 - [ ] Phones: make the game playable (auto catch, look assist, and the like), so mouse and keyboard
       aren't a big advantage
+
+## 2026-12-12: Dallas, Miami and Seattle from the user's photos (D90)
+
+**What was built:**
+- **Dallas:** white, lit steel; deep white arch trusses; a bright closed roof; a much thicker board.
+- **Miami:** a light canopy with four spires on the corner canopies.
+- **Seattle:** a full north end (a lower bowl, the steep stand, three boards).
+- New dev cameras `?cam=end` and `?cam=up`.
+
+**How it was checked:**
+- All three type checks pass.
+- 210 tests passed in 39 files.
+- The build passes.
+- I looked at the `wide`, `stands`, `end` and `up` cameras for all three stadiums, and a phone game
+  (844×390 touch) in Dallas.
 
 ## 2026-12-12: Cover 6 and Cover 9 played to the strength (D89)
 

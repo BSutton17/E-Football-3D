@@ -48,6 +48,18 @@ export function CameraRig({ runner }: { runner: GameRunner }) {
       camera.lookAt(40, 6, 60)
       return
     }
+    if (WIDE_VIEW === 'end') {
+      // Dev: high in the south end looking down the field at the north end (D90).
+      camera.position.set(26.67, 26, -22)
+      camera.lookAt(26.67, 6, 105)
+      return
+    }
+    if (WIDE_VIEW === 'up') {
+      // Dev: from the lower bowl at the 50, looking up across at the roof and a hung board (D90).
+      camera.position.set(-GAP_X, 4.2, 60)
+      camera.lookAt(40, 30, 60)
+      return
+    }
     if (WIDE_VIEW === 'follow' && s.play) {
       // Dev: follow the ball from the side, through the whistle (to check tackles and falls, D57).
       const bp = runner.ballPos(tmp)
