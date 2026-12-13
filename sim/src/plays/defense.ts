@@ -64,6 +64,9 @@ export interface DefCall {
   press: boolean
   blurb: string
   tags: ('blitz' | 'man' | 'zone' | 'twoHigh' | 'oneHigh' | 'prevent')[]
+  /** The jobs are written with the offense's strength (more receivers) on the right, and mirror when
+   *  it's on the left (D89: split-field coverages, Cover 6 and Cover 9). */
+  strongRight?: boolean
 }
 
 const R: DefJob = { kind: 'rush' }
@@ -119,10 +122,20 @@ export const DEF_CALLS: DefCall[] = [
     blurb: 'Five rush with a lineman dropping: pressure, three deep, three under.',
   },
   // ── More pressure and looks, named after E-Football-Two's shells (authored.json) ─────────────────
+  // Split-field coverages (D89), written with the strength on the right and mirrored to the strength.
+  // Cover 6: quarters to the strength (the corner and the strong safety, the nickel in the curl/flat),
+  // Cover 2 to the weak side (a cloud corner in the flat, the free safety on the deep half).
   {
-    id: 'cover6', name: 'Cover 6', front: 'nickel', press: false, tags: ['zone', 'twoHigh'],
-    jobs: { ...DL, MIKE: Z('hookL'), WILL: Z('hookR'), NB: Z('curlFlatR'), CB_L: Z('quarter1'), FS: Z('quarter2'), SS: Z('deepHalfR'), CB_R: Z('flatR') },
-    blurb: 'Quarters to one side, Cover 2 to the other. Two-high, sturdy against the pass.',
+    id: 'cover6', name: 'Cover 6', front: 'nickel', press: false, tags: ['zone', 'twoHigh'], strongRight: true,
+    jobs: { ...DL, MIKE: Z('hookL'), WILL: Z('hookR'), NB: Z('curlFlatR'), CB_R: Z('quarter4'), SS: Z('quarter3'), FS: Z('deepHalfL'), CB_L: Z('flatL') },
+    blurb: 'Quarters to the strength, Cover 2 to the weak side. Two-high, sturdy against the pass.',
+  },
+  // Cover 9: the mirror image. Cover 2 to the strength (the cloud corner in the flat, the strong safety
+  // on the half), quarters to the weak side (the linebacker carries the weak curl/flat).
+  {
+    id: 'cover9', name: 'Cover 9', front: 'nickel', press: false, tags: ['zone', 'twoHigh'], strongRight: true,
+    jobs: { ...DL, MIKE: Z('curlFlatL'), WILL: Z('middleHook'), NB: Z('hookR'), CB_R: Z('flatR'), SS: Z('deepHalfR'), FS: Z('quarter2'), CB_L: Z('quarter1') },
+    blurb: 'Cover 2 to the strength, quarters to the weak side. A cloud corner sits on the strong flat.',
   },
   {
     id: 'samBlitz', name: 'Sam Blitz', front: '43', press: false, tags: ['zone', 'blitz', 'oneHigh'],
@@ -160,6 +173,25 @@ export const DEF_CALLS: DefCall[] = [
     blurb: 'Everyone tight to the line. Stop the run.',
   },
 ]
+
+const MIRROR_ZONE: Partial<Record<ZoneId, ZoneId>> = {
+  deepHalfL: 'deepHalfR', deepHalfR: 'deepHalfL', deepThirdL: 'deepThirdR', deepThirdR: 'deepThirdL',
+  quarter1: 'quarter4', quarter4: 'quarter1', quarter2: 'quarter3', quarter3: 'quarter2',
+  flatL: 'flatR', flatR: 'flatL', curlFlatL: 'curlFlatR', curlFlatR: 'curlFlatL', hookL: 'hookR', hookR: 'hookL',
+}
+const MIRROR_ROLE: Partial<Record<DefRole, DefRole>> = { CB_L: 'CB_R', CB_R: 'CB_L', DE_L: 'DE_R', DE_R: 'DE_L', DT_L: 'DT_R', DT_R: 'DT_L', FS: 'SS', SS: 'FS' }
+
+/** A call's jobs for where the offense's strength is (1: right, −1: left). Only a `strongRight` call
+ *  changes: left and right swap, for the zones and for the players who line up left and right. The
+ *  linebackers and the nickel already line up by strength, so they keep their jobs, mirrored. */
+export function jobsFor(d: DefCall, strong: 1 | -1): Partial<Record<DefRole, DefJob>> {
+  if (!d.strongRight || strong === 1) return d.jobs
+  const out: Partial<Record<DefRole, DefJob>> = {}
+  for (const [role, job] of Object.entries(d.jobs) as [DefRole, DefJob][]) {
+    out[MIRROR_ROLE[role] ?? role] = job.kind === 'zone' ? Z(MIRROR_ZONE[job.zone] ?? job.zone) : job
+  }
+  return out
+}
 
 /** The badge on a defensive call: does it bring pressure, and is it man or zone? */
 export function defKind(d: DefCall): 'blitz' | 'man' | 'zone' {

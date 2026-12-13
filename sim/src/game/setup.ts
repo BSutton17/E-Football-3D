@@ -8,7 +8,7 @@ import type { Pos } from '../ratings'
 import { random, range, type RngState } from '../rng'
 import type { GameState, HumanSetup, PlayCall, Player, TeamId, Unit } from '../types'
 import { humanFor, syncHumanIds } from './humans'
-import { DEF_BY_ID, FRONT_ROLES, ZONES, deepSlide, type DefRole, type ZoneId } from '../plays/defense'
+import { DEF_BY_ID, FRONT_ROLES, ZONES, deepSlide, jobsFor, type DefRole, type ZoneId } from '../plays/defense'
 import { FORMATIONS, OL_SPOTS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
 import { NFL_BY_ID, applyNflTeam } from '../teams/apply'
@@ -265,8 +265,13 @@ export function setupPlay(s: GameState): void {
     p.yaw = dir === 1 ? Math.PI : 0
     p.lookYaw = p.yaw
   }
-  const jobs = dcall.jobs
+  const jobs = jobsFor(dcall, strong)
   const twoHigh = dcall.tags.includes('twoHigh')
+  // A cloud corner (his zone is the flat) squats at 4 yd instead of bailing from 7 (D89).
+  const cbDepth = (role: 'CB_L' | 'CB_R') => {
+    const j = jobs[role]
+    return dcall.press ? 1.3 : j?.kind === 'zone' && (j.zone === 'flatL' || j.zone === 'flatR') ? 4 : 7
+  }
   for (const [n, p] of defPicked) {
     const tag = n.tag as DefRole
     p.ai.tag = tag
@@ -278,8 +283,8 @@ export function setupPlay(s: GameState): void {
       case 'MIKE': at(p, bx - (dcall.front === 'nickel' ? 2.2 * strong : 0), 4.6); break
       case 'SAM': at(p, bx + strong * 4.6, 4.4); break
       case 'WILL': at(p, bx - strong * (dcall.front === 'nickel' ? 2.6 : 4.6) + (dcall.front === 'nickel' ? strong * 5 : 0), 4.6); break
-      case 'CB_L': { const r = left[0]; at(p, (r ? r.x : bx - 17) - 0.8, dcall.press ? 1.3 : 7); break }
-      case 'CB_R': { const r = right[0]; at(p, (r ? r.x : bx + 17) + 0.8, dcall.press ? 1.3 : 7); break }
+      case 'CB_L': { const r = left[0]; at(p, (r ? r.x : bx - 17) - 0.8, cbDepth('CB_L')); break }
+      case 'CB_R': { const r = right[0]; at(p, (r ? r.x : bx + 17) + 0.8, cbDepth('CB_R')); break }
       case 'NB': { const side = strong === 1 ? right : left; const r = side[1] ?? side[0]; at(p, r ? r.x + strong * 0.5 : bx + strong * 9, 5.5); break }
       case 'FS': at(p, twoHigh ? FIELD.CENTER_X - 9.5 + slide : FIELD.CENTER_X + slide, 13); break
       case 'SS': at(p, twoHigh ? FIELD.CENTER_X + 9.5 + slide : bx + strong * 7, twoHigh ? 13 : 8); break

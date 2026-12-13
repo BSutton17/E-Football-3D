@@ -1,18 +1,19 @@
-// D77: zone alignment against trips. Our team (human LB) is on defense; forces Flood (Gun Trips) against
-// Cover 3 and shoots the presnap alignment and the drops 1.2 s after the snap (use &cam=top).
+// D77/D89: zone alignment against trips. Our team (human LB) is on defense; forces Flood (Gun Trips) against
+// Cover 3 (or COVER=cover6 / cover9 in the environment) and shoots the presnap alignment and the drops 1.2 s after the snap (use &cam=top).
+const COVER = process.env.COVER || 'cover3'
 export async function run(page, { name, shot, wait }) {
   const phone = name !== 'desktop'
   await page.waitForFunction(() => !!window.__runner?.state, null, { timeout: 120000 })
   await page.evaluate(() => { const s = window.__runner.state; if (s.pending?.kind === 'kickoff') s.pending.team = s.players[s.humanId]?.team ?? 0 })
   for (let n = 0; n < 4000; n++) {
-    const st = await page.evaluate(() => {
+    const st = await page.evaluate((cov) => {
       const s = window.__runner.state
       const me = s.players[s.humanId]
       const d = me && me.team !== s.sit.possession
-      if (s.phase === 'huddle' && s.nextCall && d) { s.nextCall.offense = 'flood'; s.nextCall.defense = 'cover3' }
-      if (s.phase === 'presnap' && d && s.play?.call.offense === 'flood' && s.play.call.defense === 'cover3') return 'ready'
+      if (s.phase === 'huddle' && s.nextCall && d) { s.nextCall.offense = 'flood'; s.nextCall.defense = cov }
+      if (s.phase === 'presnap' && d && s.play?.call.offense === 'flood' && s.play.call.defense === cov) return 'ready'
       return s.phase + ':' + s.awaitingCall
-    })
+    }, COVER)
     if (st === 'ready') break
     if (st === 'huddle:defense') await page.locator('.pcard').first().click({ timeout: 2000 }).catch(() => {})
     await wait(50)

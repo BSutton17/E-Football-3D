@@ -139,7 +139,7 @@ export function offerOffense(s: GameState, rng: RngState, coachId: string): stri
 
 function defenseWeights(s: GameState): Record<string, number> {
   const { down, distance, yardLine, quarter, clock, score, possession } = s.sit
-  const w: Record<string, number> = { cover3: 26, cover1: 13, cover2: 11, cover4: 11, tampa2: 7, cover3n: 8, cover2man: 6, fireZone: 4, cover0: 2, goalLine: 0, cover6: 7, samBlitz: 3, midBlitz: 3, willBlitz: 3, safetyBlitz: 2, nickelBlitz: 2, creeper: 3 }
+  const w: Record<string, number> = { cover3: 26, cover1: 13, cover2: 11, cover4: 11, tampa2: 7, cover3n: 8, cover2man: 6, fireZone: 4, cover0: 2, goalLine: 0, cover6: 6, cover9: 5, samBlitz: 3, midBlitz: 3, willBlitz: 3, safetyBlitz: 2, nickelBlitz: 2, creeper: 3 }
   if (down >= 3 && distance >= 7) {
     w.cover1 += 8
     w.cover2man += 8

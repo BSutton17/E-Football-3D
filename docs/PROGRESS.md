@@ -45,9 +45,26 @@ Ticked when it's built and verified, with its decision number.
 - [x] All 32 stadiums; shared stadiums take the home team's stand colors; the Bengals in all white
       get white stands: D85. Compared with the photos, indoor roofs redone: D87.
 - [x] Delete the photo folder once stadiums and jerseys are done (deleted 2026-12-12, after D87 and D88)
-- [ ] Cover 6 and Cover 9: the zones are in the wrong place
+- [x] Cover 6 and Cover 9: the zones are in the wrong place: D89 (Cover 6 played to the strength; Cover 9 added as its mirror)
+- [ ] Stadium fixes from the user's photos: Dallas (ceiling, a wider hung board), Miami (the roof), Seattle (the
+      missing seats at the north end)
 - [ ] Phones: make the game playable (auto catch, look assist, and the like), so mouse and keyboard
       aren't a big advantage
+
+## 2026-12-12: Cover 6 and Cover 9 played to the strength (D89)
+
+**What was built:** Cover 6 is now quarters to the offense's strength and Cover 2 to the weak side,
+mirrored to wherever the strength is. Before, it was fixed to the left and right of the field, and its
+underneath zones were doubled up on one side. Cover 9 is new: Cover 6's mirror image. Cloud corners
+squat at 4 yd.
+
+**How it was checked:**
+- All three type checks pass.
+- 210 tests passed in 39 files, including the new `split-field.test.ts`.
+- The build passes.
+- I printed the alignment against Flood (trips) both ways.
+- I took a desktop shot of a Cover 6 drop from overhead. A Cover 9 browser shot didn't land on the
+  forced call (the drive script raced the huddle), so Cover 9 was checked in the sim only.
 
 ## 2026-12-12: uniform touch-ups (D88); photo folder deleted
 

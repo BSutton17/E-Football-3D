@@ -2321,3 +2321,47 @@ helmets, jerseys, pants, stripes and socks matched. What didn't match:
 
 **Rejected:** adding number outlines. That's a second number layer on every jersey, which is a bigger
 change than "minor tweaks", and now only Washington's black set needs one.
+
+## D89: Cover 6 and Cover 9 played to the offense's strength
+
+The user: "Cover 6 and cover 9 need to be fixed the zones are in the wrong place."
+
+**What was wrong:**
+- **Cover 6 was tied to field sides:** quarters on the left, Cover 2 on the right. But the nickel and
+  the linebackers line up by the offense's strength. Against strength on the left, D77's left-to-right
+  zone sort handed the nickel a middle hook and left nobody in the quarters side's curl/flat.
+- **Cover 6's underneath zones were wrong even with strength on the right:** the nickel (curl/flat
+  right) and the corner (flat right) were both on the Cover 2 side, and the quarters side had no
+  curl/flat defender.
+- **Cover 9 didn't exist.**
+
+**Now (sources: [Wikipedia, zone defense](https://en.wikipedia.org/wiki/Zone_defense_in_American_football),
+[Viqtory Sports, split-field coverage](https://www.viqtorysports.com/split-field-coverage-in-football/),
+[Operation Sports, reading coverages](https://operationsports.com/identifying-coverages-pre-snap-in-madden-25-and-college-football-25)):**
+- **Cover 6 (quarter-quarter-half):** quarters to the strength (the strong corner, the strong safety,
+  and the nickel in the curl/flat). On the weak side: a cloud corner in the flat and the free safety on
+  the deep half. Two hooks.
+- **Cover 9:** the mirror image.
+  - Strong side: Cover 2, with the cloud corner in the flat and the strong safety on the half.
+  - Weak side: quarters, with the weak linebacker carrying the curl/flat.
+  - Underneath: the nickel in the strong hook/curl, the other linebacker in the middle hook.
+- **Strength-relative calls:** a call can be marked `strongRight`. Its jobs are written with the
+  strength on the right and mirrored (zones and left/right players) when the strength is on the left
+  (`jobsFor`). Strength is the side with more eligible receivers, as for the alignment, so the zones
+  and the alignment agree.
+- **Cloud corners** (any corner whose zone is the flat on an off call) squat at 4 yd instead of 7.
+- **The computer's weights:** Cover 6 is 6 and Cover 9 is 5. Cover 6 was 7 before, so Cover 6 and
+  Cover 9 now come up about 1.5 times as often together.
+
+**Rejected:**
+- **Field/boundary rules** (quarters to the wide side). The sources disagree, and the user's mental
+  model (Madden) is strength-based.
+- **Fixing it in D77's sort.** The sort is right. The jobs themselves were in the wrong places.
+
+**Checked:** `split-field.test.ts`. For every pass play, three ball spots and both formation mirrors,
+it checks that:
+- the quarters are on the right side and the half and the cloud corner are on the other;
+- there are four underneath defenders with a landmark on each side;
+- nobody runs across the field to his zone.
+
+I also printed the alignment against trips both ways and checked it.
