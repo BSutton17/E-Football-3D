@@ -54,8 +54,39 @@ Ticked when it's built and verified, with its decision number.
       reconnects: D92
 - [x] Phones: no autopilot (run where you please); steering to the ball only once it's thrown to you:
       D91, revised
-- [ ] Every stadium: compare with online photos from several angles and add the missing details
-      (D93 batch 1 done: light towers, wavy rims, see-through glass ends, LV torch, HOU roof and boards)
+- [x] Every stadium: compare with online photos from several angles and add the missing details: D93
+      (light towers, wavy rims, see-through glass ends with the city, LV torch, HOU roof and boards,
+      Gillette canopies, MetLife lip, SoFi oval, ATL and DET windows)
+
+## 2026-12-12: stadiums from photos (D93)
+
+**What was done:**
+- Fetched 6–8 free Wikimedia Commons photos of each stadium (aerial, inside, outside).
+- Rendered each from four cameras and compared them side by side on one sheet per stadium.
+
+**Added:**
+- Light towers: Tennessee's red lattice towers, plus Baltimore, Washington, Jacksonville and Tampa.
+- Arrowhead's and Denver's rim waving round the bowl, with the lights on it.
+- Glass ends you can see the city through: Las Vegas, Minnesota, Indianapolis, Atlanta, Detroit.
+- The Las Vegas torch.
+- Houston: a bright fabric roof and much wider end boards.
+- Gillette's sideline canopies with their lights.
+- MetLife's lip round the top.
+- A deeper SoFi oval.
+
+**How it was checked:**
+- All three type checks pass.
+- 219 tests passed in 41 files.
+- The build passes.
+- I looked at renders of every changed stadium from the end and from a lower-bowl seat, plus game
+  screenshots at 1280×720 and 844×390 (touch) in Tennessee and Kansas City.
+
+**What's not done:**
+- Roofed stadiums still share one plain exterior. It's only seen from the high dev camera, never in
+  play.
+- The Commons photos for Cleveland, Jacksonville and Buffalo's new stadium were thin or of the wrong
+  building.
+- Corner details (Carolina's round ramp towers, Pittsburgh's black stair towers) weren't built.
 
 ## 2026-12-12: phone assists revised, online pause and reconnect (D91 revised, D92)
 

@@ -2575,3 +2575,19 @@ plain shell) are only visible from the high dev camera, so I left them.
 - **Downloading many more photos per stadium.** Wikimedia rate-limits fast clients. Six to eight
   views per stadium were enough to find what was missing.
 - **Modelling the roofed stadiums' exteriors.** They're never seen in play.
+
+**Added (batch 2):**
+- **Gillette:** a short canopy over each sideline's upper deck, with the lamp row under its front
+  edge, as in the inside photos.
+- **MetLife:** a steel lip all round the top of the bowl carrying the lights (sides, ends and
+  corners).
+- **SoFi:** the hung oval's band is deeper (12 yd, was 8) and runs end to end (112 yd).
+- **Atlanta:** the great window at one end, with downtown beyond it.
+- **Detroit:** the city through the glass end.
+
+**Reviewed and left as they were:**
+- Matched the photos well enough: ARI, BUF (the new 2026 stadium; Commons only had photos of the old
+  one), CAR, CHI, DAL, GB, IND, NO, PHI, PIT, SF.
+- Done from the user's own photos before: CIN, MIA, SEA.
+- Commons searches gave few useful pictures for CLE and JAX, so those two rest on the earlier work
+  plus the one or two usable photos.

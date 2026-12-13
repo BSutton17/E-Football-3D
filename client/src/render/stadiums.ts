@@ -77,8 +77,9 @@ const STADIUMS: Record<string, StadiumStyle> = {
   // an upper deck; video boards at both ends.
   ARI: { ...S('retract', 3, true), seats: '#7d2433', stack: venue([low(28), club(10), up(24)], [low(28), up(22, 1)], [low(28), up(22, 1)], { boards: [{ end: 1, x: 26.7, w: 52 }, { end: -1, x: 26.7, w: 52 }] }) },
   // A round opening in the roof (the "pinwheel" panels shown open) and a ring-shaped video board hung
-  // round it; three decks all the way round; dark seats.
-  ATL: { ...S('retract', 3), opening: 'round', hung: 'halo', seats: '#2b2b30', stack: venue([low(28), club(12, 2), up(28)], [low(28), club(10), up(26)], [low(28), club(10), up(26)]) },
+  // round it; three decks all the way round; dark seats; the great window at one end with downtown
+  // beyond it (D93, the photos).
+  ATL: { ...S('retract', 3), opening: 'round', hung: 'halo', glassEnd: 'north', seats: '#2b2b30', stack: venue([low(28), club(12, 2), up(28)], [low(28), club(10), up(26)], [low(28), club(10), up(26)], { skyline: 'north' }) },
   // Purple seats, three decks on the sidelines, two at the ends, open corners above the lower bowl; the
   // tall white light rigs along the top of every side (D93, the photos).
   BAL: { ...S('open', 3), seats: '#4b2e83', lights: { kind: 'towers', color: '#dfe2e5', n: 4, h: 11, ends: true }, stack: venue([low(26), club(12), up(24)], [low(26), up(22, 0)], [low(26)], { boards: [{ end: 1, x: 26.7, w: 48 }, { end: -1, x: 26.7, w: 48 }] }) },
@@ -120,8 +121,8 @@ const STADIUMS: Record<string, StadiumStyle> = {
   DAL: { ...S('retract', 3), hung: 'box', steel: 'light', glassEnd: 'both', seats: '#3c4f6b', stack: venue([low(30), club(12, 2), up(30)], [low(28), club(10), up(24, 0)], [low(28), club(10), up(24, 0)]) },
   // Orange seats; three decks that run round the corners; the upper rim's wave; boards at both ends.
   DEN: { ...S('open', 3), seats: '#d0622a', stack: venue([low(26), club(14), up(28)], [low(26), club(10), up(24, 0)], [low(26), club(10), up(24, 0)], { boards: [{ end: -1, x: 26.7, w: 50 }, { end: 1, x: 26.7, w: 40 }], crest: 0.22 }) },
-  // A fixed dome; Honolulu-blue seats; the old warehouse's windows along one end.
-  DET: { ...S('dome', 2), glassEnd: 'south', seats: '#1f6fa8', stack: venue([low(28), up(26, 2)], [low(28), up(22, 1)], [low(28), up(22, 1)], { boards: [{ end: 1, x: 26.7, w: 48 }, { end: -1, x: 26.7, w: 48 }] }) },
+  // A fixed dome; Honolulu-blue seats; the old warehouse's windows along one end, the city through them.
+  DET: { ...S('dome', 2), glassEnd: 'south', seats: '#1f6fa8', stack: venue([low(28), up(26, 2)], [low(28), up(22, 1)], [low(28), up(22, 1)], { boards: [{ end: 1, x: 26.7, w: 48 }, { end: -1, x: 26.7, w: 48 }], skyline: 'south' }) },
   // One great bowl of aluminum benches round the whole field, a green wall, suites and seats stacked
   // above the bowl on both sidelines, and the newer upper deck over the south end.
   GB: {
@@ -209,12 +210,12 @@ const STADIUMS: Record<string, StadiumStyle> = {
       skyline: 'north',
     },
   },
-  // Navy seats, two decks with suites on the sidelines, a low north end under the lighthouse and its
-  // bridge, the giant north board.
+  // Navy seats, two decks with suites on the sidelines under a short canopy carrying the lights (D93,
+  // the photos), a low north end under the lighthouse and its bridge, the giant north board.
   NE: {
     ...S('open', 2), seats: '#22355b', landmark: 'lighthouse',
     stack: {
-      side: P([low(26), club(10, 2), up(24)]),
+      side: P([low(26), club(10, 2), up(24)], { roof: { h: 4, reach: 11, lift: 0.5 } }),
       end: P([low(20)]),
       end2: P([low(26), up(16, 0)]),
       corner: P([low(20)]),
@@ -297,10 +298,15 @@ const STADIUMS: Record<string, StadiumStyle> = {
   WAS: { ...S('open', 3), seats: '#6b1a22', lights: { kind: 'towers', color: '#e6e8ea', n: 5, h: 8, ends: true }, stack: venue([low(28), club(12), up(26)], [low(28), up(22, 0)], [low(28), up(22, 0)], { boards: [{ end: 1, x: 26.7, w: 48 }, { end: -1, x: 26.7, w: 48 }] }) },
 }
 
+// MetLife (D93, the photos): a lip of steel all round the top of the bowl, carrying the lights.
 function metlife(): Stack {
-  return venue([low(28), club(12), up(28)], [low(28), up(26)], [low(28), up(26)], {
+  const lip = { roof: { h: 3.5, reach: 8, lift: 0.4 } }
+  return {
+    side: P([low(28), club(12), up(28)], lip),
+    end: P([low(28), up(26)], lip),
+    corner: P([low(28), up(26)], lip),
     boards: [{ end: 1, x: 2, w: 34 }, { end: 1, x: 51.3, w: 34 }, { end: -1, x: 2, w: 34 }, { end: -1, x: 51.3, w: 34 }],
-  })
+  }
 }
 
 const DEFAULT: StadiumStyle = S('open', 2)

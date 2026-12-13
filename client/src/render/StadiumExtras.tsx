@@ -361,7 +361,8 @@ function hungBoard(kind: NonNullable<StadiumStyle['hung']>): { frame: THREE.Buff
     return { frame: merge(frame), screen: merge(screens) }
   }
   // A ring (round the oculus) or a long oval (end to end over the field): screens inside and out.
-  const [rx, rz, y0, H] = kind === 'halo' ? [42, 56, 36, 15] : [20, 54, 40, 8]
+  // SoFi's oval (D93, the photos): end to end over the field and a deep band, about 12 yd.
+  const [rx, rz, y0, H] = kind === 'halo' ? [42, 56, 36, 15] : [20, 56, 38, 12]
   const g = new THREE.CylinderGeometry(1, 1, 1, 72, 1, true)
   g.scale(rx, H, rz)
   g.translate(CX, y0 + H / 2, CZ)
