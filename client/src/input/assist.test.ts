@@ -1,0 +1,90 @@
+// D91: the phone assist turns the view onto a pass in the air (so the catch counts as tracked), points the
+// stick at the catch spot, follows a ball carrier on defense, and stands back when the player looks himself.
+import { GRAVITY, looksAt, newGame, predictArrival, setupPlay, type GameState, type Player } from '@efb/sim'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { assistView } from './assist'
+import { input } from './InputManager'
+
+function passTo(s: GameState, me: Player, lead: number, T = 1.2): void {
+  const qb = s.players.find((p) => p.onField && p.team === s.sit.possession && p.ai.tag === 'QB')!
+  const play = s.play!
+  const tx = me.x
+  const tz = me.z + play.dir * lead
+  const b = s.ball
+  b.state = 'air'
+  b.carrier = -1
+  b.thrower = qb.id
+  b.x = qb.x
+  b.y = 2
+  b.z = qb.z
+  b.vx = (tx - qb.x) / T
+  b.vz = (tz - qb.z) / T
+  b.vy = (1.5 - 2 + 0.5 * GRAVITY * T * T) / T
+}
+
+function frames(s: GameState, n: number, me: Player) {
+  for (let i = 0; i < n; i++) {
+    assistView(s, 1 / 60)
+    me.lookYaw = input.yaw
+    me.lookPitch = input.pitch
+  }
+}
+
+describe('phone assists', () => {
+  let s: GameState
+  let me: Player
+  beforeEach(() => {
+    s = newGame({ seed: 3, teams: ['KC', 'BUF'] })
+    s.nextCall = { offense: 'flood', defense: 'cover3', mirror: 1 }
+    setupPlay(s)
+    s.phase = 'live'
+    me = s.players.find((p) => p.onField && p.team === s.sit.possession && p.pos === 'WR')!
+    s.humanId = me.id
+    input.enabled = true
+    input.assist = true
+    input.lastManualLook = -1e9
+    // Looking straight downfield, away from the QB behind him.
+    input.yaw = s.play!.dir === 1 ? 0 : Math.PI
+    input.pitch = 0
+  })
+
+  it('turns a receiver to the ball in the air and steers him to the catch spot', () => {
+    passTo(s, me, 3)
+    expect(looksAt(me, s.ball.x, s.ball.y, s.ball.z, 0.55)).toBe(false)
+    frames(s, 30, me)
+    expect(looksAt(me, s.ball.x, s.ball.y, s.ball.z, 0.55)).toBe(true)
+    const arr = predictArrival(s.ball)!
+    expect(input.assistMoveYaw).not.toBeNull()
+    expect(Math.abs(input.assistMoveYaw! - Math.atan2(arr.x - me.x, arr.z - me.z))).toBeLessThan(1e-6)
+  })
+
+  it('stands back while the player drags the view', () => {
+    passTo(s, me, 3)
+    const yaw = input.yaw
+    input.look(0, 0.0001)
+    frames(s, 10, me)
+    expect(input.yaw).toBe(yaw)
+  })
+
+  it('does nothing with the setting off', () => {
+    input.assist = false
+    passTo(s, me, 3)
+    const yaw = input.yaw
+    frames(s, 30, me)
+    expect(input.yaw).toBe(yaw)
+    expect(input.assistMoveYaw).toBeNull()
+  })
+
+  it('follows the ball carrier on defense', () => {
+    const d = s.players.find((p) => p.onField && p.team !== s.sit.possession && p.pos === 'LB')!
+    s.humanId = d.id
+    const rb = s.players.find((p) => p.onField && p.team === s.sit.possession && p.pos === 'RB')!
+    s.ball.state = 'held'
+    s.ball.carrier = rb.id
+    rb.z = s.play!.losZ + s.play!.dir * 3
+    rb.x = d.x + 12
+    input.yaw = Math.atan2(-(rb.x - d.x), -(rb.z - d.z)) // looking away
+    frames(s, 90, d)
+    expect(looksAt(d, rb.x, rb.y + 1, rb.z, 0.9)).toBe(true)
+  })
+})

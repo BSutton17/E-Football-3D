@@ -88,6 +88,9 @@ export interface Settings {
   routeAid: boolean
   /** Automatically raise your hands for a catchable ball (you still have to be there). */
   autoHands: boolean
+  /** Phones (D91): the view follows the ball in the air and the ball carrier, forward runs to the catch
+   *  spot, and the stick steers a ball carrier's view. Only with the touch controls showing. */
+  phoneAssist: boolean
   quarterMinutes: number
   /** On-screen touch controls: auto (phones and tablets without a mouse), always, or never. */
   touchControls: 'auto' | 'on' | 'off'
@@ -121,6 +124,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ballAids: true,
   routeAid: true,
   autoHands: true,
+  phoneAssist: true,
   quarterMinutes: 5,
   touchControls: 'auto',
   freeLookAtSnap: false,

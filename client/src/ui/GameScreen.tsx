@@ -436,6 +436,8 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
     !(carrierNow && (carrierNow.id === me.id || (covering && carrierNow.ai.tag !== 'QB')))
   // Free look (E): keep running the way you were going when you turned it on; the mouse just looks.
   input.moveYaw = routing && input.freeLookOn ? input.freeLookYaw : null
+  // Phone assists (D91): the view follows the ball and the carrier, forward runs to the catch spot.
+  input.assist = touch && settings.phoneAssist
   const freeLooking = routing && input.freeLookOn
   // The human QB before the snap: a single hike waits a moment in case it's a double-tap hard count.
   input.hikeGate = s.phase === 'presnap' && !!me && me.ai.tag === 'QB' && me.team === s.sit.possession && !s.play?.special
@@ -558,6 +560,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
                 : `Run into the carrier or click near him to tackle · click: intercept · double-click: swat · ${codeLabel(kb.dive[0])} dive · ${codeLabel(kb.back[0])} backpedal · ${codeLabel(kb.freeLook[0])}: free look (open your hips)`}
         </div>
       )}
+      {touch && input.assist && input.assistNote && s.phase === 'live' && <div className="keys-hint">{input.assistNote}</div>}
       {touch && !paused && !calling && s.phase !== 'over' && <TouchControls buttons={buttonsFor(s, me)} onPause={() => setPaused(true)} />}
       {calling && <PlayCall state={s} submit={(side, id, mirror) => runner.call(side, id, mirror)} onDone={() => {}} />}
       {s.periodBreak && s.phase !== 'over' && <PeriodBreak s={s} touch={touch} />}

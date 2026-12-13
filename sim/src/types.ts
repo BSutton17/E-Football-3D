@@ -50,6 +50,10 @@ export interface PlayerInput {
   power: number
   /** Free look is on (D50): the camera looks one way while the hips turn to where he runs. */
   freeLook?: boolean
+  /** Phone assists (D91): while the stick is untouched, the computer moves this player (runs his route,
+   *  plays his coverage, chases the ball); any stick input takes over at once. Hands, catches and every
+   *  button stay the player's. */
+  autopilot?: boolean
 }
 
 export function neutralInput(lookYaw = 0): PlayerInput {

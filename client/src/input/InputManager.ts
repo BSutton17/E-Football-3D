@@ -61,6 +61,14 @@ export class InputManager {
   freeLookYaw = 0
   /** Phones: SPRINT is a toggle (switched on at every snap), not a button to hold (D38). */
   touchSprint = false
+  /** Phone assists on (D91, assist.ts): set by GameScreen when touch controls show and the setting is on. */
+  assist = false
+  /** When the player last turned the view himself (the assist stands back for a moment after). */
+  lastManualLook = -1e9
+  /** The assist's heading for the stick (run to the catch spot), over everything else, this frame. */
+  assistMoveYaw: number | null = null
+  /** A hint for what the assist is doing (shown on phones). */
+  assistNote = ''
   onUi: (a: UiAction) => void = () => {}
   /** Set by GameScreen while the human QB is waiting to snap: a hike is held for HARD_COUNT_MS, and a
    *  second hike press inside that window becomes a hard count instead (D25). */
@@ -228,6 +236,7 @@ export class InputManager {
 
   /** Turn the view. dx > 0 turns right, dy > 0 looks down. */
   look(dx: number, dy: number) {
+    if (dx || dy) this.lastManualLook = performance.now()
     this.yaw -= dx
     this.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, this.pitch - dy))
   }
@@ -324,7 +333,7 @@ export class InputManager {
       r /= m
     }
     // forward = (sin yaw, cos yaw); right = (−cos yaw, sin yaw)  (see sim math.ts / locomotion.ts)
-    const my = this.moveYaw ?? this.yaw
+    const my = this.assistMoveYaw ?? this.moveYaw ?? this.yaw
     const sy = Math.sin(my)
     const cy = Math.cos(my)
     inp.moveX = f * sy - r * cy
@@ -349,6 +358,8 @@ export class InputManager {
     inp.passLob = this.passLob
     inp.keepIn = this.keepOut
     inp.autoHands = getSettings().autoHands
+    // Phone assists (D91): an untouched stick lets the computer run your route / play your coverage.
+    inp.autopilot = this.assist
     inp.click = this.clickEdge
     inp.dblClick = this.dblEdge
     // A keyboard-bound swat (action2 pressed) counts as a double-click.

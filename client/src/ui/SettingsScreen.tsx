@@ -158,6 +158,8 @@ function Gameplay() {
         onChange={(v) => updateSettings({ quarterMinutes: v })} />
       <Toggle label="Auto hands" help="Raise your hands automatically when a catchable ball is near. Off = hold Action to catch."
         value={s.autoHands} onChange={(v) => updateSettings({ autoHands: v })} />
+      <Toggle label="Phone assists" help="With the on-screen controls: the view turns to a pass or kick in the air and to the ball carrier on defense, forward runs you to where the ball comes down, and the stick steers your view when you carry the ball. Drag the view yourself and it stands back for a moment."
+        value={s.phoneAssist} onChange={(v) => updateSettings({ phoneAssist: v })} />
       <Toggle label="Free look on at the snap" help={`Free look (${codeLabel(s.keybinds.freeLook[0])}, or LOOK on a phone): your hips turn to where you run while the view stays where you look. Off: press ${codeLabel(s.keybinds.freeLook[0])} during the play to turn it on.`}
         value={s.freeLookAtSnap} onChange={(v) => updateSettings({ freeLookAtSnap: v })} />
       <Toggle label="Show coverage on the field" help="On defense: every zone and every man assignment drawn on the grass."

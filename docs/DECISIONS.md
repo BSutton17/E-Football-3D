@@ -2398,3 +2398,63 @@ up at the roof) were added for these checks.
 **Rejected:** modelling Miami's roof as one separate flat plate, with the stands' canopies removed.
 That would mean a new kind of roof in the stacked builder. The per-side canopies with continuous
 corners already read as one ring from the field.
+
+## D91: Phone assists (look assist, catch-spot steering, carrier steering, autopilot when idle)
+
+The user: "We need to make the game easier to play on phones... They should have auto catch, look
+assist, things like that. Having a mouse and keyboard is a big advantage so we need to allow mobile
+players to have a chance."
+
+**Why phones were losing:**
+- **Catching without looking.** A catch made without looking at the ball keeps only 0.4 of its
+  "eyes" factor (looking gives 1.0, `catch.ts`). Auto hands already raised the hands, but a thumb
+  steering a joystick rarely also has the view up on the ball.
+- **Routes and coverage.** These need continuous, precise steering, which a mouse and keyboard do
+  easily and a thumb doesn't.
+
+**Now:** a new setting, "Phone assists" (on by default; it only acts when the on-screen controls show):
+- **Look assist (`client/src/input/assist.ts`):**
+  - With a pass or kick in the air, the view turns to the ball (exponential, 7/s), so the player is
+    tracking it and auto hands make the catch. That's the "auto catch".
+  - On defense, once someone other than the QB in the pocket has the ball, the view turns to the
+    carrier (3.5/s), so pushing forward pursues him.
+  - When the player drags the view, the assist stands back for 0.7 s.
+- **Catch-spot steering:** with the ball in the air and the player within 16 yd of where it comes
+  down, forward on the stick runs to that spot (a hint says so).
+- **Carrier steering:** with the ball in his hands (not a QB in the pocket), pushing the stick
+  sideways also turns the view, so one thumb runs and steers.
+- **Autopilot when idle (sim, `autopilot()` in live.ts):**
+  - While the phone player's stick is untouched, his own computer brain moves him: route, coverage,
+    playing the ball, pursuit. Its steering goes through the human movement rules as stick input.
+  - Hands, catches, tracking (from his own view) and every button stay his.
+  - Never with the ball in his hands, and never while locked in a block.
+  - Any stick input takes over that same tick.
+  - It's an input flag, so it works online (the server's input sanitizer passes it).
+
+**Fairness:** the look assist only moves the camera and the stick's heading, input the player could
+give himself. Autopilot plays at computer level, and taking over is always one thumb away. Desktop
+play is unchanged.
+
+**Rejected:**
+- **A sim-side "always tracking" for phone players.** The view assist does the same thing honestly:
+  the player sees the ball and the catch rules don't change.
+- **A bigger tackle or catch radius on phones.** That changes the physics for one device. Steering is
+  the real problem, and the assists fix it.
+
+**Not covered:** kicks don't use autopilot (the returner's view does follow the kick). Coverage-team
+humans on kicks still steer themselves.
+
+**Checked:**
+- `client/src/input/assist.test.ts` (4 tests):
+  - a receiver looking downfield is turned onto the ball within 0.5 s;
+  - the stick heading points at the predicted catch spot;
+  - a manual drag stops the assist;
+  - nothing happens with the setting off;
+  - a defender is turned onto a running back.
+- `sim/test/autopilot.test.ts` (3 tests):
+  - an idle receiver gets more than 8 yd downfield in 2.5 s on a go route with autopilot, and stays
+    put without it;
+  - the stick overrides it;
+  - an idle corner stays within 6 yd of his man.
+- Phone browser run as a receiver: autopilot ran the route and the view followed the pass
+  (`tracking=true`). On desktop, `tracking=false` without the assist.

@@ -6,6 +6,7 @@ import { useRef } from 'react'
 import * as THREE from 'three'
 import type { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
+import { assistView } from '../input/assist'
 import { getSettings } from '../settings'
 
 const tmp = { x: 0, y: 0, z: 0 }
@@ -28,6 +29,7 @@ export function CameraRig({ runner }: { runner: GameRunner }) {
 
   useFrame((_, dt) => {
     const s = runner.state
+    assistView(s, Math.min(dt, 0.1))
     const idx = s.players.findIndex((p) => p.id === s.humanId)
     const yaw = input.yaw
     const pitch = input.pitch

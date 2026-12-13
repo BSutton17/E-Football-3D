@@ -48,8 +48,31 @@ Ticked when it's built and verified, with its decision number.
 - [x] Cover 6 and Cover 9: the zones are in the wrong place: D89 (Cover 6 played to the strength; Cover 9 added as its mirror)
 - [x] Stadium fixes from the user's photos: Dallas (ceiling, a wider hung board), Miami (the roof), Seattle (the
       missing seats at the north end): D90
-- [ ] Phones: make the game playable (auto catch, look assist, and the like), so mouse and keyboard
-      aren't a big advantage
+- [x] Phones: make the game playable (auto catch, look assist, and the like), so mouse and keyboard
+      aren't a big advantage: D91 (look assist, catch-spot and carrier steering, autopilot when idle)
+- [ ] Online: pausing pauses for everyone; a disconnected player is replaced by the computer until he
+      reconnects
+- [ ] Every stadium: compare with online photos from several angles and add the missing details
+
+## 2026-12-12: phone assists (D91)
+
+**What was built:** a "Phone assists" setting, on by default with touch controls:
+- the view turns to a pass or kick in the air (auto hands then catch it, because you're tracking the
+  ball) and to the ball carrier on defense;
+- forward runs to the catch spot;
+- the stick turns the view when you carry the ball;
+- autopilot: with your stick untouched, the computer runs your route or plays your coverage until
+  you move.
+
+**How it was checked:**
+- All three type checks pass.
+- 217 tests passed in 41 files (7 new).
+- The build passes.
+- Phone (844×390 touch) and desktop runs as a receiver, screenshots looked at.
+
+**What's not done:**
+- Autopilot isn't used on kicks.
+- The assist hasn't been tried on a real phone, only in headless Chromium with touch emulation.
 
 ## 2026-12-12: Dallas, Miami and Seattle from the user's photos (D90)
 
