@@ -50,9 +50,41 @@ Ticked when it's built and verified, with its decision number.
       missing seats at the north end): D90
 - [x] Phones: make the game playable (auto catch, look assist, and the like), so mouse and keyboard
       aren't a big advantage: D91 (look assist, catch-spot and carrier steering, autopilot when idle)
-- [ ] Online: pausing pauses for everyone; a disconnected player is replaced by the computer until he
-      reconnects
+- [x] Online: pausing pauses for everyone; a disconnected player is replaced by the computer until he
+      reconnects: D92
+- [x] Phones: no autopilot (run where you please); steering to the ball only once it's thrown to you:
+      D91, revised
 - [ ] Every stadium: compare with online photos from several angles and add the missing details
+
+## 2026-12-12: phone assists revised, online pause and reconnect (D91 revised, D92)
+
+**Phones (the user's corrections):**
+- The game no longer runs routes for a phone player. The autopilot is removed, and a receiver with an
+  untouched stick stands still (checked in a phone browser: 0.00 yd moved in 1.2 s after the snap).
+- Steering to the catch spot only happens once a pass is thrown to you.
+- The view still turns to the ball and to the carrier.
+- The assist note was hidden on phones (the CSS hid all key hints there). It now shows between the
+  thumbs.
+
+**Online:**
+- Pause pauses for everyone: 3 pauses per player per game, at most 3 minutes each, anyone resumes, then
+  a 3 s countdown. Phones can also pause on the play-call screen.
+- A player who drops, or goes silent for 5 s (phone in another app), is played by the computer until
+  he's back, and everyone is told.
+- A dropped connection now rejoins by itself. Before this, the player's screen froze for the rest of
+  the game.
+
+**How it was checked:**
+- All three type checks pass.
+- 219 tests passed in 41 files.
+- The build passes.
+- `scripts/online-pause-check.mjs`: two real browsers (desktop host, phone guest) on their own server,
+  all checks passed on the GPU and in software. I looked at the screenshots: the pause card on both,
+  the countdown over the play call, the away notice on the host, and "Connection lost" on the phone.
+
+**What's not done:**
+- The "silent seat" rule was tested only by unit test and reasoning, not by backgrounding a real phone.
+- Pauses aren't saved anywhere beyond the game.
 
 ## 2026-12-12: phone assists (D91)
 

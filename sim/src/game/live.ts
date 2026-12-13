@@ -12,7 +12,7 @@ import { applyThrowError, freeAimVelocity, launchBall, leadErrorSd, predictArriv
 import { catchFactors, findContact, looksAt, resolveContact } from '../physics/catch'
 import { flag } from './penalties'
 import { startBlocks, updateBlocks, release, type HumanRush } from '../physics/engage'
-import { endMove, faceToward, faceVelocity, groundSlide, integrate, locomote, maxSpeed, tickMoves, tickStamina } from '../physics/locomotion'
+import { endMove, faceToward, faceVelocity, groundSlide, integrate, locomote, tickMoves, tickStamina } from '../physics/locomotion'
 import { inTackleRange, resolveTackle } from '../physics/tackle'
 import { chance, gauss, type RngState } from '../rng'
 import type { DownLook, GameState, Player, PlayerInput } from '../types'
@@ -156,28 +156,6 @@ const SWAT_WINDOW = 0.6
 const BLOCK_WINDOW = 0.45
 /** A click on defense dives at the carrier when he's this close (yd). */
 const TACKLE_DIVE_REACH = 3.2
-
-/**
- * Phone assists (D91): a human with autopilot on and his stick untouched is moved by his own computer
- * brain (route, coverage, playing the ball, pursuit), turned into stick input so the human rules still
- * apply (hands, catches, tracking from his own view, every button). Not with the ball in his hands, and
- * not while he's locked in a block (the FIGHT / SWIM buttons are his).
- */
-export function autopilot(s: GameState, p: Player, input: PlayerInput, dt: number, rng: RngState): PlayerInput {
-  if (!input.autopilot || hypot2(input.moveX, input.moveZ) > 0.05 || input.dive || input.jump || input.juke || input.spin) return input
-  const ball = s.ball
-  if ((ball.state === 'held' && ball.carrier === p.id) || p.engaged >= 0 || p.move === 'throw') return input
-  const look = { yaw: p.lookYaw, pitch: p.lookPitch, tracking: p.tracking }
-  brain(s, p, dt, rng)
-  // The brain may turn his head: the view stays the player's.
-  p.lookYaw = look.yaw
-  p.lookPitch = look.pitch
-  p.tracking = look.tracking
-  const dv = hypot2(p.ai.dvx, p.ai.dvz)
-  if (dv < 0.05) return input
-  const m = Math.min(1, dv / Math.max(1, maxSpeed(p, p.ai.sprint)))
-  return { ...input, moveX: (p.ai.dvx / dv) * m, moveZ: (p.ai.dvz / dv) * m, sprint: p.ai.sprint, freeLook: true }
-}
 
 function humanTick(s: GameState, p: Player, input: PlayerInput, dt: number, rng: RngState): void {
   const play = s.play!
@@ -690,7 +668,7 @@ export function stepLive(s: GameState, inputs: Inputs, dt: number): void {
   // Brains / humans.
   for (const p of s.players) {
     if (!p.onField || p.downT > 0) continue
-    if (p.human) humanTick(s, p, autopilot(s, p, inputs[p.id] ?? neutralInput(p.lookYaw), dt, rng), dt, rng)
+    if (p.human) humanTick(s, p, inputs[p.id] ?? neutralInput(p.lookYaw), dt, rng)
     else brain(s, p, dt, rng)
     if (play.result) return
   }

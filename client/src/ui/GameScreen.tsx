@@ -305,6 +305,28 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   const [toasts, setToasts] = useState<Toast[]>([])
   const seen = useRef(0)
   const lastPlayKey = useRef('')
+  // Online (D92): pausing pauses the game for everyone (the server holds it); clicking away or hiding
+  // the page only opens this screen's menu, as before.
+  const np = runner.online ? s.netPause : null
+  const netPaused = !!np && np.resumeIn <= 0
+  const togglePause = useRef(() => {})
+  togglePause.current = () => {
+    if (!runner.online) return setPaused((v) => !v)
+    const p = runner.state.netPause
+    if (p && p.resumeIn <= 0) {
+      runner.resumeAll()
+      setPaused(false)
+    } else if (!p) {
+      runner.pauseAll()
+      setPaused(true)
+    }
+  }
+  // Someone else resumed (or the pause ran out): close the menu here too.
+  const wasNetPaused = useRef(false)
+  useEffect(() => {
+    if (wasNetPaused.current && !netPaused) setPaused(false)
+    wasNetPaused.current = netPaused
+  }, [netPaused])
   useTicker(10)
 
   useEffect(() => {
@@ -317,7 +339,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
     if (!canvas) return
     input.attach(canvas)
     input.onUi = (a) => {
-      if (a === 'pause') setPaused((v) => !v)
+      if (a === 'pause') togglePause.current()
       if (a === 'minimap') updateSettings({ minimap: !getSettings().minimap })
       if (a === 'timeout') runner.timeout()
     }
@@ -406,14 +428,14 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   }, [deciding, runner])
   useEffect(() => {
     runner.paused = paused || showSettings
-    input.enabled = !runner.paused && !calling && !deciding
-  }, [paused, showSettings, runner, calling, deciding])
+    input.enabled = !runner.paused && !np && !calling && !deciding
+  }, [paused, showSettings, runner, calling, deciding, np])
 
   const me = s.humanId >= 0 ? s.players[s.humanId] : null
   // The mouse (D44, D54): every position, the QB too, stays locked to the view the whole game; the QB
   // hikes with a click (twice: hard count) and sets power with the wheel or keys. Escape pauses and
   // gives the mouse back; menus (the play call, a 4th-down call) free it too, and keys work there as well.
-  const wantLock = !touch && !!me && !paused && !showSettings && !calling && !deciding && s.phase !== 'over'
+  const wantLock = !touch && !!me && !paused && !netPaused && !showSettings && !calling && !deciding && s.phase !== 'over'
   useEffect(() => {
     input.wantLock = wantLock
     if (wantLock) input.requestLock()
@@ -443,6 +465,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   input.hikeGate = s.phase === 'presnap' && !!me && me.ai.tag === 'QB' && me.team === s.sit.possession && !s.play?.special
   const kb = settings.keybinds
   const resume = () => {
+    if (netPaused) runner.resumeAll()
     setPaused(false)
     if (!touch && wantLock) input.requestLock()
   }
@@ -560,9 +583,21 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
                 : `Run into the carrier or click near him to tackle · click: intercept · double-click: swat · ${codeLabel(kb.dive[0])} dive · ${codeLabel(kb.back[0])} backpedal · ${codeLabel(kb.freeLook[0])}: free look (open your hips)`}
         </div>
       )}
-      {touch && input.assist && input.assistNote && s.phase === 'live' && <div className="keys-hint">{input.assistNote}</div>}
-      {touch && !paused && !calling && s.phase !== 'over' && <TouchControls buttons={buttonsFor(s, me)} onPause={() => setPaused(true)} />}
+      {touch && input.assist && input.assistNote && s.phase === 'live' && <div className="assist-hint">{input.assistNote}</div>}
+      {touch && !paused && !netPaused && !calling && s.phase !== 'over' && <TouchControls buttons={buttonsFor(s, me)} onPause={() => togglePause.current()} />}
+      {np && np.resumeIn > 0 && <div className="net-resume">Resuming in {Math.ceil(np.resumeIn)}</div>}
+      {runner.online && (!runner.connected || !!s.away?.length) && (
+        <div className="net-away">
+          {!runner.connected
+            ? 'Connection lost: reconnecting… the computer plays for you meanwhile.'
+            : `${s.away!.map((a) => a.name || 'A player').join(', ')} ${s.away!.length > 1 ? 'are' : 'is'} away: the computer is playing for them until they're back.`}
+        </div>
+      )}
       {calling && <PlayCall state={s} submit={(side, id, mirror) => runner.call(side, id, mirror)} onDone={() => {}} />}
+      {/* Phones can pause in the huddle too (the touch controls are hidden behind the play call). */}
+      {touch && calling && !paused && !netPaused && (
+        <button className="tbtn pause pc-pause" onPointerDown={(e) => { e.stopPropagation(); togglePause.current() }}>II</button>
+      )}
       {s.periodBreak && s.phase !== 'over' && <PeriodBreak s={s} touch={touch} />}
       {s.phase === 'over' && (
         <div className="overlay">
@@ -581,14 +616,30 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
           </div>
         </div>
       )}
-      {paused && !showSettings && (
+      {(paused || netPaused) && !showSettings && (
         <div className="overlay">
           <div className="menu-card">
-            <h2>{runner.online ? 'Menu' : 'Paused'}</h2>
-            {runner.online && <p className="hint">Online: the game keeps going while this is open.</p>}
+            <h2>{netPaused ? `Paused by ${np!.seat === viewer?.seat ? 'you' : np!.name || 'a player'}` : runner.online ? 'Menu' : 'Paused'}</h2>
+            {netPaused && (
+              <p className="hint">
+                The game is paused for everyone. Anyone can resume; it resumes by itself in {Math.floor(np!.t / 60)}:{String(Math.floor(np!.t % 60)).padStart(2, '0')}.
+              </p>
+            )}
+            {runner.online && !netPaused && (
+              <p className="hint">
+                {viewer && (s.pausesLeft?.[viewer.seat] ?? 0) > 0 && s.phase !== 'over'
+                  ? 'Online: the game keeps going while this menu is open.'
+                  : 'Online: the game keeps going while this menu is open (no pauses left).'}
+              </p>
+            )}
             <MyGame s={s} />
             <div className="menu-buttons">
               <button className="btn primary" onClick={resume}>Resume</button>
+              {runner.online && !netPaused && !np && viewer && s.phase !== 'over' && (s.pausesLeft?.[viewer.seat] ?? 0) > 0 && (
+                <button className="btn" onClick={() => runner.pauseAll()}>
+                  Pause for everyone ({s.pausesLeft?.[viewer.seat]} left)
+                </button>
+              )}
               {viewer && s.phase !== 'over' && (
                 <button
                   className="btn"

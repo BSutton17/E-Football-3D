@@ -4,8 +4,9 @@
 //   • Look assist: with the ball in the air, the view turns to the ball (so you're tracking it, and auto
 //     hands make the catch); on defense, once someone other than the QB in the pocket has the ball, the
 //     view turns to the ball carrier (push forward to pursue).
-//   • Catch-spot steering: with the ball in the air and you near where it's coming down, forward on the
-//     stick runs to that spot (the view still follows the ball).
+//   • Catch-spot steering: once a pass is thrown to you (you're its intended receiver), forward on the
+//     stick runs to where it comes down (the view still follows the ball). Never before the throw, and
+//     never for a pass to someone else: until then you run where you please (user, 2026-12-12).
 //   • Carrier steering: with the ball in your hands, pushing the stick sideways also turns the view
 //     (one thumb runs and steers).
 // Whenever the player drags the view himself, the assist stands back for a moment. It only moves the
@@ -52,9 +53,9 @@ export function assistView(s: GameState, dt: number): void {
   const hasBall = ball.state === 'held' && ball.carrier === me.id
 
   if (ball.state === 'air') {
-    // Catch-spot steering, when it's coming down near me.
-    const arr = predictArrival(ball)
-    if (arr && Math.hypot(arr.x - me.x, arr.z - me.z) < CATCH_SPOT_RANGE && ball.thrower !== me.id) {
+    // Catch-spot steering, only for a pass thrown to me that comes down near me.
+    const arr = ball.intended === me.id && ball.thrower !== me.id ? predictArrival(ball) : null
+    if (arr && Math.hypot(arr.x - me.x, arr.z - me.z) < CATCH_SPOT_RANGE) {
       input.assistMoveYaw = Math.atan2(arr.x - me.x, arr.z - me.z)
       input.assistNote = 'Ball in the air: push forward to run under it'
     }

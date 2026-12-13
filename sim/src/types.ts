@@ -50,10 +50,6 @@ export interface PlayerInput {
   power: number
   /** Free look is on (D50): the camera looks one way while the hips turn to where he runs. */
   freeLook?: boolean
-  /** Phone assists (D91): while the stick is untouched, the computer moves this player (runs his route,
-   *  plays his coverage, chases the ball); any stick input takes over at once. Hands, catches and every
-   *  button stay the player's. */
-  autopilot?: boolean
 }
 
 export function neutralInput(lookYaw = 0): PlayerInput {
@@ -500,4 +496,11 @@ export interface GameState {
    *  running down in real time, and fast after Ready, to where the snap finds it. */
   clockShow?: number
   periodBreak?: { kind: 'quarter' | 'halftime' | 'overtime'; ended: number; t: number; age: number } | null
+  /** Online (D92): the game is paused for everyone. `t` counts down the pause's longest length (s);
+   *  `resumeIn` > 0 is the countdown after someone pressed Resume. Only the server sets it. */
+  netPause?: { seat: number; name: string; t: number; resumeIn: number } | null
+  /** Online (D92): pauses each seat has left this game. */
+  pausesLeft?: Record<number, number>
+  /** Online (D92): seats the computer is playing for (dropped, or nothing heard for a few seconds). */
+  away?: { seat: number; name: string }[]
 }

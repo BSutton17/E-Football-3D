@@ -5,6 +5,8 @@
 // - The host picks the NFL teams and the quarter length and starts the game.
 // - The server steps the game at 60 Hz with each seat's inputs, queued in order (one per tick).
 // - A seat that drops is played by the computer until it comes back (rejoin with the seat's token).
+//   So is a seat that's still connected but silent (a phone switched to another app, D92).
+// - Any player can pause the game for everyone (D92); anyone can resume it, after a short countdown.
 import { DT } from '../constants'
 import { newGame } from '../game/setup'
 import { callTimeout, submitCall, submitDecision, callingSide } from '../game/flow'
@@ -25,6 +27,14 @@ export const ONLINE = {
   quarterMinutes: [2, 3, 5, 8, 12, 15],
   /** Inputs a seat may have waiting; older ones are merged (their one-shot buttons kept). */
   maxQueue: 6,
+  /** D92: pauses each seat may call in a game, the longest a pause lasts (s), and the countdown when
+   *  play resumes (s). */
+  pauses: 3,
+  pauseMax: 180,
+  resumeCount: 3,
+  /** D92: a connected seat that sends nothing for this long (s) is played by the computer. */
+  silentAfter: 5,
+  startGrace: 20,
   codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ',
 }
 
@@ -53,6 +63,8 @@ export type Command =
   | { kind: 'call'; side: 'offense' | 'defense'; id: string; mirror: 1 | -1 }
   | { kind: 'decision'; id: string }
   | { kind: 'timeout' }
+  | { kind: 'pause' }
+  | { kind: 'resume' }
 
 /** What the server sends ~30 times a second: a full state or a patch, and each seat's last input. */
 export interface Snapshot {
@@ -89,6 +101,10 @@ export class Room {
   private seqs: Map<number, number> = new Map()
   private sent: unknown = null
   private nextSeat = 0
+  /** Seats the computer is playing for while they're still connected (silent, D92). */
+  private silent: Set<number> = new Set()
+  /** Ticks since each seat's last input (D92). */
+  private quiet: Map<number, number> = new Map()
 
   constructor(code: string) {
     this.code = code
@@ -140,6 +156,8 @@ export class Room {
       back.connected = true
       back.name = cleanName(name) || back.name
       this.rejoinGame(back.seat)
+      // A reloaded page builds the stadium again before it sends anything.
+      this.quiet.set(back.seat, -ONLINE.startGrace / DT)
       return { seat: back.seat, token: back.token }
     }
     if (this.started) return { error: 'That game has already started.' }
@@ -167,7 +185,16 @@ export class Room {
         next.host = true
       }
     }
-    const g = this.state!
+    this.silent.delete(seat)
+    this.bench(seat)
+    // A page that comes back starts counting its inputs again from 1.
+    this.seqs.delete(seat)
+  }
+
+  /** The computer takes over a seat's players (dropped or silent). */
+  private bench(seat: number): void {
+    const g = this.state
+    if (!g) return
     const h = g.humans.find((q) => q.seat === seat)
     if (h) {
       this.gone.set(seat, h)
@@ -176,12 +203,14 @@ export class Room {
     for (const p of g.players) if (p.seat === seat) p.human = false
     this.queues.delete(seat)
     this.last.delete(seat)
-    this.seqs.delete(seat)
+    this.markAway()
   }
 
   private rejoinGame(seat: number): void {
     const g = this.state
     if (!g) return
+    this.silent.delete(seat)
+    this.quiet.set(seat, 0)
     const h = this.gone.get(seat)
     if (h) {
       this.gone.delete(seat)
@@ -190,6 +219,16 @@ export class Room {
     for (const p of g.players) if (p.seat === seat) p.human = true
     // His player is whichever of his two is on the field now.
     for (const q of g.humans) q.pid = g.players.find((p) => p.human && p.seat === q.seat && p.onField)?.id ?? -1
+    this.markAway()
+  }
+
+  /** The list of seats the computer is playing for, in the state for every screen to show. */
+  private markAway(): void {
+    const g = this.state
+    if (!g) return
+    g.away = [...this.gone.keys()].sort((a, b) => a - b).map((seat) => ({ seat, name: this.seats.find((q) => q.seat === seat)?.name ?? '' }))
+    // Nobody left to resume a pause: it ends.
+    if (g.netPause && this.empty) g.netPause = null
   }
 
   /** Every seat still connected? (An empty room can be closed.) */
@@ -244,6 +283,11 @@ export class Room {
       humans: this.seats.map((s) => ({ seat: s.seat, name: s.name, team: s.team, offPos: s.offPos, defPos: s.defPos, custom: s.custom })),
     })
     this.sent = null
+    this.state.pausesLeft = Object.fromEntries(this.seats.map((q) => [q.seat, ONLINE.pauses]))
+    this.state.netPause = null
+    this.state.away = []
+    // Loading the stadium takes a while on a phone: a little longer before the first input is missed.
+    for (const q of this.seats) this.quiet.set(q.seat, -ONLINE.startGrace / DT)
     return true
   }
 
@@ -253,6 +297,14 @@ export class Room {
     const q = this.queues.get(seat) ?? []
     if (!Number.isFinite(seq) || seq <= (this.seqs.get(seat) ?? -1)) return
     this.seqs.set(seat, seq)
+    this.quiet.set(seat, 0)
+    // Silent a moment ago and now back: he plays again.
+    if (this.silent.has(seat)) this.rejoinGame(seat)
+    // Paused: nothing moves, so the input is seen (acked) and dropped.
+    if (this.state.netPause) {
+      this.acks[seat] = seq
+      return
+    }
     q.push({ ...sanitize(inp), seq } as PlayerInput & { seq: number })
     // Falling behind (a burst after a stall): merge the oldest, keeping their one-shot buttons.
     while (q.length > ONLINE.maxQueue) {
@@ -271,13 +323,55 @@ export class Room {
     if (c.kind === 'call') return callingSide(g, seat) === c.side && submitCall(g, c.side, String(c.id), c.mirror === -1 ? -1 : 1)
     if (c.kind === 'decision') return !!g.decision && g.decision.team === h.team && submitDecision(g, String(c.id))
     if (c.kind === 'timeout') return callTimeout(g, h.team)
+    if (c.kind === 'pause') return this.pause(seat)
+    if (c.kind === 'resume') return this.resume()
     return false
+  }
+
+  /** A seat pauses the game for everyone (D92). Each seat has a few pauses a game. */
+  pause(seat: number): boolean {
+    const g = this.state
+    if (!g || g.phase === 'over' || g.netPause) return false
+    const left = g.pausesLeft?.[seat] ?? 0
+    if (left <= 0) return false
+    g.pausesLeft = { ...g.pausesLeft, [seat]: left - 1 }
+    g.netPause = { seat, name: this.seats.find((q) => q.seat === seat)?.name ?? '', t: ONLINE.pauseMax, resumeIn: 0 }
+    return true
+  }
+
+  /** Anyone may resume; play starts again after a short countdown. */
+  resume(): boolean {
+    const g = this.state
+    if (!g?.netPause || g.netPause.resumeIn > 0) return false
+    g.netPause = { ...g.netPause, resumeIn: ONLINE.resumeCount }
+    return true
   }
 
   /** One 60 Hz step of the game with the next queued input of each seat. */
   tick(): void {
     const g = this.state
     if (!g || (g.phase === 'over' && g.phaseT > 600)) return
+    // A seat that's connected but has sent nothing for a few seconds: the computer plays for him.
+    for (const h of [...g.humans]) {
+      const n = (this.quiet.get(h.seat) ?? 0) + 1
+      this.quiet.set(h.seat, n)
+      if (n > ONLINE.silentAfter / DT && !this.queues.get(h.seat)?.length) {
+        this.silent.add(h.seat)
+        this.bench(h.seat)
+      }
+    }
+    // Paused for everyone: the clock and the players stand still.
+    const pz = g.netPause
+    if (pz) {
+      if (pz.resumeIn > 0) {
+        const r = pz.resumeIn - DT
+        g.netPause = r > 0 ? { ...pz, resumeIn: r } : null
+      } else {
+        const t = pz.t - DT
+        g.netPause = { ...pz, t: Math.max(0, t), resumeIn: t > 0 ? 0 : ONLINE.resumeCount }
+      }
+      return
+    }
     const inputs: Record<number, PlayerInput> = {}
     for (const h of g.humans) {
       const q = this.queues.get(h.seat)
@@ -356,7 +450,6 @@ export function sanitize(i: Partial<PlayerInput>): PlayerInput {
     dblClick: !!i.dblClick,
     power: num(i.power, 0.05, 1, 0.8),
     freeLook: !!i.freeLook,
-    autopilot: !!i.autopilot,
   }
 }
 

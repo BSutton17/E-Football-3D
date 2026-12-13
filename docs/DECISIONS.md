@@ -2458,3 +2458,79 @@ humans on kicks still steer themselves.
   - an idle corner stays within 6 yd of his man.
 - Phone browser run as a receiver: autopilot ran the route and the view followed the pass
   (`tracking=true`). On desktop, `tracking=false` without the assist.
+
+**Revised the same day (the user):**
+- "On mobile the game should not be running routes for the player, they should be able to run where
+  they please." The autopilot is gone: `autopilot()`, the `autopilot` input flag and its tests are
+  removed, and the sim is back to how it was before D91.
+- "The game can assist the player in getting to the ball but that should [be] after the ball is thrown
+  to the player." Catch-spot steering now only acts on a pass whose intended receiver is you
+  (`ball.intended`), never before the throw and never on a pass to someone else.
+- The look assist, auto hands and carrier steering stay. They move the view, and the player still
+  goes where the stick sends him.
+- The assist note had been hidden on phones by the phone-landscape rule that hides key hints. It now
+  has its own line, low in the middle, between the thumbs.
+
+## D92: Online pause for everyone; the computer covers a dropped or silent seat until it's back
+
+The user: "fix online pausing (should pause for everyone) and when a player disconnects replace them with
+an AI until they reconnect again."
+
+**What was wrong:**
+- Online, Pause only opened this screen's menu; the server's game kept running.
+- A dropped seat was handed to the computer (D82), but a player whose connection dropped mid-game
+  never got it back. Only the lobby listened for the socket coming back, and it's gone once the game
+  screen is up. So his screen froze and the computer kept his seat for the rest of the game.
+- A phone switched to another app stays connected but sends nothing. His player stood still, and
+  nobody covered for him.
+
+**Now:**
+- **Pause (`Room.pause` / `resume`, commands `pause` / `resume`):**
+  - Any player pauses the game for everyone with the pause key or button. Phones also get a pause
+    button on the play-call screen.
+  - While paused the server doesn't step the game: the clock, the play clock and the players stand
+    still. Inputs are still acknowledged and then dropped.
+  - Every screen shows "Paused by NAME", how long until it resumes by itself, and a Resume button.
+  - Anyone can resume. A 3 s countdown ("Resuming in 3") shows on every screen, then play goes on.
+  - Limits, so it can't be used to stall: 3 pauses per player per game, and a pause ends by itself
+    after 3 minutes.
+  - Clicking away or hiding the page online still only opens your own menu (as before), so one player
+    alt-tabbing doesn't stop the game. That menu has "Pause for everyone (N left)".
+- **The computer covers a seat (`Room.bench`):**
+  - when its connection drops (as before), and
+  - (new) when it's connected but has sent no input for 5 s (a phone in another app, a hidden tab).
+    New games and rejoining pages get a 20 s grace to load the stadium first.
+  - The seat's next input, or its rejoin, gives it back at once (its player on the field now).
+  - Every screen shows "NAME is away: the computer is playing for them until they're back"
+    (`state.away`).
+- **Reconnecting (NetRunner):** when the socket comes back, the game screen sends the seat's rejoin
+  token itself and gets a full snapshot. Meanwhile its screen says "Connection lost: reconnecting…
+  the computer plays for you meanwhile."
+
+**Rejected:**
+- **Host-only pause.** The user said it "should pause for everyone", and a guest on a phone needs it
+  as much as the host does.
+- **Unlimited pauses.** One player could hold the game forever. Three per player, at most 3 minutes
+  each, then it resumes on its own.
+- **Pausing the whole game while someone is disconnected.** The user asked for the computer to play
+  for them instead, which keeps the game moving.
+- **A heartbeat on a timer instead of "no input".** Timers keep firing in a hidden desktop tab, which
+  would hide that the player is gone.
+
+**Checked:**
+- `sim/test/room-pause.test.ts` (4 tests):
+  - a pause stops the tick, timers and clock for 300 ticks with inputs still acknowledged;
+  - resume waits out the countdown;
+  - the pause limit holds, and a pause ends by itself;
+  - a silent seat is benched after 5 s and is human again with his next input, while the talking host
+    never is;
+  - a dropped seat is listed away until it rejoins.
+- `scripts/online-pause-check.mjs`: two real browsers (a desktop host and a phone guest) with their own
+  server, run on the GPU and in software. All checks passed:
+  - the guest pauses and both screens stand still for 2 s;
+  - the host sees "Paused by Bo";
+  - the host resumes, the guest sees the countdown, and play goes on;
+  - the guest's network is cut: the host is told Bo is away, and the guest sees "Connection lost";
+  - back online, the guest's seat is his again and his screen is live.
+- In software rendering (3 fps, two pages) the host was briefly benched by the silent-seat rule during
+  long stalls. On the GPU (60 fps) never. A real device would have to stall for 5 s first.

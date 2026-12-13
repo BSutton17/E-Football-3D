@@ -5,13 +5,16 @@
 //   movement code the server uses, and each snapshot (with the number of your last input the server
 //   used) resets him to the server's copy and replays the inputs it hasn't seen yet. Any difference is
 //   smoothed out over a few frames rather than snapped.
-// - Play calls, decisions and timeouts are sent to the server as commands.
+// - Play calls, decisions, timeouts and pauses (D92) are sent to the server as commands.
+// - The connection drops and comes back (D92): take the seat back with its token. Until then the
+//   computer plays it and this screen says so.
 import {
   DT, applyHumanMovement, applyPatch, integrate, tickMoves, viewHuman,
   type GameState, type Player, type PlayerInput, type Snapshot,
 } from '@efb/sim'
 import type { Socket } from 'socket.io-client'
 import { GameRunner, type Interp } from '../game/runner'
+import { myToken, savedName, savedSession } from './connection'
 
 /** Expected time between snapshots (s). */
 const SNAP_DT = 1 / 30
@@ -36,6 +39,10 @@ export class NetRunner extends GameRunner {
   /** Latest round trip estimate (s), for the debug readout. */
   rtt = 0
   private onSnap = (m: Snapshot) => this.inbox.push(m)
+  private onConnect = () => {
+    const back = savedSession()
+    if (back) this.socket.emit('join', { code: back.code, name: savedName(), token: myToken(), rejoin: back.token }, () => {})
+  }
 
   constructor(socket: Socket, seat: number, first: GameState) {
     super(first)
@@ -43,6 +50,19 @@ export class NetRunner extends GameRunner {
     this.seat = seat
     this.fixView()
     socket.on('snap', this.onSnap)
+    socket.on('connect', this.onConnect)
+  }
+
+  override get connected(): boolean {
+    return this.socket.connected
+  }
+
+  override pauseAll(): void {
+    this.socket.emit('cmd', { kind: 'pause' })
+  }
+
+  override resumeAll(): void {
+    this.socket.emit('cmd', { kind: 'resume' })
   }
 
   /** Whose eyes: this seat's. */
@@ -69,13 +89,14 @@ export class NetRunner extends GameRunner {
 
   override leave(): void {
     this.socket.off('snap', this.onSnap)
+    this.socket.off('connect', this.onConnect)
     this.socket.emit('leave')
   }
 
   /** Is your own player moving under your input right now (and so predicted)? */
   private predictable(me: Player | undefined): boolean {
     const s = this.state
-    return !!me && s.phase === 'live' && me.onField && me.engaged < 0 && me.downT <= 0 && me.jamT <= 0
+    return !!me && s.phase === 'live' && !s.netPause && me.onField && me.engaged < 0 && me.downT <= 0 && me.jamT <= 0
   }
 
   override update(frameDt: number) {

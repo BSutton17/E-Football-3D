@@ -358,8 +358,6 @@ export class InputManager {
     inp.passLob = this.passLob
     inp.keepIn = this.keepOut
     inp.autoHands = getSettings().autoHands
-    // Phone assists (D91): an untouched stick lets the computer run your route / play your coverage.
-    inp.autopilot = this.assist
     inp.click = this.clickEdge
     inp.dblClick = this.dblEdge
     // A keyboard-bound swat (action2 pressed) counts as a double-click.

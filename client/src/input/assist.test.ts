@@ -1,11 +1,11 @@
 // D91: the phone assist turns the view onto a pass in the air (so the catch counts as tracked), points the
-// stick at the catch spot, follows a ball carrier on defense, and stands back when the player looks himself.
+// stick at the catch spot of a pass thrown to you (only then), follows a ball carrier on defense, and stands back when the player looks himself.
 import { GRAVITY, looksAt, newGame, predictArrival, setupPlay, type GameState, type Player } from '@efb/sim'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { assistView } from './assist'
 import { input } from './InputManager'
 
-function passTo(s: GameState, me: Player, lead: number, T = 1.2): void {
+function passTo(s: GameState, me: Player, lead: number, T = 1.2, intended = me.id): void {
   const qb = s.players.find((p) => p.onField && p.team === s.sit.possession && p.ai.tag === 'QB')!
   const play = s.play!
   const tx = me.x
@@ -14,6 +14,7 @@ function passTo(s: GameState, me: Player, lead: number, T = 1.2): void {
   b.state = 'air'
   b.carrier = -1
   b.thrower = qb.id
+  b.intended = intended
   b.x = qb.x
   b.y = 2
   b.z = qb.z
@@ -56,6 +57,18 @@ describe('phone assists', () => {
     const arr = predictArrival(s.ball)!
     expect(input.assistMoveYaw).not.toBeNull()
     expect(Math.abs(input.assistMoveYaw! - Math.atan2(arr.x - me.x, arr.z - me.z))).toBeLessThan(1e-6)
+  })
+
+  it('never steers a player the pass is not thrown to (he runs where he pleases)', () => {
+    const other = s.players.find((p) => p.onField && p.team === me.team && p.pos === 'WR' && p !== me)!
+    passTo(s, me, 3, 1.2, other.id)
+    frames(s, 30, me)
+    expect(input.assistMoveYaw).toBeNull()
+    // Nothing in the air: no steering either.
+    s.ball.state = 'held'
+    s.ball.carrier = s.players.find((p) => p.onField && p.team === me.team && p.ai.tag === 'QB')!.id
+    frames(s, 5, me)
+    expect(input.assistMoveYaw).toBeNull()
   })
 
   it('stands back while the player drags the view', () => {

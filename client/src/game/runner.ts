@@ -72,6 +72,15 @@ export class GameRunner {
   /** Leave the game (online: tell the server). */
   leave(): void {}
 
+  /** Online (D92): pause or resume the game for everyone. Offline the pause menu does it. */
+  pauseAll(): void {}
+  resumeAll(): void {}
+
+  /** Online: is the connection to the server up? */
+  get connected(): boolean {
+    return true
+  }
+
   /** Advance by a frame's real time. */
   update(frameDt: number) {
     this.rateClock += frameDt
