@@ -189,6 +189,9 @@ button { font: inherit; color: inherit; }
 .pcard.coach { border-color: var(--accent); }
 .pcard-art { position: relative; flex: 1; min-height: 0; background: #2e7d32; }
 .pcard-art .play-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* A floor under the three cards' art from the screen height (D94): iPhone Safari can resolve
+   "flex: 1" inside a grid cell inside an auto-height panel to nothing, which left only the names. */
+.pc-three .pcard-art { min-height: calc(100vh - 300px); min-height: calc(100dvh - 300px); }
 .pcard-coach { position: absolute; top: 6px; left: 6px; background: var(--accent); color: #111; font-size: 10px; font-weight: 900;
   letter-spacing: 1px; padding: 2px 6px; border-radius: 4px; }
 .pcard-text { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px 8px; background: rgba(0,0,0,0.35); }
@@ -204,6 +207,7 @@ button { font: inherit; color: inherit; }
   .playcall-wrap { padding: 4px max(6px, env(safe-area-inset-right)) 4px max(6px, env(safe-area-inset-left)); }
   .pc-head { padding: 4px 10px 2px; } .pc-head h2 { font-size: 15px; }
   .pc-three { gap: 6px; padding: 2px 8px; }
+  .pc-three .pcard-art { min-height: calc(100vh - 160px); min-height: calc(100dvh - 160px); }
   .pcard-text { padding: 3px 8px 4px; } .pcard.big b { font-size: 14px; } .pc-blurb { display: none; }
   .pc-foot { padding: 4px 8px 6px; }
   .pc-grid { grid-auto-rows: 150px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
@@ -291,6 +295,11 @@ table.box td:first-child { text-align: left; opacity: 0.8; }
 .pb-fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, #4caf50, #f2c81d 60%, #e53935); }
 .powerbar b { font-size: 16px; }
 .powerbar small { font-size: 10px; opacity: 0.7; }
+/* Touch (D94): above the touch layer (same z-index, later on the page, so it took every touch) and just
+   left of the button cluster, so HIKE and the pass buttons don't cover it. A wider track for a thumb. */
+.powerbar.touch { right: calc(max(12px, env(safe-area-inset-right)) + 258px); bottom: 12px; z-index: 7; padding: 6px 8px; }
+.powerbar.touch .pb-track { width: 34px; height: 120px; }
+@media (max-height: 340px) { .powerbar.touch .pb-track { height: 92px; } }
 .ready-wrap { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); display: flex; flex-direction: column;
   align-items: center; gap: 6px; z-index: 6; }
 .ready-btn { font-size: 18px; padding: 10px 34px; letter-spacing: 1px; }

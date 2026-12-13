@@ -16,7 +16,7 @@ async function drive(page, { name, shot, wait }) {
     await page.waitForSelector('.pcard', { timeout: 90000 })
     await wait(400)
     await shot(role + '-call')
-    if (name === 'desktop') {
+    if (name === 'desktop' || process.env.BROWSE) {
       await page.locator('.pc-foot .btn', { hasText: 'All' }).click()
       await wait(500)
       await shot(role + '-browse')

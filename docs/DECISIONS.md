@@ -2591,3 +2591,66 @@ plain shell) are only visible from the high dev camera, so I left them.
 - Done from the user's own photos before: CIN, MIA, SEA.
 - Commons searches gave few useful pictures for CLE and JAX, so those two rest on the earlier work
   plus the one or two usable photos.
+
+## D94: Phone play cards and power bar; a human corner gets man calls and throws; the arm is the range; Miami's ring
+
+The user, 2026-12-13:
+1. "On mobile, as a QB or M-linebacker you still can't see the plays when making play calls."
+2. "When playing corner, the AI should be more likely to call man to man plays and the QB should be
+   more persuaded to throw you the ball."
+3. "When playing WR, the QB should not be not throwing the ball because it's 'out of range' only if
+   it's covered. AI throw power should always adjust automatically to make the throw."
+4. "On mobile, you can't change the power as a QB."
+5. "Fix miamis stadium."
+
+**1. The play cards on phones.**
+- In headless Chromium the three cards (offense and defense) and "All plays" showed their art at
+  844×390, 760×320 and 667×300. I couldn't reproduce the problem.
+- The likely cause is iPhone Safari. A card's art is `flex: 1; min-height: 0` inside a grid cell
+  inside a panel with no set height. Safari can resolve that to zero, leaving only the names.
+- **Fix:** the three cards' art gets a floor from the screen height: `100dvh − 160px` on phones,
+  `− 300px` elsewhere. It's just under what Chromium already draws, so nothing moves there.
+- **Not verified in real Safari.** No WebKit browser is available in this environment.
+
+**2. A human corner.**
+- **Calls.** When a human plays CB for the defending team, the computer multiplies every man-tagged
+  call by 2.5 (`MAN_FOR_HUMAN_CB`): Cover 1, 2-Man, Cover 0, the man blitzes and goal line. Man goes
+  from about 21% of calls to about 40% (test: below 30% with a human safety, above 35% with a human
+  corner).
+- **Throws.** `humanEdge` gives ×1.4 (`HUMAN_EDGE.vsHuman`) to any receiver a human defender is
+  covering: his man, or within 4 yd of him, which catches zone too.
+- The head-to-head ×1.6 (human receiver manned up by a human) and the plain human-receiver ×1.15 stay.
+  The edge multiplies the throw's value, so the QB still won't throw into a closed window.
+
+**3. Range is the arm.**
+- The computer QB dropped any read farther than 30 + power × 0.25 yd, or with more than 2.9 s of
+  flight. For a human receiver's call it answered "Out of range".
+- The solver already picks the speed and arc for the distance, so the fixed cap was stricter than
+  the arm. An 80-power arm reaches about 60 yd.
+- **Now:** `solveLeadThrow` reports `reach` (some flight time works within the arm's speed). The
+  progression and `throwTo` refuse only throws that can't reach. Coverage decides everything else,
+  along with never leading a receiver out of bounds.
+- The "Out of range" message is gone. An unanswered call says the QB looks elsewhere.
+
+**4. The power bar on phones.**
+- It had the same z-index as the touch layer, and the touch layer comes later on the page, so it took
+  every touch. HIKE was also drawn over its top.
+- **Now:** on touch the bar sits above the touch layer, just left of the button cluster, with a wider
+  track (34 × 120, or 92 tall on screens under 340 px).
+- Checked by tapping it in a phone browser: 80 → 20 → 90, at 844×390 and 667×300.
+
+**5. Miami.**
+- D90 built the canopy as a roof slab on each side's profile. The ends sat lower than the sidelines,
+  and each slab was a thick wedge, so from the field it read as four blocks.
+- **Now:** one flat ring (`ring` style), the real stadium's shape:
+  - it follows the stands' plan, round the corners too, at one height 8 yd over the top row;
+  - its inner edge reaches 30 yd in from the back of the stands, with a white truss band lined with
+    lights;
+  - ribs run across its light underside;
+  - a video board hangs under each corner, facing the field;
+  - the four spires stand on it.
+- The stands lost their own canopies and light bars.
+
+**Seen, not fixed (already there before this change):**
+- On a 667×300 phone the pre-snap play card in the top right covers HIKE.
+- The pre-snap tip text runs under the power bar.

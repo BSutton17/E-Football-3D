@@ -169,8 +169,17 @@ function defenseWeights(s: GameState): Record<string, number> {
     w.cover2 += 10
     w.cover0 = 0
   }
+  // A human corner on this defense (D94): lean toward man coverage, so he gets a receiver of his own
+  // to cover. Man calls (any call with the man tag, blitzes included) go from about 1 in 5 to about 2
+  // in 5.
+  if (s.players.some((p) => p.human && p.team !== possession && p.pos === 'CB')) {
+    for (const d of DEF_CALLS) if (d.tags.includes('man') && (w[d.id] ?? 0) > 0) w[d.id] *= MAN_FOR_HUMAN_CB
+  }
   return w
 }
+
+/** How much more often the computer calls man when a human plays corner (D94). */
+export const MAN_FOR_HUMAN_CB = 2.5
 
 export function chooseDefense(s: GameState, rng: RngState): string {
   const w = defenseWeights(s)

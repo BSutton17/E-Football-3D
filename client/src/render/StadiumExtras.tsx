@@ -427,7 +427,134 @@ function rimLamps(stack: Stack): { lamps: THREE.BufferGeometry; masts: THREE.Buf
 
 // ── Landmarks ───────────────────────────────────────────────────────────────────────────────────────
 
-function landmark(kind: NonNullable<StadiumStyle['landmark']>, stack: Stack): { solid: THREE.BufferGeometry; glow: THREE.BufferGeometry | null } {
+
+// ── A canopy ring over the whole bowl (Miami, D94) ─────────────────────────────────────────────────
+
+/** The stands' plan moved out `w` from the front row: straight sides and ends, quarter circles round
+ *  the corners (the same plan the stands are swept along). Points run once round, anticlockwise. */
+function bowlPlan(w: number): [number, number][] {
+  const pts: [number, number][] = []
+  const R = CORNER_R + w
+  const corners: [number, number, number][] = [
+    [W + GAP_SIDE - 4, L + GAP_END - 4, 0],
+    [-GAP_SIDE + 4, L + GAP_END - 4, Math.PI / 2],
+    [-GAP_SIDE + 4, -GAP_END + 4, Math.PI],
+    [W + GAP_SIDE - 4, -GAP_END + 4, (3 * Math.PI) / 2],
+  ]
+  for (const [cx, cz, a0] of corners) {
+    for (let i = 0; i <= 8; i++) {
+      const a = a0 + (i / 8) * (Math.PI / 2)
+      pts.push([cx + Math.cos(a) * R, cz + Math.sin(a) * R])
+    }
+  }
+  return pts
+}
+
+export function ringHeight(style: StadiumStyle, stack: Stack): number {
+  return footprint(stack).top + (style.ring?.h ?? 0)
+}
+
+function canopyRing(style: StadiumStyle, stack: Stack): { slab: THREE.BufferGeometry; steel: THREE.BufferGeometry; lamps: THREE.BufferGeometry; frame: THREE.BufferGeometry; screens: THREE.BufferGeometry } {
+  const r = style.ring!
+  const p = profiles(stack)
+  const back = Math.max(extent(p.side).back, extent(p.end).back, p.corner.length ? extent(p.corner).back : 0)
+  const wIn = back - r.reach
+  const wOut = back + 4
+  const y = ringHeight(style, stack)
+  const T = 1.0 // slab thickness
+  const D = 2.6 // the white truss band along the inner edge
+  const inn = bowlPlan(wIn)
+  const out = bowlPlan(wOut)
+  const pos: number[] = []
+  const quad = (a: number[], b: number[], c: number[], d: number[]) => pos.push(...a, ...b, ...c, ...a, ...c, ...d)
+  const n = inn.length
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n
+    const [ix0, iz0] = inn[i]
+    const [ix1, iz1] = inn[j]
+    const [ox0, oz0] = out[i]
+    const [ox1, oz1] = out[j]
+    quad([ix0, y + T, iz0], [ox0, y + T, oz0], [ox1, y + T, oz1], [ix1, y + T, iz1]) // top
+    quad([ix0, y, iz0], [ix1, y, iz1], [ox1, y, oz1], [ox0, y, oz0]) // underside
+    quad([ox0, y, oz0], [ox1, y, oz1], [ox1, y + T, oz1], [ox0, y + T, oz0]) // outer edge
+  }
+  const slab = new THREE.BufferGeometry()
+  slab.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  slab.computeVertexNormals()
+  // The inner edge: a deep white truss band, a rail under it, and radial ribs across the underside.
+  const steel: THREE.BufferGeometry[] = []
+  const lamps: THREE.BufferGeometry[] = []
+  const o = new THREE.Object3D()
+  const target = new THREE.Vector3(CX, 0, CZ)
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n
+    const a = new THREE.Vector3(inn[i][0], y + T - D, inn[i][1])
+    const b = new THREE.Vector3(inn[j][0], y + T - D, inn[j][1])
+    const len = a.distanceTo(b)
+    if (len < 0.01) continue
+    const g = new THREE.BoxGeometry(0.5, D, len)
+    o.position.copy(a).add(b).multiplyScalar(0.5)
+    o.position.y += D / 2
+    o.lookAt(b.x, o.position.y, b.z)
+    o.updateMatrix()
+    g.applyMatrix4(o.matrix)
+    steel.push(paint(g, '#f2f4f5'))
+    // Lamps along the band's lower edge, every ~5 yd, aimed at the field.
+    const k = Math.max(1, Math.round(len / 5))
+    for (let m = 0; m < k; m++) {
+      const f = (m + 0.5) / k
+      const lg = new THREE.PlaneGeometry(2.4, 0.8)
+      o.position.set(a.x + (b.x - a.x) * f, y + T - D - 0.5, a.z + (b.z - a.z) * f)
+      o.rotation.set(0, 0, 0)
+      o.lookAt(target)
+      o.updateMatrix()
+      lg.applyMatrix4(o.matrix)
+      lamps.push(lg)
+    }
+  }
+  for (let i = 0; i < n; i += 2) {
+    const a = new THREE.Vector3(inn[i][0], y - 0.3, inn[i][1])
+    const b = new THREE.Vector3(out[i][0], y - 0.3, out[i][1])
+    const g = new THREE.BoxGeometry(0.45, 0.6, a.distanceTo(b))
+    o.position.copy(a).add(b).multiplyScalar(0.5)
+    o.rotation.set(0, 0, 0)
+    o.lookAt(b)
+    o.updateMatrix()
+    g.applyMatrix4(o.matrix)
+    steel.push(paint(g, '#dfe3e6'))
+  }
+  // A video board hung under each corner of the ring, facing the middle of the field.
+  const frame: THREE.BufferGeometry[] = []
+  const screens: THREE.BufferGeometry[] = []
+  const BW = 24
+  const BH = 10
+  for (let c = 0; c < 4; c++) {
+    const [x, z] = inn[c * 9 + 4] // the middle of each corner's arc
+    const dir = new THREE.Vector3(CX - x, 0, CZ - z).normalize()
+    const px = x + dir.x * 2
+    const pz = z + dir.z * 2
+    const yb = y - D - BH - 0.8
+    const yaw = Math.atan2(dir.x, dir.z)
+    const f = new THREE.BoxGeometry(BW + 1.2, BH + 1.2, 1.4)
+    f.rotateY(yaw)
+    f.translate(px - dir.x * 0.75, yb + BH / 2, pz - dir.z * 0.75)
+    frame.push(paint(f, '#25282c'))
+    for (const dx of [-BW / 3, BW / 3]) {
+      const h = new THREE.BoxGeometry(0.3, D + 0.8, 0.3)
+      h.translate(dx, 0, 0)
+      h.rotateY(yaw)
+      h.translate(px - dir.x * 0.75, yb + BH + (D + 0.8) / 2, pz - dir.z * 0.75)
+      frame.push(paint(h, '#3a3d41'))
+    }
+    const sc = new THREE.PlaneGeometry(BW, BH)
+    sc.rotateY(yaw)
+    sc.translate(px + dir.x * 0.02, yb + BH / 2, pz + dir.z * 0.02)
+    screens.push(sc.toNonIndexed())
+  }
+  return { slab, steel: merge(steel), lamps: merge(lamps), frame: merge(frame), screens: merge(screens) }
+}
+
+function landmark(kind: NonNullable<StadiumStyle['landmark']>, stack: Stack, ringY = 0): { solid: THREE.BufferGeometry; glow: THREE.BufferGeometry | null } {
   const p = profiles(stack)
   const north = extent(p.end)
   const zN = L + GAP_END + north.back
@@ -477,7 +604,7 @@ function landmark(kind: NonNullable<StadiumStyle['landmark']>, stack: Stack): { 
     // On the corner canopy, halfway out along its roof, on the diagonal from the corner's arc centre.
     const corner = extent(p.corner)
     const reachOut = CORNER_R + corner.back - 13
-    const roofY = Math.max(extent(p.side).top, extent(p.end).top, corner.top)
+    const roofY = ringY || Math.max(extent(p.side).top, extent(p.end).top, corner.top)
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         const x = (sx < 0 ? -GAP_SIDE + 4 : W + GAP_SIDE - 4) + sx * reachOut * Math.SQRT1_2
@@ -542,8 +669,10 @@ export function StadiumExtras({ style, stack }: { style: StadiumStyle; stack: St
     return t
   }, [style])
   // Light towers (D93) or none: no light bar along the top.
-  const rim = useMemo(() => (!roofed && style.canopy !== 'crescent' && !style.lights ? rimLamps(stack) : null), [style, stack, roofed])
-  const mark = useMemo(() => (style.landmark ? landmark(style.landmark, stack) : null), [style, stack])
+  const rim = useMemo(() => (!roofed && style.canopy !== 'crescent' && !style.lights && !style.ring ? rimLamps(stack) : null), [style, stack, roofed])
+  const mark = useMemo(() => (style.landmark ? landmark(style.landmark, stack, style.ring ? ringHeight(style, stack) + 1 : 0) : null), [style, stack])
+  const ring = useMemo(() => (style.ring ? canopyRing(style, stack) : null), [style, stack])
+  const ringTex = useMemo(() => (style.ring ? boardTexture() : null), [style])
   return (
     <group>
       {sh && steelTex && (
@@ -601,6 +730,25 @@ export function StadiumExtras({ style, stack }: { style: StadiumStyle; stack: St
               <meshLambertMaterial vertexColors />
             </mesh>
           )}
+        </>
+      )}
+      {ring && ringTex && (
+        <>
+          <mesh geometry={ring.slab}>
+            <meshLambertMaterial color="#eef1f4" emissive="#8a9198" side={THREE.DoubleSide} />
+          </mesh>
+          <mesh geometry={ring.steel}>
+            <meshLambertMaterial vertexColors emissive="#5a6068" />
+          </mesh>
+          <mesh geometry={ring.lamps}>
+            <meshBasicMaterial color="#fffbea" side={THREE.DoubleSide} />
+          </mesh>
+          <mesh geometry={ring.frame}>
+            <meshLambertMaterial vertexColors />
+          </mesh>
+          <mesh geometry={ring.screens}>
+            <meshBasicMaterial map={ringTex} />
+          </mesh>
         </>
       )}
       {mark && (

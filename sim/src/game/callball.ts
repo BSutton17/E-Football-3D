@@ -47,7 +47,8 @@ export function canCallForBall(s: GameState, p: Player): boolean {
 }
 
 /** The QB's best throw to him (bullet, or a lob when it's deep and the lob has the better window), or
- *  null when he's out of range or the throw would lead him out of bounds. */
+ *  null when no arm speed gets it there or the throw would lead him out of bounds. The throw's speed and
+ *  arc adjust to the distance (D94), so only coverage decides whether the QB answers. */
 export function throwTo(s: GameState, qb: Player, r: Player): ThrowPlan | null {
   let plan = planThrow(s, qb, r, false)
   if (hypot2(r.x - qb.x, r.z - qb.z) > 14) {
@@ -55,7 +56,7 @@ export function throwTo(s: GameState, qb: Player, r: Player): ThrowPlan | null {
     if (lob.margin > plan.margin) plan = lob
   }
   const { x, z } = predictReceiver(r, plan.T)
-  if (hypot2(x - qb.x, z - qb.z) > 30 + qb.r.throwPower * 0.25 || plan.T > 2.9) return null
+  if (!plan.reach) return null
   if (x < 0.9 || x > FIELD.WIDTH - 0.9 || z < 0.5 || z > FIELD.LENGTH - 0.5) return null
   return plan
 }
@@ -81,6 +82,6 @@ export function callForBall(s: GameState, p: Player, rng: RngState): boolean {
     play.called = { id: p.id, until: clamp(Math.max(t, pa ? CALL.earliestPa : CALL.earliest), 0, 99) + CALL.answer }
   }
   const qbName = tagOf(qb)
-  emit(s, 'message', p.id, qb.id, heard ? `${qbName}: coming your way` : plan ? `${qbName} looks elsewhere` : `Out of ${qbName}'s range`)
+  emit(s, 'message', p.id, qb.id, heard ? `${qbName}: coming your way` : `${qbName} looks elsewhere`)
   return true
 }

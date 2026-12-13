@@ -151,7 +151,7 @@ export function solveLeadThrow(
   lob: boolean,
   arm: number,
   height = CATCH_HEIGHT,
-): { vx: number; vy: number; vz: number; T: number; x: number; z: number } {
+): { vx: number; vy: number; vz: number; T: number; x: number; z: number; reach: boolean } {
   let target = predict(0.6)
   let T = 0.6
   for (let i = 0; i < 6; i++) {
@@ -160,6 +160,8 @@ export function solveLeadThrow(
     target = predict(T)
   }
   let v = solveLaunch(from.x, from.y, from.z, target.x, height, target.z, T)
+  // Can his arm get it there at any flight time? (D94: the only range limit is the arm itself.)
+  let reach = true
   // Respect the arm: if the preferred flight time needs more speed than he has, use the flight time
   // closest to it that he CAN throw (a bullet floats a little longer; a lob comes in flatter). If no
   // flight time works, throw the slowest-needed ball (it will come up short, like a real underthrow).
@@ -196,13 +198,14 @@ export function solveLeadThrow(
       v = bestV
       target = bestTarget
     } else {
+      reach = false
       const k = arm / minSpeed
       T = minT
       v = { vx: minV.vx * k, vy: minV.vy * k, vz: minV.vz * k }
       target = minTarget
     }
   }
-  return { ...v, T, x: target.x, z: target.z }
+  return { ...v, T, x: target.x, z: target.z, reach }
 }
 
 /** Launch the ball from a passer. */

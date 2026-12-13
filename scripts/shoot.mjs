@@ -43,6 +43,8 @@ const contexts = {
   portrait: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   // A phone with the browser's bars showing (less height than the screen).
   short: { viewport: { width: 760, height: 320 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+  // A small phone (iPhone SE-class) sideways with Safari's bars showing.
+  se: { viewport: { width: 667, height: 300 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
 }
 
 let browser

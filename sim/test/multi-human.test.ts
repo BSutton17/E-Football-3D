@@ -68,7 +68,8 @@ describe('several humans', () => {
               expect(humanEdge(s, s.players[d.ai.target])).toBe(HUMAN_EDGE.headToHead)
             } else {
               expect(d.ai.role).not.toBe('man')
-              for (const o of off) expect(humanEdge(s, o)).toBe(HUMAN_EDGE.human)
+              // No head-to-head bonus on a zone call (a human defender nearby still draws the QB, D94).
+              for (const o of off) expect(humanEdge(s, o)).toBeLessThan(HUMAN_EDGE.headToHead)
             }
           }
           checked++

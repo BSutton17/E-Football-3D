@@ -676,7 +676,7 @@ function PowerBar({ touch, upKey, downKey }: { touch: boolean; upKey: string; do
   }
   const pct = Math.round(input.power * 100)
   return (
-    <div className="powerbar">
+    <div className={'powerbar' + (touch ? ' touch' : '')}>
       <span className="pb-label">POWER</span>
       <div
         ref={ref}

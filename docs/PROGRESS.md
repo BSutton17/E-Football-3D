@@ -57,6 +57,41 @@ Ticked when it's built and verified, with its decision number.
 - [x] Every stadium: compare with online photos from several angles and add the missing details: D93
       (light towers, wavy rims, see-through glass ends with the city, LV torch, HOU roof and boards,
       Gillette canopies, MetLife lip, SoFi oval, ATL and DET windows)
+- [x] Phones: see the plays when calling (QB, MLB); change the throw power: D94 (power checked by
+      tapping it in a phone browser; the play cards were fixed blind, likely an iPhone Safari layout bug)
+- [x] Corner: more man calls, the QB throws at you more: D94
+- [x] The computer QB never refuses a throw as out of range, only when it's covered: D94
+- [x] Miami's stadium: one canopy ring over the bowl: D94
+
+## 2026-12-13: phone play cards and power bar, a human corner, throw range, Miami (D94)
+
+**What was built:**
+- **Phone play calls.** The cards' art gets a height floor, so iPhone Safari can't collapse it to
+  nothing. I couldn't reproduce the bug in Chromium, so this is the likely cause, fixed blind.
+- **Human corner.** The computer defense calls man about 40% of the time instead of about 21%. The
+  computer QB weights a receiver a human defender covers ×1.4.
+- **Throw range.** The computer QB no longer refuses a throw as "out of range". Only a throw the arm
+  can't physically make is refused; coverage decides the rest.
+- **Phone power bar.** It now takes touches (the touch layer had been swallowing them) and sits clear
+  of HIKE.
+- **Miami.** One flat canopy ring over the whole bowl, with corner boards hung under it and the
+  spires on it.
+
+**How it was checked:**
+- All three type checks pass.
+- 224 tests passed in 43 files. The new ones: `throw-range.test.ts` (an open receiver 55 yd away gets
+  a throw; one no arm reaches doesn't) and `human-corner.test.ts` (the man share with a human CB vs a
+  human S; the QB's edge toward the human's man).
+- The build passes.
+- Screenshots looked at:
+  - the play-call screens (offense and defense) at 1280×720, 844×390, 760×320 and 667×300;
+  - the power bar tapped on a phone, reading 80 → 20 → 90;
+  - Miami from four cameras, and in play at 1280×720 and 844×390.
+
+**Not done / limits:**
+- The play-card fix hasn't been tried in real iPhone Safari.
+- On a 667×300 phone the pre-snap play card covers HIKE. This was already the case, and it isn't
+  fixed.
 
 ## 2026-12-12: stadiums from photos (D93)
 

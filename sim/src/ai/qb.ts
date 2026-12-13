@@ -24,6 +24,8 @@ export interface ThrowPlan {
   /** Seconds the nearest defender is late to the ball (positive = open). */
   margin: number
   lob: boolean
+  /** The arm can get it there (D94). False: the throw would come up short, whatever the speed. */
+  reach: boolean
 }
 
 /** Predict where a receiver will be in t seconds: along his remaining route if he has one. */
@@ -103,7 +105,7 @@ export function planThrow(s: GameState, qb: Player, r: Player, lob: boolean, lea
       margin = Math.min(margin, tDef - t)
     }
   }
-  return { target: r, vx: plan.vx, vy: plan.vy, vz: plan.vz, T: plan.T, margin, lob }
+  return { target: r, vx: plan.vx, vy: plan.vy, vz: plan.vz, T: plan.T, margin, lob, reach: plan.reach }
 }
 
 /** Seconds from deciding to throw to the ball leaving the hand (quicker with a better QB). */
@@ -248,9 +250,10 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
       const lob = planThrow(s, qb, r, true)
       if (lob.margin > plan.margin) plan = lob
     }
-    // Out of range (or a moon ball): not a real option.
+    // Range is the arm itself (D94): the throw's speed and arc adjust to the distance, so only a throw
+    // no speed can get there is off the table. Coverage (the margin) decides the rest.
     const pe = predictReceiver(r, plan.T)
-    if (hypot2(pe.x - qb.x, pe.z - qb.z) > 30 + qb.r.throwPower * 0.25 || plan.T > 2.9) continue
+    if (!plan.reach) continue
     // Never lead a receiver out of bounds (or out the back of the end zone).
     if (pe.x < 0.9 || pe.x > FIELD.WIDTH - 0.9 || pe.z < 0.5 || pe.z > FIELD.LENGTH - 0.5) continue
     // What he THINKS the window is: a misread that holds for ~0.6 s, bigger for low awareness and
@@ -260,8 +263,9 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
     const seen = plan.margin + hashGauss(play.noise, r.id, Math.floor(t / 0.6)) * misread * (pressure < 3 ? 1.6 : 1)
     const pOpen = 1 / (1 + Math.exp(-(seen + 0.33) / 0.09))
     const depth = (pe.z - play.losZ) * dir
-    // A human receiver gets a slight edge (the user's request: don't force it, but favor him); more
-    // when a human defender is manned up on him (D82, online: give the head-to-head matchup the ball).
+    // A human receiver gets a slight edge (the user's request: don't force it, but favor him); a
+    // receiver a human defender is covering gets more (D94: throw at the human corner), and a human
+    // receiver manned up by a human defender the most (D82).
     const value = Math.pow(pOpen, 1.6) * (Math.max(1, depth + 2) + (depth >= s.sit.distance ? 4 : 0)) * humanEdge(s, r)
     if (value > bestValue) {
       bestValue = value
@@ -316,12 +320,25 @@ function scrambleLane(s: GameState, qb: Player): boolean {
   return false
 }
 
-/** How much the computer QB favors a receiver (D82): a human one a little, a human one matched up
- *  man to man by a human defender a lot more. */
-export const HUMAN_EDGE = { human: 1.15, headToHead: 1.6 }
+/** How much the computer QB favors a receiver (D82, D94): a human one a little; any receiver a human
+ *  defender is covering (his man, or within a few yards of him) more, so a human corner gets thrown at;
+ *  a human receiver manned up by a human defender the most. */
+export const HUMAN_EDGE = { human: 1.15, vsHuman: 1.4, headToHead: 1.6 }
+
+/** A human defender covering this receiver: manned up on him, or close by (zone). */
+function coveredByHuman(s: GameState, r: Player): 'man' | 'near' | '' {
+  let near = false
+  for (const d of s.players) {
+    if (!d.human || !d.onField || d.team === r.team) continue
+    if (d.ai.role === 'man' && d.ai.target === r.id) return 'man'
+    if (hypot2(d.x - r.x, d.z - r.z) < 4) near = true
+  }
+  return near ? 'near' : ''
+}
 
 export function humanEdge(s: GameState, r: Player): number {
-  if (!r.human) return 1
-  const h2h = s.players.some((d) => d.human && d.onField && d.team !== r.team && d.ai.role === 'man' && d.ai.target === r.id)
-  return h2h ? HUMAN_EDGE.headToHead : HUMAN_EDGE.human
+  const cov = coveredByHuman(s, r)
+  if (r.human && cov === 'man') return HUMAN_EDGE.headToHead
+  if (cov) return HUMAN_EDGE.vsHuman
+  return r.human ? HUMAN_EDGE.human : 1
 }

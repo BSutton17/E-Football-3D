@@ -49,6 +49,10 @@ export interface StadiumStyle {
   steel?: 'dark' | 'light'
   /** A canopy of light steel and translucent panels: its underside isn't in shade (Miami). */
   canopyLight?: boolean
+  /** D94: one flat canopy ring over the whole bowl, separate from the stands (Miami): its inner edge
+   *  `reach` yd in from the back of the stands, `h` yd above the top row. Video boards hang under its
+   *  corners. */
+  ring?: { reach: number; h: number }
   /** A wall of glass at one end of a roofed stadium (or both). */
   glassEnd?: 'north' | 'south' | 'both'
   // ── D93 (photos from several angles) ──
@@ -186,15 +190,15 @@ const STADIUMS: Record<string, StadiumStyle> = {
   // over the field. The seats take the home team's color.
   LAC: { ...S('dome', 3, true), shared: true, hung: 'oval', stack: venue([low(30), club(12, 2), up(26)], [low(28), up(22)], [low(28), up(22)]) },
   LAR: { ...S('dome', 3, true), shared: true, hung: 'oval', stack: venue([low(30), club(12, 2), up(26)], [low(28), up(22)], [low(28), up(22)]) },
-  // A flat canopy of white steel and translucent panels over the seats on all four sides and the corners,
-  // held up by a spire at each corner; aqua seats; a video board in each corner (D90, the user's photos).
+  // One flat canopy ring of white steel and translucent panels over the whole bowl, sides and corners
+  // alike, held up by a spire at each corner, open over the field; a video board hung under each corner
+  // of the ring; aqua seats (D90, redone as one ring in D94).
   MIA: {
-    ...S('canopy', 2), seats: '#1a8e94', canopyLight: true, landmark: 'spires',
+    ...S('canopy', 2), seats: '#1a8e94', canopyLight: true, landmark: 'spires', ring: { reach: 30, h: 8 },
     stack: {
-      side: P([low(28), club(10), up(24)], { roof: { h: 7, reach: 28 } }),
-      end: P([low(26), up(22, 0)], { roof: { h: 7, reach: 26 } }),
-      corner: P([low(26), up(22, 0)], { roof: { h: 7, reach: 26 } }),
-      boards: [{ end: 1, x: 2, w: 30 }, { end: 1, x: 51.3, w: 30 }, { end: -1, x: 2, w: 30 }, { end: -1, x: 51.3, w: 30 }],
+      side: P([low(28), club(10), up(24)]),
+      end: P([low(28), up(24, 0)]),
+      corner: P([low(28), up(24, 0)]),
     },
   },
   // A fixed roof, half of it translucent; giant glass doors at one end; purple seats.
