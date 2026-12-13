@@ -29,7 +29,8 @@ describe('run 2 controls and decisions', () => {
       step(s, { [me.id]: { ...neutralInput(me.lookYaw), hike: true } }, DT)
       expect(s.readyCountdown).toBe(true)
       let n = 0
-      while (s.phase === 'presnap' && n++ < 400) step(s, { [me.id]: neutralInput(me.lookYaw) }, DT)
+      // (D96: on a motion play, Ready starts the motion at once and the snap comes when it's done.)
+      while (s.phase === 'presnap' && !(s.play?.motion && s.play.motion.t >= 0) && n++ < 400) step(s, { [me.id]: neutralInput(me.lookYaw) }, DT)
       expect(n / 60).toBeLessThan(0.5)
     }
   })

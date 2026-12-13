@@ -319,8 +319,13 @@ export function setupPlay(s: GameState): void {
 
   const qb = s.players[tagToId.QB]
   const routeOf = (tag: string) => play.routes[tag as keyof typeof play.routes]
+  // Pre-snap motion (D96): the path in field yards; his route starts where the motion ends.
+  const mover = play.motion ? s.players[tagToId[play.motion.role] ?? -1] : undefined
+  const motionPts = mover && play.motion ? play.motion.pts.map(([dx, depth]) => ({ x: clamp(bx + dx * m, 1, FIELD.WIDTH - 1), z: losZ - dir * depth })) : []
   for (const p of offense) {
     const tag = p.ai.tag
+    // Where he'll be at the snap: his own spot, or for the man in motion the end of it.
+    const end = p === mover ? motionPts[motionPts.length - 1] : { x: p.x, z: p.z }
     if (tag === 'QB') {
       p.ai.role = play.run?.carrier === 'QB' ? 'runner' : 'qb'
       p.ai.label = play.kind === 'run' ? (p.ai.role === 'runner' ? 'Run: QB sneak' : 'Hand off') : play.kind === 'pa' ? 'Fake, then pass' : 'Pass: read ' + play.reads.join(' → ')
@@ -344,7 +349,7 @@ export function setupPlay(s: GameState): void {
     if (play.screen && play.screen.target === tag) {
       p.ai.role = 'screenTarget'
       p.ai.routeName = rname ?? 'slip'
-      p.ai.route = buildRoute(p.ai.routeName, p.x, p.z, losZ, dir, bx)
+      p.ai.route = buildRoute(p.ai.routeName, end.x, end.z, losZ, dir, bx)
       p.ai.ready = ROUTE_READY[p.ai.routeName] ?? 1.5
       p.ai.label = `Screen: ${ROUTE_LABEL[p.ai.routeName] ?? p.ai.routeName}`
       continue
@@ -359,8 +364,8 @@ export function setupPlay(s: GameState): void {
     p.ai.routeName = rname
     const path = play.paths?.[tag as keyof typeof play.paths]
     p.ai.route = path
-      ? path.map(([dx, dd]) => ({ x: clamp(p.x + dx * m, 1, FIELD.WIDTH - 1), z: p.z + dir * dd }))
-      : buildRoute(rname, p.x, p.z, losZ, dir, bx)
+      ? path.map(([dx, dd]) => ({ x: clamp(end.x + dx * m, 1, FIELD.WIDTH - 1), z: end.z + dir * dd }))
+      : buildRoute(rname, end.x, end.z, losZ, dir, bx)
     p.ai.ready = ROUTE_READY[rname] ?? 2
     p.ai.label = `Route: ${ROUTE_LABEL[rname] ?? rname}`
   }
@@ -384,7 +389,9 @@ export function setupPlay(s: GameState): void {
     isScreen: play.kind === 'screen', receivers: rec.slice(0, 5), carrier: -1, handedOff: false, sackT: 0, endZ: losZ,
     endX: bx, reason: '', throwT: -1, catcher: -1, firstDown: false, turnover: false, tacklers: 0, lastHitT: -9, scramble: false, noise: (random(s.rng) * 0x7fffffff) | 0,
     special: '', kickT: -1, kickOutcome: '', fairCatch: false, flags: [],
+    ...(mover && play.motion ? { motion: { id: mover.id, pts: motionPts, jet: !!play.motion.jet, t: -1, leg: 0 } } : {}),
   }
+  if (mover && play.motion) mover.ai.label += play.motion.jet ? ' (jet motion first)' : ' (motion first)'
   // Humans across from each other are matched up when the call is man (D82, D86).
   humanMatchups(s, losZ, dir, dcall.press)
   // Which player each human drives this play (−1 = on the sideline / not in this formation).

@@ -71,6 +71,8 @@ function offenseWeights(s: GameState, pass: boolean): [OffPlay, number][] {
     if (play.kind === 'pa' && down >= 3) w *= 0.3
     // The core book is hand-tuned for this engine; keep it in the mix next to the 150 ported plays.
     if (play.source !== 'efb2') w *= pass ? 5 : 2
+    // Motion plays (D96): a little more often, so they show up on the menu and in the coach's calls.
+    if (play.motion) w *= 1.5
     if (mem.includes(play.id)) w *= 0.25
     candidates.push([play, w])
   }

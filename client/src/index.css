@@ -164,6 +164,10 @@ button { font: inherit; color: inherit; }
 .callout { position: fixed; left: 50%; top: 64%; transform: translateX(-50%); background: rgba(0,0,0,0.6); padding: 8px 18px;
   border-radius: 8px; font-weight: 800; font-size: 18px; z-index: 3; pointer-events: none; }
 .callout.small { top: 70%; font-size: 14px; }
+/* Phones (D96): the QB's pre-snap tip sits under the top banner, clear of the stick, the power bar and the
+   buttons, between the HUD panels. */
+.callout.touch { top: 24%; font-size: 13px; padding: 5px 12px; max-width: calc(100vw - 400px); text-align: center; }
+.callout.touch .motion-note { font-size: 12px; }
 .power { position: fixed; left: 50%; top: 58%; width: 160px; height: 8px; margin-left: -80px; background: rgba(0,0,0,0.5);
   border: 1px solid rgba(255,255,255,0.4); border-radius: 4px; overflow: hidden; z-index: 3; }
 .power-fill { height: 100%; background: linear-gradient(90deg, #4caf50, #f2c81d, #e53935); }
@@ -341,6 +345,7 @@ kbd { display: inline-block; min-width: 1.4em; padding: 0 4px; border-radius: 4p
   color: #f2c81d; font-size: 34px; line-height: 44px; text-align: center; text-shadow: 0 0 6px #000, 0 0 2px #000; }
 
 .crowd-note { display: block; font-size: 12px; font-weight: 600; color: #ffb15c; margin-top: 2px; }
+.motion-note { display: block; font-size: 13px; font-weight: 700; color: #6cc0ff; margin-bottom: 3px; }
 
 /* ── Team select (D26) ─────────────────────────────────────────────────── */
 .picker.wide { max-width: 1060px; }

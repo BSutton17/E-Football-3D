@@ -24,6 +24,7 @@ const C = {
   run: '#ff9500',
   rush: '#ff3b30',
   man: '#eceff1',
+  motion: '#2f9bff', // pre-snap motion (D96)
 }
 
 interface Props {
@@ -58,6 +59,7 @@ export function PlayArtSvg({ art, fx, fy, me, className }: Props) {
   const lineColor = (l: ArtLine): string => {
     if (l.kind === 'route') return l.color === 'red' ? C.red : l.color === 'blue' ? C.blue : C.route
     if (l.kind === 'block') return C.block
+    if (l.kind === 'motion') return C.motion
     if (l.kind === 'run') return C.run
     if (l.kind === 'rush') return C.rush
     if (l.kind === 'zone') {
@@ -69,7 +71,7 @@ export function PlayArtSvg({ art, fx, fy, me, className }: Props) {
 
   // Each dot takes the colour of its job (Madden style): route, zone, blitz, man, run or block.
   const jobColor = new Map<string, string>()
-  for (const l of art.lines) if (l.kind !== 'fake' && !jobColor.has(l.owner)) jobColor.set(l.owner, lineColor(l))
+  for (const l of art.lines) if (l.kind !== 'fake' && l.kind !== 'motion' && !jobColor.has(l.owner)) jobColor.set(l.owner, lineColor(l))
   const dotFill = (id: string, side: 'off' | 'def') => jobColor.get(id) ?? (side === 'off' ? C.block : C.rush)
   const dark = (hex: string) => {
     const n = parseInt(hex.slice(1), 16)
@@ -79,9 +81,9 @@ export function PlayArtSvg({ art, fx, fy, me, className }: Props) {
   return (
     <svg className={'play-art ' + (className ?? '')} viewBox={`0 0 ${w.toFixed(2)} ${h.toFixed(2)}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       <defs>
-        {['route', 'red', 'blue', 'run', 'rush', 'me'].map((k) => (
+        {['route', 'red', 'blue', 'run', 'rush', 'motion', 'me'].map((k) => (
           <marker key={k} id={`${uid}-${k}`} viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse">
-            <path d="M0,0 L10,5 L0,10 z" fill={k === 'me' ? '#ffffff' : k === 'red' ? C.red : k === 'blue' ? C.blue : k === 'run' ? C.run : k === 'rush' ? C.rush : C.route} />
+            <path d="M0,0 L10,5 L0,10 z" fill={k === 'me' ? '#ffffff' : k === 'motion' ? C.motion : k === 'red' ? C.red : k === 'blue' ? C.blue : k === 'run' ? C.run : k === 'rush' ? C.rush : C.route} />
           </marker>
         ))}
       </defs>
@@ -111,9 +113,9 @@ export function PlayArtSvg({ art, fx, fy, me, className }: Props) {
         const col = lineColor(l)
         const hi = mine(l.owner)
         const op = dimOthers && !hi ? 0.35 : 1
-        const width = (l.kind === 'route' || l.kind === 'run' ? 0.55 : l.kind === 'block' ? 0.35 : 0.3) * (hi ? 1.9 : 1)
+        const width = (l.kind === 'motion' ? 0.7 : l.kind === 'route' || l.kind === 'run' ? 0.55 : l.kind === 'block' ? 0.35 : 0.3) * (hi ? 1.9 : 1)
         const dash = l.kind === 'man' || l.kind === 'fake' ? '0.7 0.6' : l.kind === 'zone' ? '0.35 0.45' : undefined
-        const arrow = l.kind === 'route' ? (l.color ?? 'route') : l.kind === 'run' ? 'run' : l.kind === 'rush' ? 'rush' : null
+        const arrow = l.kind === 'route' ? (l.color ?? 'route') : l.kind === 'motion' ? 'motion' : l.kind === 'run' ? 'run' : l.kind === 'rush' ? 'rush' : null
         const last = l.pts[l.pts.length - 1]
         const prev = l.pts[l.pts.length - 2] ?? last
         // A block ends in a short "T" bar across its direction.
@@ -128,11 +130,11 @@ export function PlayArtSvg({ art, fx, fy, me, className }: Props) {
         }
         return (
           <g key={'l' + i}>
-            {hi && <polyline points={pts} fill="none" stroke="#000" strokeOpacity={0.5} strokeWidth={width + 0.5} strokeLinejoin="round" strokeLinecap="round" />}
+            {(hi || l.kind === 'motion') && <polyline points={pts} fill="none" stroke="#000" strokeOpacity={l.kind === 'motion' ? 0.75 : 0.5} strokeWidth={width + 0.5} strokeLinejoin="round" strokeLinecap="round" />}
             <polyline
-              points={pts} fill="none" stroke={hi && l.kind !== 'route' ? '#fff' : col} strokeWidth={width} opacity={op}
+              points={pts} fill="none" stroke={hi && l.kind !== 'route' && l.kind !== 'motion' ? '#fff' : col} strokeWidth={width} opacity={op}
               strokeDasharray={dash} strokeLinejoin="round" strokeLinecap="round"
-              markerEnd={arrow ? `url(#${uid}-${hi && l.kind !== 'route' ? 'me' : arrow})` : undefined}
+              markerEnd={arrow ? `url(#${uid}-${hi && l.kind !== 'route' && l.kind !== 'motion' ? 'me' : arrow})` : undefined}
             />
             {tbar}
           </g>

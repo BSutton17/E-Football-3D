@@ -8,7 +8,8 @@ import { pstat } from './pstats'
 import { BALL, FIELD, RULES, relYard } from '../constants'
 import { emit } from '../events'
 import { clamp } from '../math'
-import { faceToward, groundSlide, integrate, locomote, maxSpeed, tickMoves, tickStamina } from '../physics/locomotion'
+import { faceToward, faceVelocity, groundSlide, integrate, locomote, maxSpeed, tickMoves, tickStamina } from '../physics/locomotion'
+import { motionDone, motionVelocity, moverOf, startMotion } from './motion'
 import { brakeAccel } from '../ratings'
 import { random } from '../rng'
 import type { GameState, HumanSetup, PlayCall, TeamId } from '../types'
@@ -104,6 +105,17 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     const onField = s.players.filter((p) => p.human && p.onField)
     const hq = kickPlay ? undefined : onField.find((p) => p.ai.tag === 'QB' && p.team === s.sit.possession)
     const humanQb = !!hq
+    // The man in motion is moving (D96): snap when he gets there, or early on a second hike.
+    const mo = kickPlay ? undefined : s.play?.motion
+    if (mo && mo.t >= 0) {
+      mo.t += dt
+      if (motionDone(s) || (hq && inputs[hq.id]?.hike)) {
+        s.phase = 'live'
+        s.phaseT = 0
+        snap(s)
+      }
+      return
+    }
     const delay = !!hq && s.phaseT > PRESNAP_HUMAN_MAX && !inputs[hq.id]?.hike
     // Humans who are ready (the hike key, or a click: the mouse is locked to the view for everyone but
     // the QB, D50). Once every one on the field is (online: all of them), the snap comes right away.
@@ -139,6 +151,11 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
       }
       return
     }
+    if (hike && mo && mo.t < 0) {
+      // The hike starts the motion (D96); the snap follows on its own.
+      startMotion(s)
+      return
+    }
     if (hike) {
       s.phase = 'live'
       s.phaseT = 0
@@ -156,6 +173,7 @@ function idle(s: GameState, dt: number, inputs: Inputs): void {
   // Between plays (D68): coast down, walk to the huddle, stand in it.
   const afterPlay = s.phase === 'dead' || s.phase === 'huddle' || (!!s.decision && s.phase !== 'presnap')
   const since = s.phase === 'dead' ? s.phaseT : s.phaseT + DEAD_TIME
+  const mover = moverOf(s)
   for (const p of s.players) {
     if (!p.onField) {
       p.stamina = Math.min(100, p.stamina + 8 * dt)
@@ -186,8 +204,17 @@ function idle(s: GameState, dt: number, inputs: Inputs): void {
     }
     // Computer defenders before the snap walk, shift and talk (presnapLife already moved them). Anyone
     // still down from the play slides to a stop and stays put until he gets up (D57).
+    const moving = p === mover ? motionVelocity(s, p) : null
+    if (moving) {
+      mx = moving.vx
+      mz = moving.vz
+      sprint = moving.sprint
+    }
     if (p.downT > 0) groundSlide(p, dt)
-    else if (afterPlay && !p.human) afterWhistle(s, p, since, dt)
+    else if (moving) {
+      locomote(p, mx, mz, sprint, dt, p.human)
+      if (!p.human) faceVelocity(p, dt)
+    } else if (afterPlay && !p.human) afterWhistle(s, p, since, dt)
     else if (!(p.team === lifeTeam && !p.human)) locomote(p, mx, mz, sprint, dt)
     integrate(p, dt, true)
     if (p.human && s.phase === 'presnap' && s.play && p.team !== s.sit.possession && s.play.special === '') {

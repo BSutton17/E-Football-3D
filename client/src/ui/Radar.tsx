@@ -18,11 +18,12 @@ const SPAN = 40 // yards of field shown top to bottom
 const DPR = 2 // drawn at twice the size, so it stays sharp when a phone opens it big
 
 // Madden's play-art colours (PlayArt.tsx, D43).
-const C = { route: '#ffd21f', red: '#ff3b30', blue: '#b05cff', block: '#9aa4ab', run: '#ff9500', rush: '#ff3b30', man: '#eceff1' }
+const C = { route: '#ffd21f', red: '#ff3b30', blue: '#b05cff', block: '#9aa4ab', run: '#ff9500', rush: '#ff3b30', man: '#eceff1', motion: '#2f9bff' }
 
 function lineColor(l: ArtLine, art: PlayArt): string {
   if (l.kind === 'route') return l.color === 'red' ? C.red : l.color === 'blue' ? C.blue : C.route
   if (l.kind === 'block') return C.block
+  if (l.kind === 'motion') return C.motion
   if (l.kind === 'run') return C.run
   if (l.kind === 'rush') return C.rush
   if (l.kind === 'zone') {
@@ -114,12 +115,22 @@ function draw(g: CanvasRenderingContext2D, s: GameState) {
     for (const l of art.lines) {
       if (l.kind === 'fake' || l.pts.length < 2) continue
       const mine = l.owner === shown.me
-      const col = mine && l.kind !== 'route' ? '#ffffff' : lineColor(l, art)
+      const col = mine && l.kind !== 'route' && l.kind !== 'motion' ? '#ffffff' : lineColor(l, art)
       g.strokeStyle = col
       g.globalAlpha = mine ? 1 : 0.8
-      g.lineWidth = (l.kind === 'route' || l.kind === 'run' ? 2 : 1.4) * (mine ? 1.8 : 1)
+      g.lineWidth = (l.kind === 'route' || l.kind === 'run' || l.kind === 'motion' ? 2 : 1.4) * (mine ? 1.8 : 1)
       g.setLineDash(l.kind === 'man' ? [4, 3] : l.kind === 'zone' ? [2, 3] : [])
       g.lineJoin = 'round'
+      if (l.kind === 'motion') {
+        // A dark edge so it stands out from the blue line of scrimmage it runs along (D96).
+        g.save()
+        g.strokeStyle = 'rgba(0,0,0,0.8)'
+        g.lineWidth += 2
+        g.beginPath()
+        l.pts.forEach((p, i) => (i ? g.lineTo(AX(p.x), AY(p.y)) : g.moveTo(AX(p.x), AY(p.y))))
+        g.stroke()
+        g.restore()
+      }
       g.beginPath()
       l.pts.forEach((p, i) => (i ? g.lineTo(AX(p.x), AY(p.y)) : g.moveTo(AX(p.x), AY(p.y))))
       g.stroke()
@@ -134,7 +145,7 @@ function draw(g: CanvasRenderingContext2D, s: GameState) {
       const len = Math.hypot(dx, dy) || 1
       const ux = dx / len
       const uy = dy / len
-      if (l.kind === 'route' || l.kind === 'run' || l.kind === 'rush') {
+      if (l.kind === 'route' || l.kind === 'run' || l.kind === 'rush' || l.kind === 'motion') {
         const s2 = mine ? 7 : 5
         g.fillStyle = col
         g.beginPath()

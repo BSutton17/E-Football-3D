@@ -2733,3 +2733,87 @@ there is little pressure / It should also be harder to move in the pocket as qb 
   hit.
 - `afterplay.test.ts`: huddle share 0.7 → 0.65. Players from deep routes are still walking back when
   it samples, and one player of 21 crossed the line.
+
+## D96: Pre-snap motion: the hike starts it, the snap comes on its own; four motion plays
+
+The user: "Add plays with pre snap motions, indicated by a blue arrow. Tapping hike, starts the motion
+and the ball is hike automatically at the right time like in madden"
+
+**How it works:**
+- **The play.** A play may have `motion` (`playbook.ts`): one man, a path as drawn (`[dx, depth]` from
+  the ball, mirrored with the play), and regular or jet. His route is built from the end of the path,
+  so the route the card shows is the route he runs.
+- **The hike.** The first hike (the human QB's, or the computer's snap count; a defender's Ready
+  counts too) passes the false-start and delay checks and starts the motion. The phase stays
+  pre-snap. `motion.ts` drives the man: a jog (4.6 yd/s) or a jet (7.6 yd/s, capped at his top
+  speed).
+- **The snap.**
+  - It comes on its own when he reaches his spot. A jog settles into it; a jet is snapped as he flies
+    past it, still at full speed.
+  - A second hike snaps it early. On a phone, HIKE turns into SNAP while the motion runs.
+  - A safety net snaps it after 7 s.
+- **The rule.** One man in motion, moving across or backward, never toward the line. Every path is
+  written that way.
+- **The defense.** A man-coverage defender whose man is in motion runs with him, keeping his
+  leverage, and goes behind the linebackers when the motion crosses the formation. Zone defenders
+  don't follow. That's the real-football tell: motion shows man or zone.
+- **Blue arrow:**
+  - on the play cards (`offenseArt`), the pre-snap card and the minimap (`liveArt`): blue with a
+    dark edge, since motion often runs along the blue line of scrimmage;
+  - on the grass: a blue band for anyone on the offense until the snap. A human in motion sees his
+    yellow route start where the motion ends.
+- **The play browser** has a Motion tab, and motion cards say "· MOTION".
+- **Tips:** the QB's pre-snap tip says what the hike will do. On phones that tip now sits under the
+  top banner, clear of the stick, the power bar and the buttons. That also fixes the overlap with the
+  power bar noted in D94.
+
+**The plays:**
+
+| Play | Formation | Motion | Then |
+|---|---|---|---|
+| Jet Flat | Singleback | Z jet across behind the QB | Flat to the far side; X go, Y seam, SR dig |
+| Jet Fake Inside Zone | Gun Doubles | Z jet one way | Inside zone the other way; Z runs on to the flat as a decoy |
+| Motion Flood | Gun Doubles | The left slot jogs across behind the QB to make trips | Corner, out, flat; X dig |
+| HB Motion Wheel | Gun Spread | The back jogs out wide | Wheel; Y seam, Z post, SL drag, X curl |
+
+The coach weights motion plays ×1.5, so they come up in its calls and on the menu.
+
+**Tuning (computer vs computer, 240 plays each):**
+
+| Play | Yards per play | Completions |
+|---|---|---|
+| Jet Flat | 9.3 | 85% |
+| Jet Fake Inside Zone | 4.8 | (run) |
+| Motion Flood | 5.6 | 60% |
+| HB Motion Wheel | 6.1 | 54% |
+
+- **Motion Flood** first had Z on a go and averaged 12–13 yd. An identical copy without the motion
+  was just as high, so the route combination was the problem, not the motion. Z now runs a corner.
+- **HB Motion Wheel** first read the wheel first and completed 28%. It now reads the seam first and
+  the wheel second.
+
+**Found, not fixed:** Four Verticals averages about 18 yd a play in computer games (45% completions,
+mostly deep). This predates motion. The likely cause is D94 letting the computer QB throw anything
+his arm reaches. It needs its own look.
+
+**Rejected:**
+- **Snapping at a fixed time after the hike.** A short or long motion would be snapped early or late.
+  Snapping on arrival is the "right time".
+- **Shifts (several men re-setting at once).** They're a different rule (all set for a second) and
+  weren't asked for.
+- **Zone defenders bumping over to motion.** They could later, but the man-or-zone tell is the point
+  of the motion.
+
+**Tests:**
+- `sim/test/motion.test.ts`:
+  - nothing moves before the hike;
+  - one hike starts the motion and the snap comes on its own, with the jet man at his spot and still
+    over 5 yd/s;
+  - a second hike snaps it early;
+  - man coverage follows more than 12 yd, and zone stays within 6;
+  - the art draws motion with the route starting at its end;
+  - the computer runs all four plays to an end.
+- `run2-controls.test.ts`: Ready on a motion play starts the motion at once (the snap follows).
+- `afterplay.test.ts`: a player still walking straight to his huddle counts as gathering, and the
+  threshold is back to D68's 0.7. Players who ran deep routes are often still on their way when it
+  samples, which D95's 0.65 only papered over.

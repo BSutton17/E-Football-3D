@@ -66,6 +66,46 @@ Ticked when it's built and verified, with its decision number.
       returner's stick runs him under the kick; a switch for each phone assist; a stronger rush and a
       slower QB in the pocket: D95
 
+## Work queue: the user's request of 2026-12-13
+
+- [x] Plays with pre-snap motion, shown by a blue arrow; HIKE starts the motion and the ball is
+      snapped automatically when he gets there: D96
+
+## 2026-12-13: pre-snap motion (D96)
+
+**What was built:**
+- **Motion.** A play can send one man in motion. The QB's hike (or the computer's snap count) starts
+  it, and the ball is snapped automatically when he reaches his spot. A jet man is snapped on the run.
+  Hiking again snaps it early; on a phone the HIKE button reads SNAP while he moves.
+- **Defense.** Man coverage runs with the man in motion; zone doesn't, so the motion tells you which
+  you're facing.
+- **Blue arrows** on the play cards, the pre-snap card, the minimap, and on the grass for the offense.
+- **Four plays:** Jet Flat, Jet Fake Inside Zone, Motion Flood and HB Motion Wheel. The play browser
+  has a Motion tab.
+- **Phone tip.** The QB's pre-snap tip on phones moved under the top banner, so it no longer runs
+  under the power bar. That was a known issue from D94.
+
+**How it was checked:**
+- All three type checks pass.
+- 235 tests passed in 46 files, including the new `motion.test.ts` (5 tests).
+- The build passes.
+- Computer-vs-computer runs of each motion play, 240 plays each. The numbers are in D96.
+- Screenshots looked at, at 1280×720 and 844×390 (touch), in a real game as the QB:
+  - the Motion tab in the play browser;
+  - the pre-snap with the tip;
+  - the motion running (HIKE reads SNAP), and the automatic snap, which came 4–5 s after the tap in
+    the slow headless browser;
+  - the view turned toward the motion man, with the blue band on the grass.
+
+**Not done / limits:**
+- Only one man ever moves; there are no shifts.
+- Zone defenders don't adjust to motion at all.
+- I didn't watch a human receiver in motion in the browser, though the sim test covers the computer
+  moving him.
+- **Found:** Four Verticals averages about 18 yd a play in computer games. This predates motion (see
+  D96) and isn't fixed.
+- A dev hook, `window.__input`, was added next to `window.__runner`, for screenshots.
+
 ## 2026-12-13: fewer toasts, down by contact, phone assists on kicks, a stronger rush (D95)
 
 **What was built:**

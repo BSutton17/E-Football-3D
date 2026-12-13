@@ -13,7 +13,8 @@ import type { GameState } from '../types'
 
 export interface ArtPt { x: number; y: number }
 export interface ArtDot { id: string; x: number; y: number; side: 'off' | 'def'; label: string; dim?: boolean }
-export type ArtLineKind = 'route' | 'block' | 'run' | 'rush' | 'man' | 'zone' | 'fake'
+/** 'motion' (D96): a man's pre-snap motion, drawn as a blue arrow; his route starts where it ends. */
+export type ArtLineKind = 'route' | 'block' | 'run' | 'rush' | 'man' | 'zone' | 'fake' | 'motion'
 export interface ArtLine { owner: string; kind: ArtLineKind; pts: ArtPt[]; color?: 'red' | 'blue' }
 export type ZoneCat = 'deep' | 'curl' | 'hook' | 'flat'
 export interface ArtZone { owner: string; x: number; y: number; rx: number; ry: number; cat: ZoneCat }
@@ -56,6 +57,13 @@ export function offenseArt(playId: string, mirror: 1 | -1): PlayArt {
   }
   const run = play.run
   const holeX = run ? run.hole * m : 0
+  // Pre-snap motion (D96): a blue arrow from his spot; everything after starts where it ends.
+  if (play.motion && spot[play.motion.role]) {
+    const from = spot[play.motion.role]
+    const path = play.motion.pts.map(([dx, depth]) => ({ x: dx * m, y: -depth }))
+    art.lines.push({ owner: play.motion.role, kind: 'motion', pts: [from, ...path] })
+    spot[play.motion.role] = path[path.length - 1]
+  }
   for (const sp of f.spots) {
     const role = sp.role
     const at = spot[role]
@@ -204,8 +212,16 @@ export function liveArt(s: GameState, only?: 'off' | 'def'): PlayArt | null {
     const ai = p.ai
     if (only && only !== (isOff ? 'off' : 'def')) continue
     if (isOff) {
+      // Pre-snap motion (D96): the blue arrow for what's left of it; his route starts at its end.
+      const mo = s.phase === 'presnap' && play.motion?.id === p.id ? play.motion : null
+      let from = at
+      if (mo) {
+        const rest = mo.pts.slice(Math.max(0, mo.leg)).map((q) => rel(q.x, q.z))
+        art.lines.push({ owner: id, kind: 'motion', pts: [at, ...rest] })
+        from = rest[rest.length - 1]
+      }
       if ((ai.role === 'route' || ai.role === 'screenTarget') && ai.route.length) {
-        const pts = [at, ...ai.route.map((q) => rel(q.x, q.z))]
+        const pts = [from, ...ai.route.map((q) => rel(q.x, q.z))]
         for (const q of pts) q.y = Math.min(q.y, 24)
         const tag = ai.tag as keyof NonNullable<typeof call.colors>
         art.lines.push({ owner: id, kind: 'route', pts, color: call?.colors?.[tag] })

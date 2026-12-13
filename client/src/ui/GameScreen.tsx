@@ -210,7 +210,9 @@ function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
       // The receivers' numbers too: double-tap a back's or tight end's to keep him in to block (D74).
       const n = s.play && !s.play.special ? s.play.receivers.length : 0
       const nums = [1, 2, 3, 4, 5].slice(0, n).map((i) => ({ id: ('pass' + i) as TouchButton['id'], label: String(i), cls: 'b-p' + i + ' b-q' + i }))
-      return [{ id: 'hike', label: 'HIKE', cls: 'b-hike' }, ...nums]
+      // With motion running (D96) the button snaps it early.
+      const moving = !!s.play?.motion && s.play.motion.t >= 0
+      return [{ id: 'hike', label: moving ? 'SNAP' : 'HIKE', cls: 'b-hike' }, ...nums]
     }
     // Defenders can move before the snap, sprinting too (D67).
     return !offense && s.play && !s.play.special ? [sprint] : []
@@ -338,7 +340,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   useEffect(() => {
     runner.getInput = () => input.sample()
     // Dev builds and ?dev=1: expose the runner for debugging and the Playwright checks.
-    if (import.meta.env.DEV || new URLSearchParams(location.search).has('dev')) (window as unknown as { __runner: GameRunner }).__runner = runner
+    if (import.meta.env.DEV || new URLSearchParams(location.search).has('dev')) Object.assign(window as unknown as Record<string, unknown>, { __runner: runner, __input: input })
   }, [runner])
 
   useEffect(() => {
@@ -528,7 +530,16 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
         {toasts.map((t) => <div key={t.id} className={'toast' + (t.big ? ' big' : '')}>{t.text}</div>)}
       </div>
       {s.phase === 'presnap' && me?.ai.tag === 'QB' && me.team === off && !special && (
-        <div className="callout">
+        <div className={'callout' + (touch ? ' touch' : '')}>
+          {s.play?.motion && (
+            <span className="motion-note">
+              {s.play.motion.t >= 0
+                ? `Motion! The snap comes when he gets there · ${touch ? 'tap SNAP' : `click or ${codeLabel(kb.hike[0])}`}: snap it now`
+                : touch
+                  ? `Motion play: HIKE starts ${tagOf(s.players[s.play.motion.id])}'s motion (blue arrow), the snap is automatic`
+                  : `Motion play: click or ${codeLabel(kb.hike[0])} sends ${tagOf(s.players[s.play.motion.id])} in motion (blue arrow); the ball is snapped when he gets there`}
+            </span>
+          )}
           {touch ? "Tap HIKE · double-tap: hard count · double-tap a back's or TE's number: keep him in to block" : `Click or ${codeLabel(kb.hike[0])}: hike · double-click: hard count · mouse: look · ${codeLabel(kb.powerUp[0])}/${codeLabel(kb.powerDown[0])} or wheel: power · double-tap a back's or TE's pass key: keep him in to block`}
           {crowdPressure(s) > 0 && me.team === 1 && <span className="crowd-note">The road crowd is roaring: the hard count won't work</span>}
         </div>

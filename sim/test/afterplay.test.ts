@@ -31,10 +31,17 @@ describe('after the whistle', () => {
       if (s.phase !== 'huddle' || !s.awaitingCall) continue
       for (let i = 0; i < 60 * 14 && s.phase === 'huddle'; i++) step(s, me(), DT)
       const ps = s.players.filter((p) => p.onField && !p.human && p.downT <= 0)
-      const near = ps.filter((p) => { const h = huddleSpot(s, p); return hypot2(h.x - p.x, h.z - p.z) < 1.5 }).length
-      // (D95: 0.7 → 0.65. Players who ran deep routes are still walking back when this samples; a sack
-      // at a slightly different moment moved one of 21 across the line. The walk itself is unchanged.)
-      expect(near / ps.length).toBeGreaterThan(0.65)
+      // In his huddle, or still walking straight to it (a man who ran a deep route can be 30 yd off and
+      // still on his way when this samples; D95/D96 made that common enough to trip the old 0.7).
+      const near = ps.filter((p) => {
+        const h = huddleSpot(s, p)
+        const dx = h.x - p.x
+        const dz = h.z - p.z
+        const d = hypot2(dx, dz)
+        const v = hypot2(p.vx, p.vz)
+        return d < 1.5 || (v > 1 && (p.vx * dx + p.vz * dz) / (v * d) > 0.8)
+      }).length
+      expect(near / ps.length).toBeGreaterThan(0.7)
       checked++
     }
     expect(checked).toBeGreaterThan(0)

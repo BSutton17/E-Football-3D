@@ -19,6 +19,19 @@ export interface RunSpec {
   lead?: SlotRole
 }
 
+/**
+ * Pre-snap motion (D96): one man moves before the snap. The hike starts it and the ball is snapped
+ * automatically when he gets to the end of it (a second hike snaps it early). `pts` are [dx right as
+ * drawn, depth behind the line] from his alignment's frame (the ball's spot), the last one his spot at
+ * the snap; his route is drawn from there. A jet motion goes at a sprint and he's still flying at the
+ * snap; a regular motion is a jog. Motion is always across or backward, never toward the line.
+ */
+export interface MotionSpec {
+  role: SlotRole
+  pts: readonly (readonly [number, number])[]
+  jet?: boolean
+}
+
 export interface OffPlay {
   id: string
   name: string
@@ -38,6 +51,7 @@ export interface OffPlay {
   drop: number
   run?: RunSpec
   screen?: { target: SlotRole; side: 1 | -1 }
+  motion?: MotionSpec
   /** Short label for what it's for, shown on the play-call screen. */
   blurb: string
   tags: ('short' | 'quick' | 'deep' | 'beatsMan' | 'beatsZone' | 'beatsBlitz' | 'goalLine')[]
@@ -132,6 +146,35 @@ export const PLAYBOOK: OffPlay[] = [
     id: 'paBoot', name: 'PA Shot', formation: 'iForm', kind: 'pa', routes: { X: 'post', Z: 'go', Y: 'deep_cross', FB: 'flat', RB: 'block' },
     reads: ['X', 'Y', 'Z', 'FB'], drop: 6, run: { carrier: 'RB', scheme: 'insideZone', hole: 2.4 },
     blurb: 'Fake the run, linebackers step up, throw behind them.', tags: ['deep'],
+  },
+  // ── Pre-snap motion (D96) ──────────────────────────────────────────────────────────────────────
+  {
+    id: 'jetFlat', name: 'Jet Flat', formation: 'singleback', kind: 'pass',
+    motion: { role: 'Z', pts: [[-4, 2.2]], jet: true },
+    routes: { X: 'go', SR: 'dig', Y: 'seam', Z: 'flat', RB: 'check_down' },
+    reads: ['Z', 'Y', 'SR', 'RB', 'X'], drop: 3,
+    blurb: 'Z flies across in jet motion; the snap comes as he passes the QB and he keeps going to the flat. In man, his defender has to chase him across.', tags: ['quick', 'beatsMan'],
+  },
+  {
+    id: 'jetZone', name: 'Jet Fake Inside Zone', formation: 'gunDoubles', kind: 'run',
+    motion: { role: 'Z', pts: [[-2, 3.2]], jet: true },
+    routes: { X: 'block', SL: 'block', SR: 'block', Z: 'flat' },
+    reads: [], drop: 0, run: { carrier: 'RB', scheme: 'insideZone', hole: 2.4 },
+    blurb: 'Jet motion one way pulls the linebackers; the back runs inside zone the other way.', tags: ['short'],
+  },
+  {
+    id: 'motionFlood', name: 'Motion Flood', formation: 'gunDoubles', kind: 'pass',
+    motion: { role: 'SL', pts: [[-6, 2.6], [3, 2.6], [5, 1.4]] },
+    routes: { Z: 'corner', SR: 'out', SL: 'flat', X: 'dig', RB: 'check_down' },
+    reads: ['SR', 'SL', 'Z', 'X', 'RB'], drop: 3,
+    blurb: 'The left slot motions across to make trips: corner, out and flat, three levels to the right. A defender following him means man.', tags: ['beatsZone'],
+  },
+  {
+    id: 'hbMotionWheel', name: 'HB Motion Wheel', formation: 'gunSpread', kind: 'pass',
+    motion: { role: 'RB', pts: [[6, 3.5], [12, 1.2]] },
+    routes: { X: 'curl', SL: 'drag', Y: 'seam', Z: 'post', RB: 'wheel' },
+    reads: ['Y', 'RB', 'SL', 'Z', 'X'], drop: 3,
+    blurb: 'The back motions out wide and runs a wheel up the sideline. A linebacker chasing him out there is a mismatch.', tags: ['deep', 'beatsMan'],
   },
   // ── Screens that work (research §4) ────────────────────────────────────────────────────────────
   {

@@ -6,7 +6,8 @@
 // the snap, and by walking both inside linebackers into the A gaps and usually blitzing neither. A hard
 // count's job is to make jumpy rushers flinch; a loud road crowd takes it away from the visiting QB.
 import { FIELD } from '../constants'
-import { faceToward, locomote } from '../physics/locomotion'
+import { faceToward, locomote, maxSpeed } from '../physics/locomotion'
+import { moverOf } from './motion'
 import { hashGauss, random, type RngState } from '../rng'
 import type { GameState, Player } from '../types'
 import { emit } from '../events'
@@ -76,6 +77,7 @@ export function presnapLife(s: GameState, dt: number): void {
   const rng = s.rng
   const def = 1 - s.sit.possession
   const until = snapIn(s)
+  const mover = moverOf(s)
   const getSet = until < 1.4
   const oneHigh = s.players.filter((p) => p.onField && p.team === def && (p.ai.tag === 'FS' || p.ai.tag === 'SS') && Math.abs(p.ai.homeX - FIELD.CENTER_X) < 4).length > 0
   // Only a few units move or talk at a time; the rest stand set (D37, D42). The line is one unit.
@@ -199,17 +201,26 @@ export function presnapLife(s: GameState, dt: number): void {
       tx = ai.wanderX
       tz = ai.wanderZ
     }
+    // Man coverage runs with the man in motion (D96): the same leverage on him, across the formation.
+    // Zone defenders don't follow, which is the tell the offense is looking for.
+    const chase = mover && ai.role === 'man' && ai.target === mover.id
+    if (chase) {
+      tx = mover.x + (ai.homeX - (play.motion!.x0 ?? mover.x))
+      // Crossing the formation he goes behind the linebackers, not through the line.
+      const inside = Math.abs(mover.x - s.sit.ballX) < 8
+      tz = zAt(inside ? Math.max(homeDepth, 4.5) : homeDepth)
+    }
     // Walk (jog when getting set late), never into the neutral zone.
     let dx = tx - p.x
     let dz = tz - p.z
     const d = Math.hypot(dx, dz)
-    const sp = setNow ? 4.5 : ai.showT > 0 ? 3 : WALK
+    const sp = chase ? maxSpeed(p, true) : setNow ? 4.5 : ai.showT > 0 ? 3 : WALK
     if (d > 0.15) {
-      dx = (dx / d) * Math.min(sp, d * 2)
-      dz = (dz / d) * Math.min(sp, d * 2)
+      dx = (dx / d) * Math.min(sp, d * (chase ? 4 : 2))
+      dz = (dz / d) * Math.min(sp, d * (chase ? 4 : 2))
     } else dx = dz = 0
     if (depthOf(p.z + dz * dt) < (dl ? 0.9 : 1.1) && dz * dir < 0) dz = 0
-    locomote(p, dx, dz, setNow && away > 2, dt)
+    locomote(p, dx, dz, !!chase || (setNow && away > 2), dt)
     // Face the offense; a pointing man turns a little toward the teammate he's talking to.
     const face = dir === 1 ? Math.PI : 0
     const turn = ai.gest === GESTURE.point || ai.gest === GESTURE.call ? (ai.homeX < s.sit.ballX ? -0.5 : 0.5) * dir : 0

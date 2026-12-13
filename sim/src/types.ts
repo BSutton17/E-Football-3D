@@ -332,6 +332,9 @@ export interface PlayState {
   throwFrom?: { x: number; z: number; inBox: boolean; pressured: boolean; receivers: { x: number; z: number }[] } | null
   /** Backs and tight ends the human QB kept in to block (D74): their route, to restore on a second
    *  double-tap. */
+  /** Pre-snap motion (D96): the man in motion and his path (absolute, the last point his spot at the
+   *  snap). `t` < 0 until the hike starts it; `leg` is the point he's heading for. */
+  motion?: { id: number; pts: { x: number; z: number }[]; jet: boolean; t: number; leg: number; x0?: number }
   keptIn?: Record<number, { routeName: string; route: { x: number; z: number }[]; ready: number; label: string }>
   /** A human receiver calling for the ball (D75): when he last called (s after the snap), and a call
    *  the computer QB answered: throw to him until `until`. */

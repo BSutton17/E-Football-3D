@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { PlayArtSvg } from './PlayArt'
 
 const KIND_LABEL: Record<string, string> = { run: 'RUN', pass: 'PASS', pa: 'PLAY ACTION', screen: 'SCREEN' }
-type Filter = 'all' | 'run' | 'pass' | 'screen' | 'core'
+type Filter = 'all' | 'run' | 'pass' | 'screen' | 'motion' | 'core'
 
 interface CardInfo {
   id: string
@@ -25,7 +25,7 @@ function offCard(id: string, mirror: 1 | -1): CardInfo | null {
   const p = PLAY_BY_ID[id]
   if (!p) return null
   return {
-    id, name: p.name, sub: FORMATIONS[p.formation]?.name ?? p.formation, badge: KIND_LABEL[p.kind], badgeClass: 'k-' + p.kind,
+    id, name: p.name, sub: FORMATIONS[p.formation]?.name ?? p.formation, badge: KIND_LABEL[p.kind] + (p.motion ? ' · MOTION' : ''), badgeClass: 'k-' + p.kind,
     blurb: p.blurb, art: offenseArt(id, mirror),
   }
 }
@@ -63,7 +63,7 @@ export function PlayCall({ state, onDone, submit }: { state: GameState; onDone: 
     if (!browse) return []
     if (side === 'defense') return DEF_CALLS.map((d) => defCard(d.id)).filter((c): c is CardInfo => !!c)
     return PLAYBOOK.filter((p) =>
-      filter === 'all' ? true : filter === 'core' ? p.source !== 'efb2' : filter === 'pass' ? p.kind === 'pass' || p.kind === 'pa' : p.kind === filter,
+      filter === 'all' ? true : filter === 'motion' ? !!p.motion : filter === 'core' ? p.source !== 'efb2' : filter === 'pass' ? p.kind === 'pass' || p.kind === 'pa' : p.kind === filter,
     )
       .map((p) => offCard(p.id, mirror))
       .filter((c): c is CardInfo => !!c)
@@ -117,9 +117,9 @@ export function PlayCall({ state, onDone, submit }: { state: GameState; onDone: 
         </div>
         {browse && side === 'offense' && (
           <div className="pc-tools">
-            {(['all', 'run', 'pass', 'screen', 'core'] as const).map((f) => (
+            {(['all', 'run', 'pass', 'screen', 'motion', 'core'] as const).map((f) => (
               <button key={f} className={'tab' + (filter === f ? ' on' : '')} onClick={() => setFilter(f)}>
-                {f === 'all' ? `All (${PLAYBOOK.length})` : f === 'run' ? 'Runs' : f === 'pass' ? 'Passes' : f === 'screen' ? 'Screens' : 'Core book'}
+                {f === 'all' ? `All (${PLAYBOOK.length})` : f === 'run' ? 'Runs' : f === 'pass' ? 'Passes' : f === 'screen' ? 'Screens' : f === 'motion' ? 'Motion' : 'Core book'}
               </button>
             ))}
           </div>

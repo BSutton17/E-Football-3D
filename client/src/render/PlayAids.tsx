@@ -82,14 +82,16 @@ export function PlayAids({ runner }: { runner: GameRunner }) {
     arc.frustumCulled = false
     // Your route: a wide yellow band with an arrowhead (thin lines were hard to see, D23).
     const route = new Ribbon(ROUTE_N, '#f2c81d', 0.85)
+    // Pre-snap motion (D96): a blue band with an arrowhead along the man in motion's path.
+    const motion = new Ribbon(ROUTE_N, '#2f9bff', 0.9, 0.04)
     const group = new THREE.Group()
-    group.add(los, first, arc, route.mesh, ...icons, ...blk)
-    return { group, los, first, icons, blk, arc, route, labels: '1|2|3|4|5' }
+    group.add(los, first, arc, route.mesh, motion.mesh, ...icons, ...blk)
+    return { group, los, first, icons, blk, arc, route, motion, labels: '1|2|3|4|5' }
   }, [])
 
   useFrame(() => {
     const s = runner.state
-    const { los, first, icons, blk, arc, route } = objs
+    const { los, first, icons, blk, arc, route, motion } = objs
     const play = s.play
     const showLines = s.mode === 'game' && !!play && (s.phase === 'presnap' || s.phase === 'live' || s.phase === 'huddle')
     los.visible = first.visible = false
@@ -97,6 +99,7 @@ export function PlayAids({ runner }: { runner: GameRunner }) {
     for (const ic of blk) ic.visible = false
     arc.visible = false
     route.hide()
+    motion.hide()
     if (!showLines || !play) return
     los.visible = true
     los.position.z = play.losZ
@@ -107,6 +110,13 @@ export function PlayAids({ runner }: { runner: GameRunner }) {
     }
     const me = s.humanId >= 0 ? s.players[s.humanId] : null
     if (!me) return
+    // The man in motion's path, for anyone on the offense, until the snap (D96).
+    const mo = play.motion
+    const mover = mo && s.phase === 'presnap' ? s.players[mo.id] : null
+    if (mo && mover?.onField && me.team === s.sit.possession) {
+      const pts = [{ x: mover.x, z: mover.z }, ...mo.pts.slice(Math.max(0, mo.leg))].filter((p, i, a) => i === 0 || Math.hypot(p.x - a[i - 1].x, p.z - a[i - 1].z) > 0.3)
+      if (pts.length >= 2) motion.set(pts, 0.5, true)
+    }
     const ball = s.ball
     // QB: numbered targets until the ball is out, labelled with the keys that throw to them.
     if (me.ai.tag === 'QB' && me.team === s.sit.possession && !play.passThrown && !play.handedOff) {
@@ -133,7 +143,8 @@ export function PlayAids({ runner }: { runner: GameRunner }) {
     const carrier = ball.state === 'held' ? s.players[ball.carrier] : null
     const teammateHasIt = !!carrier && carrier.team === me.team && carrier.ai.tag !== 'QB'
     if (runningRoute && !teammateHasIt && ball.state !== 'air' && me.team === s.sit.possession) {
-      const pts = [{ x: me.x, z: me.z }, ...me.ai.route.slice(me.ai.wp)].filter((p, i, a) => i === 0 || Math.hypot(p.x - a[i - 1].x, p.z - a[i - 1].z) > 0.3)
+      const start = mover === me && mo ? mo.pts[mo.pts.length - 1] : { x: me.x, z: me.z }
+      const pts = [start, ...me.ai.route.slice(me.ai.wp)].filter((p, i, a) => i === 0 || Math.hypot(p.x - a[i - 1].x, p.z - a[i - 1].z) > 0.3)
       if (pts.length >= 2) route.set(pts, 0.45, true)
     }
     // Free-aim throw arc while charging.
