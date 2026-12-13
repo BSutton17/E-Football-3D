@@ -71,6 +71,34 @@ Ticked when it's built and verified, with its decision number.
 - [x] Plays with pre-snap motion, shown by a blue arrow; HIKE starts the motion and the ball is
       snapped automatically when he gets there: D96
 - [x] Jet sweeps: the man in jet motion takes the handoff as he passes the QB: D97
+- [x] Power bar on the far left, with a setting to hide it; the play cards rebuilt so iPhone Safari
+      should draw their art: D98 (the card fix is unverified on WebKit)
+
+## 2026-12-13: power bar on the left, a setting to hide it, play-card fix for iPhone (D98)
+
+**What was built:**
+- **Power bar position.** On a phone it sits against the far left edge, under the pause button and
+  above the move stick. On a computer it's on the left edge, half-way down.
+- **Hide setting.** Settings → "Throw power bar" turns it off completely.
+- **Play cards.** The play-call cards are now `div`s (`role="button"`) with full-width children,
+  instead of `<button>`s. iPhone Safari appears to have left the art 0 px wide (D98).
+
+**How it was checked:**
+- All three type checks, 236 tests and the build pass.
+- `scripts/drive-d98.mjs`, in Chromium at 1280×720 and 844×390 (touch):
+  - The phone cards' art measures 263×246.
+  - The phone track is at x=22, and the element under it is the bar itself.
+  - Tapping low set power 20; tapping high set 90.
+  - With `HIDE=1` (setting off), no power bar is on screen.
+- Screenshots looked at: the phone call screen with art on all three cards, the phone and desktop
+  pre-snap with the bar on the left, and the phone pre-snap with the bar hidden.
+
+**Not checked / limits:**
+- **Not tested on iPhone Safari (WebKit).** It isn't available here, so whether the cards now show
+  their art on the user's iPhone is unconfirmed.
+- On a computer, clicking the bar doesn't set the power: the mouse is locked to the view, so R/V and
+  the wheel are the way. This was true before too.
+
 
 ## 2026-12-13: jet sweeps (D97)
 

@@ -2871,3 +2871,38 @@ them.
   slot. That's less code and the same behavior.
 
 **Still open:** Four Verticals is still about 18 yd a play (see D96).
+
+## D98: The power bar moves to the far left and can be hidden; play cards are no longer buttons
+
+The user, with an iPhone screenshot of the play-call screen whose three cards showed only their names:
+"Move the power button for throwing to the far left side and add an option to hide it completely.
+I still can't see the plays"
+
+**Power bar:**
+- **Placement.**
+  - Phone: against the left edge (inside the safe area), under the pause button and above the move
+    stick.
+  - Computer: left edge, half-way down.
+  - The pre-snap play card on phones moves 12 px right to make room.
+- **Hiding it.** A new setting, "Throw power bar" (Settings, on by default), hides it completely.
+  - Power stays where it was, 80 by default.
+  - R/V and the mouse wheel still change it on a computer.
+  - On a phone, a throw to a receiver's number picks its own power, as before. A free-aim tap uses
+    the last power.
+- **Rejected:** taking the power over automatically when the bar is hidden. A free-aim throw has no
+  target to size the power for; the receiver buttons already do it.
+
+**The blank cards: a guess I can't confirm here.**
+- **Cause, as far as the screenshot shows:** the name boxes were shrunk to their text, the coach badge
+  sat in the top-left corner, and there was no green field. That fits WebKit not stretching the
+  children of a `<button>` used as a flex column. The art box has no in-flow content (the drawing is
+  absolutely positioned), so it came out 0 px wide. D94's minimum height fixed the height but not the
+  width.
+- **Fix:**
+  - The card is a `div` with `role="button"`, `tabIndex` and Enter/Space handling, instead of a
+    `<button>`.
+  - Its children get an explicit `width: 100%` and `align-self: stretch`.
+  - Either change alone should be enough; both are in.
+- **Not verified on WebKit.** It isn't installed in this environment, and its download host isn't
+  allowed. Chromium shows the cards correctly at 1280×720 and 844×390, but Chromium also did before.
+  The user's phone is the real test.

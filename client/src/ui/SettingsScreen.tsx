@@ -176,6 +176,8 @@ function Gameplay() {
         value={s.coverageAids} onChange={(v) => updateSettings({ coverageAids: v })} />
       <Toggle label="Play card before the snap" help="The play art in the corner with your route, block or zone highlighted."
         value={s.presnapArt} onChange={(v) => updateSettings({ presnapArt: v })} />
+      <Toggle label="Throw power bar" help="The QB's power bar on the left edge. Off hides it: power stays where it was, and throws to a receiver's button pick their own power."
+        value={s.powerBar} onChange={(v) => updateSettings({ powerBar: v })} />
       <Choice label="Graphics" value={s.graphics} options={[['auto', 'Auto'], ['sharp', 'Sharp'], ['fast', 'Fast']]}
         onChange={(v) => updateSettings({ graphics: v as 'auto' | 'sharp' | 'fast' })} />
       <Choice label="Ball carrier marker" value={s.carrierMarker} options={[['arrow', 'Arrow'], ['glow', 'Glow'], ['off', 'Off']]}

@@ -93,7 +93,10 @@ export function PlayCall({ state, onDone, submit }: { state: GameState; onDone: 
   const coachId = side === 'offense' ? coach?.offense : coach?.defense
 
   const card = (c: CardInfo, big: boolean) => (
-    <button key={c.id} className={'pcard ' + c.badgeClass + (big ? ' big' : '') + (c.id === coachId ? ' coach' : '')} onClick={() => pick(c.id)}>
+    // A div, not a <button> (D98): iPhone Safari left a flex <button>'s children at their content width,
+    // so the art (all absolutely positioned) was 0 px wide and the cards showed only their names.
+    <div key={c.id} role="button" tabIndex={0} className={'pcard ' + c.badgeClass + (big ? ' big' : '') + (c.id === coachId ? ' coach' : '')}
+      onClick={() => pick(c.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(c.id) } }}>
       <div className="pcard-art">
         <PlayArtSvg art={c.art} fx={fx} fy={fy} />
         {c.id === coachId && <span className="pcard-coach">COACH'S PICK</span>}
@@ -104,7 +107,7 @@ export function PlayCall({ state, onDone, submit }: { state: GameState; onDone: 
         <span className="pc-form">{c.sub}</span>
         {big && <span className="pc-blurb">{c.blurb}</span>}
       </div>
-    </button>
+    </div>
   )
 
   return (

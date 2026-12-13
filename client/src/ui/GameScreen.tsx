@@ -561,7 +561,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
         <div className="jam-pill">{me.jamT > 0 ? 'Click: rip free' : me.team === off ? 'Click: shove him off' : 'Click: jam'}</div>
       )}
       {freeLooking && <div className="freelook-pill">FREE LOOK{touch ? '' : ` · ${codeLabel(kb.freeLook[0])} to turn off`}</div>}
-      {me && me.ai.tag === 'QB' && me.team === off && !special && PLAY_BY_ID[s.play?.call.offense ?? '']?.kind !== 'run' && (s.phase === 'presnap' || (s.phase === 'live' && !s.play?.passThrown)) && (
+      {settings.powerBar && me && me.ai.tag === 'QB' && me.team === off && !special && PLAY_BY_ID[s.play?.call.offense ?? '']?.kind !== 'run' && (s.phase === 'presnap' || (s.phase === 'live' && !s.play?.passThrown)) && (
         <PowerBar touch={touch} upKey={codeLabel(kb.powerUp[0])} downKey={codeLabel(kb.powerDown[0])} />
       )}
       {deciding && s.decision && (
@@ -686,7 +686,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   )
 }
 
-/** The QB's throw power (bottom right). Drag or click it before the snap; keys or the wheel during the play. */
+/** The QB's throw power (left edge, D98). Drag or click it before the snap; keys or the wheel during the play. */
 function PowerBar({ touch, upKey, downKey }: { touch: boolean; upKey: string; downKey: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const set = (clientY: number) => {

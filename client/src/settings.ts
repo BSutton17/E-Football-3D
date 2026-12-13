@@ -109,6 +109,9 @@ export interface Settings {
   coverageAids: boolean
   /** The play card in the corner before the snap, with your own job highlighted. */
   presnapArt: boolean
+  /** The QB's throw-power bar (D98, left edge). Off hides it; power stays where it was (80 by default),
+   *  keys and the wheel still change it, and the receiver buttons pick their own power. */
+  powerBar: boolean
   /** Render resolution: auto (sharp on computers, balanced on phones), sharp (up to 2× pixels), fast (1×). */
   graphics: 'auto' | 'sharp' | 'fast'
   /** Double-tap window for spins, ms. */
@@ -141,6 +144,7 @@ export const DEFAULT_SETTINGS: Settings = {
   carrierMarker: 'arrow',
   coverageAids: true,
   presnapArt: true,
+  powerBar: true,
   graphics: 'auto',
   doubleTapMs: 280,
   showFps: import.meta.env.DEV,
