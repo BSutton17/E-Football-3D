@@ -158,8 +158,18 @@ function Gameplay() {
         onChange={(v) => updateSettings({ quarterMinutes: v })} />
       <Toggle label="Auto hands" help="Raise your hands automatically when a catchable ball is near. Off = hold Action to catch."
         value={s.autoHands} onChange={(v) => updateSettings({ autoHands: v })} />
-      <Toggle label="Phone assists" help="With the on-screen controls: the view turns to a pass or kick in the air and to the ball carrier on defense, once a pass is thrown to you, forward runs you to where it comes down (until then you run where you like), and the stick steers your view when you carry the ball. Drag the view yourself and it stands back for a moment."
+      <Toggle label="Phone assists" help="With the on-screen controls only. Off turns every phone assist below off. Drag the view yourself and an assist stands back for a moment."
         value={s.phoneAssist} onChange={(v) => updateSettings({ phoneAssist: v })} />
+      {s.phoneAssist && (
+        <>
+          <Toggle label="· Look assist" help="The view turns to a pass in the air, and on defense to the ball carrier. Not on kicks."
+            value={s.assistLook} onChange={(v) => updateSettings({ assistLook: v })} />
+          <Toggle label="· Run to the catch" help="Once a pass is thrown to you, or a kick you're returning is in the air, forward on the stick runs you to where it comes down. Until then you run where you like."
+            value={s.assistCatchSpot} onChange={(v) => updateSettings({ assistCatchSpot: v })} />
+          <Toggle label="· Steer with the stick" help="With the ball in your hands, pushing the stick sideways also turns your view."
+            value={s.assistSteer} onChange={(v) => updateSettings({ assistSteer: v })} />
+        </>
+      )}
       <Toggle label="Free look on at the snap" help={`Free look (${codeLabel(s.keybinds.freeLook[0])}, or LOOK on a phone): your hips turn to where you run while the view stays where you look. Off: press ${codeLabel(s.keybinds.freeLook[0])} during the play to turn it on.`}
         value={s.freeLookAtSnap} onChange={(v) => updateSettings({ freeLookAtSnap: v })} />
       <Toggle label="Show coverage on the field" help="On defense: every zone and every man assignment drawn on the grass."

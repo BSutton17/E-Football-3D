@@ -63,6 +63,10 @@ export class InputManager {
   touchSprint = false
   /** Phone assists on (D91, assist.ts): set by GameScreen when touch controls show and the setting is on. */
   assist = false
+  /** Which assists are on (D95, each its own setting); they act only while `assist` is on. */
+  assistLook = true
+  assistCatchSpot = true
+  assistSteer = true
   /** When the player last turned the view himself (the assist stands back for a moment after). */
   lastManualLook = -1e9
   /** The assist's heading for the stick (run to the catch spot), over everything else, this frame. */

@@ -2654,3 +2654,82 @@ The user, 2026-12-13:
 **Seen, not fixed (already there before this change):**
 - On a 667×300 phone the pre-snap play card in the top right covers HIKE.
 - The pre-snap tip text runs under the power bar.
+
+## D95: Fewer toasts; down by contact; phone assists on kicks, each its own switch; a stronger rush and a slower pocket
+
+The user: "There's also a lot of clutter on the screen with the event queue. You don't have to say
+every thing that happened. Mostly just who caught the ball, and the result of the play. / In the NFL
+you aren't downed until someone touches you / Look assist should not apply on punts. And also the move
+assist should kick in on mobile for punts when returning. All mobile assists should be able to be turned
+off in settings / Pass rushing in this game is too weak, the qb is able to run around too easily and
+there is little pressure / It should also be harder to move in the pocket as qb ... slower"
+
+**1. Toasts (`eventText` in `GameScreen.tsx`).**
+- **Kept:**
+  - the catch ("Caught it!" or "Caught by #N Name"), interceptions and touchdowns;
+  - turnovers, safeties, non-touchdown scores and a penalty's result;
+  - a kick's result (touchback, return to the N, fair catch, out of bounds, downed, blocked);
+  - a missed kick or try, overtime, final;
+  - messages addressed to you: the QB's answer to your call, jams, keep-in, a sub.
+- **Dropped:** deflections, broken tackles, "First down" (the banner says it), the whistle reason (the
+  banner shows the result), the mid-play "FLAG", timeouts, hard counts, the play clock, the 1-minute
+  warning, quarter ends (they have their own screen), and decision titles (they have their own panel).
+
+**2. Down by contact (`whistles` in `live.ts`).**
+- A carrier on the ground was down at once, so a dive ended the play untouched.
+- **Now:** a tackle is contact (`play.downBy`). A carrier who goes to ground without one (a dive)
+  slides, gets up after his 0.9 s and runs on, unless an opponent touches him (within `DOWN_TOUCH`,
+  1.1 yd) while he's down.
+- Down by contact, he stays down through the whistle and stops where he was touched. The toucher gets
+  the tackle; the reason reads "down by contact".
+- A dive into the end zone is still a touchdown, and the kneel-down still ends the play.
+
+**3. Phone assists on kicks, each with its own switch.**
+- **Kicks:** no look assist on a punt or kickoff (the returner's view and a gunner's view stay their
+  own). The returner's stick runs him to where the kick comes down, from any distance.
+- I took "punts" to mean kickoffs too: the returner's job is the same, and a camera that swings up to
+  follow a high kick is just as disorienting on either.
+- **Settings:** "Phone assists" is now the master switch. Under it, each assist has its own
+  (`assistLook`, `assistCatchSpot`, `assistSteer`):
+  - Look assist;
+  - Run to the catch;
+  - Steer with the stick.
+- Auto hands already had its own switch.
+
+**4. The pass rush and the pocket.**
+- **Rush (`PASS_RUSH` in `engage.ts`):**
+  - shed rates go from 0.42 to 0.62 (linemen) and from 0.32 to 0.45 (others);
+  - the pocket push goes from 0.8 to 1.2 and from 0.55 to 0.8.
+- **Pocket (`POCKET` in `live.ts`):** a QB holding the ball behind the line before a throw moves at
+  0.62 of his speed inside the tackle box and 0.9 outside it. The slowdown blends in from 0.6 to
+  1.2 s after the snap, so the drop itself is at full speed. Past the line he's a runner at full
+  speed.
+- The tackle box is now one constant, `TACKLE_BOX_HALF` (5.2 yd), shared with the defense's
+  scramble check, so "left the pocket" means the same thing to both.
+- **Measured:**
+
+  | | Before | After |
+  |---|---|---|
+  | Human QB scrambling side to side, median time to the whistle | 8.9 s | 5.0 s |
+  | Same, sacked | 7 of 28 | 18 of 31 |
+  | Human QB standing still, median time to the sack | 4.9 s | 4.4 s |
+  | Computer vs computer sacks per dropback (800 plays) | 4.9% | 6.7% |
+  | Computer vs computer time to throw | 2.67 s | 2.54 s |
+
+  The NFL is about 6–7% sacks.
+
+**Rejected:**
+- **A flat speed cut for the QB at all times.** He'd also be slower scrambling past the line and on
+  designed runs.
+- **Slowing the drop.** It would wreck the timing of every pass play.
+- **A bigger tackle radius for rushers.** That changes the physics instead of the rush winning more
+  often.
+
+**Tests changed:**
+- `scramble.test.ts`: the rollout now rolls until he's outside the box, not for a fixed 1.1 s (the
+  slower QB didn't get out). It also uses more seeds, since some rollouts are sacked now.
+- `tackle-down.test.ts`: a down-by-contact toucher doesn't lie on the runner. The slide is measured
+  against the on-field spot. That clamp is an old sideline quirk the new play sequence happened to
+  hit.
+- `afterplay.test.ts`: huddle share 0.7 → 0.65. Players from deep routes are still walking back when
+  it samples, and one player of 21 crossed the line.

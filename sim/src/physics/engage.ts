@@ -13,6 +13,11 @@ import type { GameState, Player, TeamId } from '../types'
  */
 export const HOLD_CHANCE = { pass: 0.0175, run: 0.01 }
 
+/** Pass-rush strength (D95, the user: "Pass rushing in this game is too weak, the QB is able to run
+ *  around too easily and there is little pressure"): shed rates (per s, for an even match) and how fast
+ *  the rush walks the pocket back. Was 0.42 / 0.32 and 0.8 / 0.55. */
+export const PASS_RUSH = { shedDL: 0.62, shed: 0.45, pushDL: 1.2, push: 0.8 }
+
 export const ENGAGE_DIST = 1.0
 /** How far a human's block click reaches (yd), to a man roughly in front of him (D50). */
 export const HUMAN_BLOCK_REACH = 1.7
@@ -184,7 +189,7 @@ export function updateBlocks(s: GameState, dt: number, rng: RngState, humanMove:
     const setup = pass ? clamp((b.engageT - 0.35) / 1.2, 0, 1) * 1.4 : clamp((b.engageT - 0.2) / 0.8, 0, 1) * 1.25
     // Defensive linemen are pass-rush specialists: they win more often than a linebacker or DB would.
     const dl = d.pos === 'DE' || d.pos === 'DT'
-    let lambda = (pass ? (dl ? 0.42 : 0.32) : 0.28) * edge * edge * setup
+    let lambda = (pass ? (dl ? PASS_RUSH.shedDL : PASS_RUSH.shed) : 0.28) * edge * edge * setup
     if (carrier && carrier.team === b.team && hypot2(carrier.x - d.x, carrier.z - d.z) < 2.2) lambda *= 1.7
     if (help) lambda *= 0.5
     // A human rusher wins with moves, not by waiting: each try has a chance from his ratings, then a
@@ -237,7 +242,7 @@ export function updateBlocks(s: GameState, dt: number, rng: RngState, humanMove:
     const ux = want > 0.1 ? d.ai.dvx / want : 0
     const uz = want > 0.1 ? d.ai.dvz / want : 0
     // Pass: the rush gains slowly (the pocket shrinks). Run: blockers have the first step and drive.
-    const push = clamp((edge - 1) * 3 + (pass ? (dl ? 0.8 : 0.55) : -0.5), -1.6, 2.2)
+    const push = clamp((edge - 1) * 3 + (pass ? (dl ? PASS_RUSH.pushDL : PASS_RUSH.push) : -0.5), -1.6, 2.2)
     // The blocker steers the fight sideways (run blocks wash defenders out of the hole).
     const bwx = b.ai.dvx
     const bwz = b.ai.dvz

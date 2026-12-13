@@ -86,10 +86,13 @@ export function thinkDefender(s: GameState, d: Player): void {
  * The QB has left the pocket with the ball (D72): outside the tackle box, or stepping up hard toward
  * the line. Each defender sees it after his own reaction time (eyes on the QB see it sooner).
  */
+/** Half the width of the tackle box (yd from the ball's spot): outside it a QB has left the pocket. */
+export const TACKLE_BOX_HALF = 5.2
+
 export function scrambling(s: GameState, qb: Player): boolean {
   const play = s.play!
   if (play.passThrown || play.handedOff || sinceSnap(s) < 0.8) return false
-  const outside = Math.abs(qb.x - s.sit.ballX) > 5.2
+  const outside = Math.abs(qb.x - s.sit.ballX) > TACKLE_BOX_HALF
   const depth = (qb.z - play.losZ) * play.dir
   const up = depth > -3 && qb.vz * play.dir > 3
   return (outside && hypot2(qb.vx, qb.vz) > 2.5) || up

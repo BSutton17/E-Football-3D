@@ -2,7 +2,7 @@
 // don't glide on while down (D60: the pile slides to the spot together, the tackler on the runner),
 // and the ball stays with the man who had it (it used to hang in the air).
 import { describe, expect, it } from 'vitest'
-import { DT } from '../src/constants'
+import { DT, FIELD } from '../src/constants'
 import { hypot2 } from '../src/math'
 
 describe('D57: down after the whistle', () => {
@@ -12,7 +12,7 @@ describe('D57: down after the whistle', () => {
     let carried = 0
     for (const seed of [3, 11]) {
       const s = newGame({ seed, human: null, quarterSeconds: 300 })
-      let watch: { carrier: number; tackler: number; t: number; slide: number; x: number; z: number; gap: number } | null = null
+      let watch: { carrier: number; tackler: number; t: number; slide: number; x: number; z: number; gap: number; touch: boolean } | null = null
       for (let i = 0; i < 60 * 60 * 25 && !s.over; i++) {
         if (s.decision) submitDecision(s, s.decision.options[0]!.id)
         const wasLive = s.phase === 'live'
@@ -23,18 +23,20 @@ describe('D57: down after the whistle', () => {
           const d = s.players[play.tackler!]
           tackles++
           expect(c.downT).toBeGreaterThan(1.8)
-          expect(d.downT).toBeGreaterThan(1.8)
+          // (D95: a runner who went down untouched is down when someone touches him; that man stays up.)
+          if (!play.reason.includes('down by contact')) expect(d.downT).toBeGreaterThan(1.8)
           // The spot is where his slide ends (the pile moves as one, D60).
-          watch = { carrier: c.id, tackler: d.id, t: 0, slide: 0, x: play.endX ?? c.x, z: play.endZ ?? c.z, gap: 0 }
+          watch = { carrier: c.id, tackler: d.id, t: 0, slide: 0, x: play.endX ?? c.x, z: play.endZ ?? c.z, gap: 0, touch: play.reason.includes('down by contact') }
         }
         if (watch && s.phase === 'dead') {
           watch.t += DT
           const c = s.players[watch.carrier]
           // (Only while he's down: once up he walks to the huddle, D68.)
-          if (c.downT > 0) watch.slide = hypot2(c.x - watch.x, c.z - watch.z)
+          // (The spot is kept on the field; a body can lie just out of bounds.)
+          if (c.downT > 0) watch.slide = hypot2(Math.min(Math.max(c.x, 0), FIELD.WIDTH) - watch.x, c.z - watch.z)
           // Once the slide is done, the tackler lies on him (not yards behind), until they get up and
           // walk off (D68).
-          if (watch.t > 0.8 && c.downT > 0 && s.players[watch.tackler].downT > 0) watch.gap = Math.max(watch.gap, hypot2(s.players[watch.tackler].x - c.x, s.players[watch.tackler].z - c.z))
+          if (!watch.touch && watch.t > 0.8 && c.downT > 0 && s.players[watch.tackler].downT > 0) watch.gap = Math.max(watch.gap, hypot2(s.players[watch.tackler].x - c.x, s.players[watch.tackler].z - c.z))
           if (s.ball.state === 'held' && s.ball.carrier === c.id) {
             carried++
             // The ball is with him: it comes down with him, onto the turf by his chest.

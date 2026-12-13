@@ -43,6 +43,7 @@ describe('phone assists', () => {
     s.humanId = me.id
     input.enabled = true
     input.assist = true
+    input.assistLook = input.assistCatchSpot = input.assistSteer = true
     input.lastManualLook = -1e9
     // Looking straight downfield, away from the QB behind him.
     input.yaw = s.play!.dir === 1 ? 0 : Math.PI
@@ -99,5 +100,37 @@ describe('phone assists', () => {
     input.yaw = Math.atan2(-(rb.x - d.x), -(rb.z - d.z)) // looking away
     frames(s, 90, d)
     expect(looksAt(d, rb.x, rb.y + 1, rb.z, 0.9)).toBe(true)
+  })
+
+  // D95: no look assist on kicks; the returner's stick runs him under the kick (from any distance).
+  it('on a punt: the returner keeps his own view, forward runs him under it', () => {
+    s.play!.special = 'punt'
+    me.ai.tag = 'RET'
+    passTo(s, me, 30, 3, -1)
+    const yaw = input.yaw
+    frames(s, 30, me)
+    expect(input.yaw).toBe(yaw)
+    const arr = predictArrival(s.ball)!
+    expect(input.assistMoveYaw).not.toBeNull()
+    expect(Math.abs(input.assistMoveYaw! - Math.atan2(arr.x - me.x, arr.z - me.z))).toBeLessThan(1e-6)
+    // Nobody else is steered: the kicking team's player keeps his stick.
+    const d = s.players.find((p) => p.onField && p.team !== me.team && p.pos === 'LB')!
+    s.humanId = d.id
+    frames(s, 5, d)
+    expect(input.assistMoveYaw).toBeNull()
+  })
+
+  it('each assist turns off on its own', () => {
+    input.assistLook = false
+    passTo(s, me, 3)
+    const yaw = input.yaw
+    frames(s, 30, me)
+    expect(input.yaw).toBe(yaw)
+    expect(input.assistMoveYaw).not.toBeNull()
+    input.assistLook = true
+    input.assistCatchSpot = false
+    frames(s, 30, me)
+    expect(input.yaw).not.toBe(yaw)
+    expect(input.assistMoveYaw).toBeNull()
   })
 })

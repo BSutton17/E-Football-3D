@@ -169,6 +169,8 @@ export interface Player {
   moveCd: number
   /** Seconds left lying on the ground (tackled, dove, stumbled). 0 = on his feet. */
   downT: number
+  /** Speed multiplier for a passer holding the ball in the pocket (D95; 1 otherwise), set each tick. */
+  pocketSlow?: number
   /** Which way he went down: 1 forward (face down), −1 back (on his back). */
   fall: number
   /** How he went down (D80), for the animation: a plain fall, a big hit, rolled to the side, spun down,
@@ -302,6 +304,9 @@ export interface PlayState {
   /** Tacklers who have hit the carrier recently (break chances fall with each, BREAK_BASE), and when. */
   tacklers: number
   lastHitT: number
+  /** The player a tackle put on the ground (D95): only he is down by contact. A carrier who goes to
+   *  ground untouched (a dive) is not down until an opponent touches him. */
+  downBy?: number
   /** The QB pulled it down and ran (counts as a rush). */
   scramble: boolean
   /** Seed for this play's perception noise (the QB's misreads), drawn once at line-up. */

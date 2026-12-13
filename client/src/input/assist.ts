@@ -9,6 +9,8 @@
 //     never for a pass to someone else: until then you run where you please (user, 2026-12-12).
 //   • Carrier steering: with the ball in your hands, pushing the stick sideways also turns the view
 //     (one thumb runs and steers).
+// D95 (the user): no look assist on kicks; instead a returner's stick runs him under the kick. Each
+// assist has its own setting (assistLook, assistCatchSpot, assistSteer) under "Phone assists".
 // Whenever the player drags the view himself, the assist stands back for a moment. It only moves the
 // camera and the stick's heading, the same input a player could give himself, so it works online too.
 import { predictArrival, type GameState } from '@efb/sim'
@@ -41,6 +43,12 @@ function turnToward(x: number, y: number, z: number, from: { x: number; y: numbe
   input.pitch += (pitch - input.pitch) * k
 }
 
+/** Is this play a kick (punt, kickoff, onside)? Field goals and tries aren't returned. */
+function isKick(s: GameState): boolean {
+  const sp = s.play?.special
+  return sp === 'punt' || sp === 'kickoff' || sp === 'onside'
+}
+
 /** Run once a frame (CameraRig) before the view is drawn. */
 export function assistView(s: GameState, dt: number): void {
   input.assistMoveYaw = null
@@ -53,27 +61,30 @@ export function assistView(s: GameState, dt: number): void {
   const hasBall = ball.state === 'held' && ball.carrier === me.id
 
   if (ball.state === 'air') {
-    // Catch-spot steering, only for a pass thrown to me that comes down near me.
-    const arr = ball.intended === me.id && ball.thrower !== me.id ? predictArrival(ball) : null
-    if (arr && Math.hypot(arr.x - me.x, arr.z - me.z) < CATCH_SPOT_RANGE) {
+    // A kick (D95): no look assist (the returner keeps his own view), but the returner's stick runs him
+    // to where it comes down. A pass: catch-spot steering only when it's thrown to me.
+    const kick = isKick(s)
+    const mine = kick ? me.ai.tag === 'RET' : ball.intended === me.id && ball.thrower !== me.id
+    const arr = mine && input.assistCatchSpot ? predictArrival(ball) : null
+    if (arr && (kick || Math.hypot(arr.x - me.x, arr.z - me.z) < CATCH_SPOT_RANGE)) {
       input.assistMoveYaw = Math.atan2(arr.x - me.x, arr.z - me.z)
-      input.assistNote = 'Ball in the air: push forward to run under it'
+      input.assistNote = kick ? 'Kick in the air: push forward to get under it' : 'Ball in the air: push forward to run under it'
     }
-    if (!handsOff) turnToward(ball.x, ball.y, ball.z, me, BALL_RATE, dt)
+    if (!kick && input.assistLook && !handsOff) turnToward(ball.x, ball.y, ball.z, me, BALL_RATE, dt)
     return
   }
   if (hasBall) {
     // A QB in the pocket aims for himself; a runner steers with the stick.
     const play = s.play
     const inPocket = me.ai.tag === 'QB' && !!play && !play.passThrown && (me.z - play.losZ) * play.dir <= 0
-    if (!inPocket && Math.abs(input.stickX) > 0.2 && !handsOff) {
+    if (input.assistSteer && !inPocket && Math.abs(input.stickX) > 0.2 && !handsOff) {
       input.yaw -= input.stickX * STEER_RATE * dt
       input.pitch += (-0.08 - input.pitch) * (1 - Math.exp(-3 * dt))
     }
     return
   }
   // On defense: follow the ball carrier once he's a runner (not the QB in the pocket).
-  if (ball.state === 'held' && me.team !== s.sit.possession && !handsOff) {
+  if (input.assistLook && !isKick(s) && ball.state === 'held' && me.team !== s.sit.possession && !handsOff) {
     const c = s.players[ball.carrier]
     const play = s.play
     if (!c || !play) return

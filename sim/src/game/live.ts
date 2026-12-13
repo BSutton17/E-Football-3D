@@ -20,7 +20,7 @@ import { neutralInput } from '../types'
 import type { Inputs } from '../step'
 import { thinkCarrier } from '../ai/carrier'
 import { carrierOf, sinceSnap, stand, steerTo } from '../ai/common'
-import { thinkDefender } from '../ai/defense'
+import { TACKLE_BOX_HALF, thinkDefender } from '../ai/defense'
 import { catchPoint, thinkPassPro, thinkRoute, thinkRunBlock, thinkRunnerPreHandoff, thinkScreenBlock } from '../ai/offense'
 import { lookAtRead, planThrow, pressureOn, rushArrival, thinkQb, throwWindup, type ThrowPlan } from '../ai/qb'
 import { FORMATIONS } from '../plays/formations'
@@ -527,6 +527,7 @@ export function tackles(s: GameState, inputs: Inputs, rng: RngState): void {
     // Down they go, and they stay down through the whistle (D57): the runner, the tackler on top of
     // him, and anyone arriving to finish the pile. They get up near the end of the dead time.
     c.downT = Math.max(c.downT, TACKLE_DOWN.carrier)
+    play.downBy = c.id
     d.downT = Math.max(d.downT, TACKLE_DOWN.tackler)
     d.yaw = Math.atan2(c.x - d.x, c.z - d.z)
     d.fall = 1
@@ -637,6 +638,7 @@ export function endPlay(s: GameState, result: NonNullable<GameState['play']>['re
   const play = s.play!
   if (play.result) return
   play.result = result
+  for (const p of s.players) p.pocketSlow = 1
   play.endZ = z
   play.endX = x
   play.reason = reason
@@ -656,7 +658,55 @@ export function whistles(s: GameState): void {
   const dir = offense ? play.dir : (-play.dir as 1 | -1)
   if (relYard(c.z, dir) >= 100 && !out) return endPlay(s, 'td', c.z, c.x, 'Touchdown!')
   if (out) return endByCarrier(s, c, 'outOfBounds', null)
-  if (c.downT > 0) return endByCarrier(s, c, 'tackle', null)
+  // NFL rule (D95): a runner is down when he's on the ground AND an opponent has touched him. A tackle
+  // is contact; a carrier who dives or falls untouched gets up and runs on unless someone touches him
+  // while he's down.
+  if (c.downT > 0) {
+    if (play.downBy === c.id) return endByCarrier(s, c, 'tackle', null)
+    const toucher = touchingFoe(s, c)
+    if (toucher) {
+      // He stays down through the whistle like a tackled man; the man who touched him gets the tackle.
+      c.downT = Math.max(c.downT, TACKLE_DOWN.carrier)
+      c.vx = c.vz = c.slideX = c.slideZ = 0
+      endByCarrier(s, c, 'tackle', toucher)
+      if (s.play?.result === 'tackle') s.play.reason = `${tagOf(c)} down by contact (${tagOf(toucher)})`
+      return
+    }
+  }
+}
+
+/**
+ * A passer in the pocket (D95, the user: "It should also be harder to move in the pocket as QB...
+ * slower"): a QB holding the ball behind the line before he throws moves at a fraction of his speed,
+ * ball up and eyes downfield, in traffic. Inside the tackle box the most; outside it (he's escaped
+ * wide) less; past the line he's a runner at full speed.
+ */
+export const POCKET = { box: 0.62, wide: 0.9, rampFrom: 0.6, rampTo: 1.2 }
+
+function pocketPace(s: GameState): void {
+  const play = s.play!
+  const c = s.ball.state === 'held' ? s.players[s.ball.carrier] : null
+  for (const p of s.players) {
+    if (p !== c || (play.special && play.special !== 'two') || play.passThrown || p.ai.tag !== 'QB' || (p.z - play.losZ) * play.dir > 0) {
+      p.pocketSlow = 1
+      continue
+    }
+    // The drop itself is at speed; the pocket slows him from the end of it (blended in over ~0.6 s).
+    const k = clamp((sinceSnap(s) - POCKET.rampFrom) / (POCKET.rampTo - POCKET.rampFrom), 0, 1)
+    const slow = Math.abs(p.x - s.sit.ballX) <= TACKLE_BOX_HALF ? POCKET.box : POCKET.wide
+    p.pocketSlow = 1 + (slow - 1) * k
+  }
+}
+
+/** How close (yd, centre to centre) an opponent must be to touch a runner on the ground. */
+export const DOWN_TOUCH = 1.1
+
+function touchingFoe(s: GameState, c: Player): Player | null {
+  for (const o of s.players) {
+    if (!o.onField || o.team === c.team) continue
+    if ((o.x - c.x) ** 2 + (o.z - c.z) ** 2 <= DOWN_TOUCH * DOWN_TOUCH) return o
+  }
+  return null
 }
 
 // ── The tick ─────────────────────────────────────────────────────────────────────────────────────
@@ -665,6 +715,7 @@ export function stepLive(s: GameState, inputs: Inputs, dt: number): void {
   const rng = s.rng
   const play = s.play!
   for (const p of s.players) if (p.onField) tickMoves(p, dt)
+  pocketPace(s)
   // Brains / humans.
   for (const p of s.players) {
     if (!p.onField || p.downT > 0) continue

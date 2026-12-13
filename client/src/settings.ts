@@ -91,6 +91,13 @@ export interface Settings {
   /** Phones (D91): the view follows the ball in the air and the ball carrier, forward runs to the catch
    *  spot, and the stick steers a ball carrier's view. Only with the touch controls showing. */
   phoneAssist: boolean
+  /** Each phone assist on its own (D95; all need phoneAssist on): the view turns to a pass in the air
+   *  and to the ball carrier on defense. Never on a kick. */
+  assistLook: boolean
+  /** Forward on the stick runs to where a pass thrown to you, or a kick you're returning, comes down. */
+  assistCatchSpot: boolean
+  /** With the ball in your hands, pushing the stick sideways also turns the view. */
+  assistSteer: boolean
   quarterMinutes: number
   /** On-screen touch controls: auto (phones and tablets without a mouse), always, or never. */
   touchControls: 'auto' | 'on' | 'off'
@@ -125,6 +132,9 @@ export const DEFAULT_SETTINGS: Settings = {
   routeAid: true,
   autoHands: true,
   phoneAssist: true,
+  assistLook: true,
+  assistCatchSpot: true,
+  assistSteer: true,
   quarterMinutes: 5,
   touchControls: 'auto',
   freeLookAtSnap: false,

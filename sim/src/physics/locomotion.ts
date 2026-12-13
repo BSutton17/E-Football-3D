@@ -22,7 +22,7 @@ export function fatigueMult(stamina: number): number {
 
 /** The fastest this player can run right now. */
 export function maxSpeed(p: Player, sprint: boolean): number {
-  return topSpeed(p.r.speed) * fatigueMult(p.stamina) * (sprint ? 1 : JOG_FRACTION)
+  return topSpeed(p.r.speed) * fatigueMult(p.stamina) * (sprint ? 1 : JOG_FRACTION) * (p.pocketSlow ?? 1)
 }
 
 export function isDown(p: Player): boolean {

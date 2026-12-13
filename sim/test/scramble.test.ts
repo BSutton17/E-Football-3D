@@ -15,7 +15,8 @@ describe('scramble', () => {
   it('zone defenders close on a QB who rolls out and runs, and he gains a few yards, not a dozen', { timeout: 120000 }, () => {
     const gains: number[] = []
     const nearest: number[] = []
-    for (const seed of [1, 5, 7, 8]) {
+    // D95: more seeds, since the stronger rush sacks some rollouts before he gets out.
+    for (const seed of [1, 2, 3, 5, 7, 8, 9, 10]) {
       const s = newGame({ seed, human: { team: 0, offPos: 'QB', defPos: 'LB' }, quarterSeconds: 300 })
       s.firstPossession = 0
       until(s, () => s.phase === 'huddle' && s.awaitingCall === 'offense')
@@ -29,9 +30,12 @@ describe('scramble', () => {
       const zone = s.players.filter((p) => p.onField && p.team !== qb.team && p.ai.role === 'zone')
       let t = 0
       let atLos = -1
-      // Drop, roll right out of the pocket, then turn it up the field.
+      // Drop, roll right out of the pocket, then turn it up the field. (D95: in the slower pocket the roll
+      // takes longer, so he rolls until he's outside the tackle box, not for a fixed time.)
+      let out = false
       while (s.phase === 'live' && t < 10) {
-        const mv = t < 0.5 ? { moveX: 0, moveZ: -dir } : t < 1.6 ? { moveX: 1, moveZ: 0 } : { moveX: 0.25, moveZ: dir }
+        if (t > 0.5 && Math.abs(qb.x - s.sit.ballX) > 7) out = true
+        const mv = t < 0.5 ? { moveX: 0, moveZ: -dir } : !out && t < 2.6 ? { moveX: 1, moveZ: 0 } : { moveX: 0.25, moveZ: dir }
         step(s, { [qb.id]: { ...neutralInput(qb.lookYaw), ...mv, sprint: t > 0.5 } }, DT)
         t += DT
         if (atLos < 0 && (qb.z - los) * dir > 0) atLos = Math.min(...zone.map((d) => hypot2(d.x - qb.x, d.z - qb.z)))

@@ -32,6 +32,17 @@ function ballOn(s: GameState) {
   return y === 50 ? '50' : y < 50 ? `OWN ${y}` : `OPP ${100 - y}`
 }
 
+/** Results worth a toast when nobody in particular is told (D95): a kick's outcome, a missed kick or
+ *  try, overtime, the end of the game. Everything else of that kind (hard counts, the play clock, the
+ *  two-minute warning, quarter ends with their own screen) stays off the screen. */
+const RESULT_MESSAGE = /^(Return to the|Touchback|Punt out of bounds|Kick (short|out of bounds)|Fair catch at|Punt downed|Blocked kick|BLOCKED|Two-point try fails|Overtime|Final)|NO GOOD/
+
+/**
+ * What a toast says (D95, the user: "You don't have to say every thing that happened. Mostly just who
+ * caught the ball, and the result of the play."): the catch, an interception, a touchdown, a turnover,
+ * a score, a penalty's result, a kick's result, and answers to your own actions (a call for the ball,
+ * a jam, keeping a back in, being subbed). Gains, sacks and first downs are on the result banner.
+ */
 function eventText(s: GameState, e: GameEvent): { text: string; big: boolean } | null {
   const me = s.humanId
   const who = (id: number) => (id >= 0 ? tagOf(s.players[id]) : '')
@@ -42,25 +53,20 @@ function eventText(s: GameState, e: GameEvent): { text: string; big: boolean } |
       return { text: `Intercepted by ${who(e.a)}!`, big: true }
     case 'catch':
       return { text: e.a === me ? 'Caught it!' : `Caught by ${who(e.a)}`, big: false }
-    case 'deflect':
-      return e.text === 'swatted' ? { text: `Knocked away by ${who(e.a)}`, big: false } : e.text === 'tipped' ? { text: 'Tipped!', big: false } : null
-    case 'brokenTackle':
-      return { text: e.a === me ? 'Broke a tackle!' : `${who(e.a)} breaks a tackle`, big: false }
-    case 'firstDown':
     case 'turnover':
-    case 'sub':
-    case 'message':
+      // An interception already has its own toast.
+      return e.text === 'Interception' ? null : { text: e.text, big: true }
     case 'safety':
-      return { text: e.text, big: e.kind === 'turnover' || e.kind === 'safety' }
-    case 'whistle':
-      return { text: e.text, big: false }
+      return { text: e.text, big: true }
+    case 'message':
+    case 'sub':
+      if (me >= 0 && e.a === me) return { text: e.text, big: false }
+      return RESULT_MESSAGE.test(e.text) ? { text: e.text, big: false } : null
     case 'score':
       // The touchdown itself is announced by its 'td' event.
       return e.text.includes('ouchdown') ? null : { text: e.text, big: true }
-    case 'timeout':
-      return { text: e.text, big: false }
     case 'penalty':
-      return { text: e.text === 'FLAG' ? 'FLAG on the play' : e.text, big: e.text !== 'FLAG' }
+      return e.text === 'FLAG' ? null : { text: e.text, big: true }
     default:
       return null
   }
@@ -460,6 +466,9 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   input.moveYaw = routing && input.freeLookOn ? input.freeLookYaw : null
   // Phone assists (D91): the view follows the ball and the carrier, forward runs to the catch spot.
   input.assist = touch && settings.phoneAssist
+  input.assistLook = settings.assistLook
+  input.assistCatchSpot = settings.assistCatchSpot
+  input.assistSteer = settings.assistSteer
   const freeLooking = routing && input.freeLookOn
   // The human QB before the snap: a single hike waits a moment in case it's a double-tap hard count.
   input.hikeGate = s.phase === 'presnap' && !!me && me.ai.tag === 'QB' && me.team === s.sit.possession && !s.play?.special

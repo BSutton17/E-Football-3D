@@ -62,6 +62,50 @@ Ticked when it's built and verified, with its decision number.
 - [x] Corner: more man calls, the QB throws at you more: D94
 - [x] The computer QB never refuses a throw as out of range, only when it's covered: D94
 - [x] Miami's stadium: one canopy ring over the bowl: D94
+- [x] Fewer toasts (the catch and the result); not down until touched; no look assist on kicks, the
+      returner's stick runs him under the kick; a switch for each phone assist; a stronger rush and a
+      slower QB in the pocket: D95
+
+## 2026-12-13: fewer toasts, down by contact, phone assists on kicks, a stronger rush (D95)
+
+**What was built:**
+- **Toasts.** Only the catch, interceptions, touchdowns, turnovers, scores, a penalty's result, a
+  kick's result and messages meant for you. The result banner covers the rest.
+- **Down by contact.** A runner who dives or falls untouched gets up and keeps going. He's down only
+  when an opponent touches him on the ground.
+- **Phone assists.**
+  - No look assist on punts and kickoffs. The returner's stick runs him under the kick instead.
+  - Settings → Gameplay has a switch for each assist (look, run to the catch, steer) under the
+    "Phone assists" master switch.
+- **Pass rush.** Rushers shed blocks about 45% more often and push the pocket back faster.
+- **Pocket.** A QB holding the ball behind the line, once his drop is done, moves at 62% speed inside
+  the tackle box and 90% outside it.
+- **Results:**
+  - A human QB running side to side used to last a median 8.9 s and was sacked 7 times in 28. Now it's
+    5.0 s and 18 times in 31.
+  - Computer vs computer, sacks went from 4.9% to 6.7% of dropbacks.
+
+**How it was checked:**
+- All three type checks pass.
+- 229 tests passed in 45 files. The new ones:
+  - `down-by-contact.test.ts`;
+  - `pocket.test.ts` (the QB is slowed, and the rush gets to a scrambler within a 7 s median);
+  - two more in `assist.test.ts` (a punt, and each switch on its own).
+- Three older tests were adjusted. D95 says what and why.
+- The build passes.
+- Screenshots looked at, at 1280×720 and 844×390 (touch):
+  - Settings → Gameplay with the new switches;
+  - a game as a receiver, just after the catch (one toast: "Caught it!") and at the whistle (the
+    catch toast plus the GAIN OF 14 banner).
+
+**Not done / limits:**
+- I didn't play a punt return by hand in the browser. The kick assist is covered by the unit test
+  only.
+- I didn't play a down-by-contact dive in the browser. It's covered by the unit test, and it happened
+  in computer games (`tackle-down.test.ts` hit one).
+- The rush numbers are tuned against computer games and a scripted human QB, not a real player.
+- Earlier known issues remain: on a 667×300 phone the play card covers HIKE, and the pre-snap tip runs
+  under the power bar.
 
 ## 2026-12-13: phone play cards and power bar, a human corner, throw range, Miami (D94)
 
