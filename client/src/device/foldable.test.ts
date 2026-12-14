@@ -1,6 +1,6 @@
 // D100: telling an iPhone Duo, folded or not, from what Safari gives a page.
 import { describe, expect, it } from 'vitest'
-import { foldState, type DeviceInfo } from './foldable'
+import { foldState, remember, type DeviceInfo } from './foldable'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'
 const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15'
@@ -14,22 +14,38 @@ function dev(ua: string, pxW: number, pxH: number, dpr: number, view?: [number, 
   return { ua, screenW: w, screenH: h, dpr, viewW: vw, viewH: vh }
 }
 
-describe('iPhone Duo detection (D100)', () => {
-  // Apple's figures: inner 1878 × 2670, outer 1398 × 2034. The scale Safari uses isn't published: try 3× and 2×.
+describe('iPhone Duo detection (D100, D101)', () => {
+  // The inner screen, measured from a real Duo's screenshot (D101): 2000 × 1407 px landscape. The scale
+  // Safari uses isn't published: try 3× and 2×. The outer screen's size is unknown, so try a few shapes.
+  const INNER: [number, number] = [1407, 2000]
   for (const dpr of [3, 2]) {
-    it(`unfolded and folded at ${dpr}×`, () => {
-      expect(foldState(dev(IPHONE, 1878, 2670, dpr))).toEqual({ duo: true, unfolded: true })
-      expect(foldState(dev(IPHONE, 1398, 2034, dpr))).toEqual({ duo: true, unfolded: false })
+    it(`the real unfolded screen plays at ${dpr}× (the D100 bug: it was called folded)`, () => {
+      expect(foldState(dev(IPHONE, ...INNER, dpr))).toEqual({ duo: true, unfolded: true })
+    })
+
+    it(`folded onto an ordinary-shaped outer screen at ${dpr}×, once the Duo has been seen`, () => {
+      const seen = remember(dev(IPHONE, ...INNER, dpr), {})
+      expect(seen.duo).toBe(true)
+      expect(foldState(dev(IPHONE, 1080, 2340, dpr), 'auto', seen)).toEqual({ duo: true, unfolded: false })
+      // Never seen unfolded on this device: an ordinary-shaped screen is just an iPhone, and plays.
+      expect(foldState(dev(IPHONE, 1080, 2340, dpr)).duo).toBe(false)
+    })
+
+    it(`folded onto a small squarish outer screen at ${dpr}×, even the first time`, () => {
+      expect(foldState(dev(IPHONE, 1000, 1450, dpr))).toEqual({ duo: true, unfolded: false })
     })
   }
 
-  it('folded while Safari still reports the inner screen: the page size gives it away', () => {
-    // Screen says inner (626 × 890 at 3×), but the page is the outer screen's (678 × 466 landscape).
-    expect(foldState(dev(IPHONE, 1878, 2670, 3, [678, 440])).unfolded).toBe(false)
+  it('folded while Safari still reports the inner screen: the page shrinking gives it away', () => {
+    const seen = remember(dev(IPHONE, ...INNER, 3), {})
+    // Screen still says inner (469 × 667 at 3×), but the page is much smaller.
+    expect(foldState(dev(IPHONE, ...INNER, 3, [400, 300]), 'auto', seen).unfolded).toBe(false)
   })
 
-  it('unfolded in portrait is still unfolded (the rotate screen handles the sideways part)', () => {
-    expect(foldState(dev(IPHONE, 1878, 2670, 3, [626, 800]))).toEqual({ duo: true, unfolded: true })
+  it('unfolded with toolbars, or in portrait, stays unfolded (the rotate screen handles the sideways part)', () => {
+    const seen = remember(dev(IPHONE, ...INNER, 3), {})
+    expect(foldState(dev(IPHONE, ...INNER, 3, [667, 400]), 'auto', seen).unfolded).toBe(true)
+    expect(foldState(dev(IPHONE, ...INNER, 3, [469, 560]), 'auto', seen).unfolded).toBe(true)
   })
 
   it('no other iPhone is taken for a Duo', () => {
@@ -47,9 +63,11 @@ describe('iPhone Duo detection (D100)', () => {
   })
 
   it('the setting overrides detection', () => {
-    expect(foldState(dev(IPHONE, 1398, 2034, 3), 'off')).toEqual({ duo: false, unfolded: true })
-    // "Yes" on a phone that isn't detected: a small screen counts as folded, a big one as unfolded.
+    expect(foldState(dev(IPHONE, 1000, 1450, 3), 'off')).toEqual({ duo: false, unfolded: true })
+    const seen = remember(dev(IPHONE, ...INNER, 3), {})
+    expect(foldState(dev(IPHONE, 1080, 2340, 3), 'off', seen)).toEqual({ duo: false, unfolded: true })
+    // "Yes" on a phone that isn't detected: an ordinary phone screen counts as folded, the Duo's inner as unfolded.
     expect(foldState(dev(IPHONE, 1179, 2556, 3), 'on')).toEqual({ duo: true, unfolded: false })
-    expect(foldState(dev(IPHONE, 1878, 2670, 3), 'on')).toEqual({ duo: true, unfolded: true })
+    expect(foldState(dev(IPHONE, ...INNER, 3), 'on')).toEqual({ duo: true, unfolded: true })
   })
 })

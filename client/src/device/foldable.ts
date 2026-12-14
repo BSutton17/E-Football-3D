@@ -1,21 +1,26 @@
-// iPhone Duo (D100): Apple's foldable. The game plays only on the big inner screen; folded, it asks you
-// to unfold. Safari gives a page no fold API and no model name (its user agent just says "iPhone"), so
-// the phone is recognised by its screens' shape:
-//   - inner (unfolded) 1878 × 2670 px, outer (folded) 1398 × 2034 px (Apple's spec sheet, Sept 2026):
-//     both about 1.42–1.46 long side to short side;
-//   - every other iPhone is 1.77 or longer (SE 1334/750, the rest about 2.17).
-// So an iPhone with a screen squarer than 1.65 is a Duo, and the screen's width in device pixels (CSS
-// pixels × devicePixelRatio, which doesn't depend on the scale Safari uses) says which screen is on.
-// The page's own size is checked too, in case Safari keeps reporting the inner screen after a fold.
+// iPhone Duo (D100, fixed in D101): Apple's foldable. The game plays only on the big inner screen; folded,
+// it asks you to unfold. Safari gives a page no fold API and no model name (its user agent just says
+// "iPhone"), so the phone is recognised by its screens:
+//   - the inner (unfolded) screen is 2000 × 1407 px: measured from a real Duo's screenshot (D101). The
+//     figures D100 took from search results (1878 × 2670) were wrong, and so may be the outer screen's,
+//     so nothing here depends on the outer screen's size;
+//   - the inner screen is about 1.42 long side to short side; every other iPhone is 1.77 or longer
+//     (SE 1334/750, the rest about 2.17). So an iPhone with a screen squarer than 1.65 is a Duo, and the
+//     device remembers that (the outer screen may be ordinary phone-shaped);
+//   - unfolded = the squarish screen, at least 1300 device pixels across its short side, and not clearly
+//     smaller than the biggest screen and page this device has shown (a fold may leave screen.width as it
+//     was, but the page shrinks).
 import { useEffect, useState } from 'react'
 
 export const DUO = {
-  /** Long side over short side: the Duo's screens are under this, other iPhones well over. */
+  /** Long side over short side: the Duo's inner screen is under this, other iPhones well over. */
   maxAspect: 1.65,
-  /** Short side in device pixels: the inner screen is 1878, the outer 1398. */
-  unfoldedMinPx: 1640,
-  /** The page's long side in CSS pixels: the inner screen in landscape is ~890 wide (at 3×), the outer ~678. */
-  unfoldedMinView: 760,
+  /** Short side in device pixels: the inner screen is 1407. */
+  unfoldedMinPx: 1300,
+  /** Unfolded only while the screen's short side is at least this share of the biggest seen... */
+  shrinkScreen: 0.85,
+  /** ...and the page's long side at least this share of the biggest seen (toolbars and turning cost some). */
+  shrinkView: 0.7,
 }
 
 export interface DeviceInfo {
@@ -34,19 +39,66 @@ export interface FoldState {
   unfolded: boolean
 }
 
+/** What this device has shown before (kept in localStorage). */
+export interface Seen {
+  duo?: boolean
+  /** Biggest screen short side, in device pixels, seen while squarish. */
+  maxShortPx?: number
+  /** Biggest page long side, in device pixels, seen while squarish. */
+  maxViewPx?: number
+}
+
 export type FoldSetting = 'auto' | 'on' | 'off'
 
-/** Detection, from what Safari tells a page. `setting` 'on' treats any device as a Duo, 'off' none. */
-export function foldState(d: DeviceInfo, setting: FoldSetting = 'auto'): FoldState {
-  const iphone = /iPhone/.test(d.ua)
+function measure(d: DeviceInfo) {
+  const dpr = d.dpr || 1
   const long = Math.max(d.screenW, d.screenH)
   const short = Math.min(d.screenW, d.screenH)
-  const squarish = short > 0 && long / short < DUO.maxAspect
-  const duo = setting === 'on' || (setting === 'auto' && iphone && squarish)
+  return {
+    iphone: /iPhone/.test(d.ua),
+    squarish: short > 0 && long / short < DUO.maxAspect,
+    shortPx: short * dpr,
+    viewPx: Math.max(d.viewW, d.viewH) * dpr,
+  }
+}
+
+/** What to remember after seeing `d`. */
+export function remember(d: DeviceInfo, seen: Seen): Seen {
+  const m = measure(d)
+  if (!m.iphone || !m.squarish) return seen
+  return {
+    duo: true,
+    maxShortPx: Math.max(seen.maxShortPx ?? 0, m.shortPx),
+    maxViewPx: Math.max(seen.maxViewPx ?? 0, m.viewPx),
+  }
+}
+
+/** Detection, from what Safari tells a page. `setting` 'on' treats any device as a Duo, 'off' none. */
+export function foldState(d: DeviceInfo, setting: FoldSetting = 'auto', seen: Seen = {}): FoldState {
+  const m = measure(d)
+  const duo = setting === 'on' || (setting === 'auto' && m.iphone && (m.squarish || !!seen.duo))
   if (!duo) return { duo: false, unfolded: true }
-  const bigScreen = short * (d.dpr || 1) >= DUO.unfoldedMinPx
-  const bigView = Math.max(d.viewW, d.viewH) >= DUO.unfoldedMinView
-  return { duo: true, unfolded: bigScreen && bigView }
+  const s = remember(d, seen)
+  const unfolded = m.squarish && m.shortPx >= DUO.unfoldedMinPx
+    && m.shortPx >= (s.maxShortPx ?? 0) * DUO.shrinkScreen
+    && m.viewPx >= (s.maxViewPx ?? 0) * DUO.shrinkView
+  return { duo: true, unfolded }
+}
+
+const SEEN_KEY = 'efb3d.duoSeen'
+
+function loadSeen(): Seen {
+  try { return JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Seen } catch { return {} }
+}
+
+function saveSeen(s: Seen) {
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)) } catch { /* private mode: just don't remember */ }
+}
+
+/** The numbers detection used, shown on the unfold screen so a wrong guess can be reported. */
+export function deviceSummary(): string {
+  const d = readDevice()
+  return `screen ${d.screenW}×${d.screenH} @${d.dpr}×, page ${d.viewW}×${d.viewH}`
 }
 
 function readDevice(): DeviceInfo {
@@ -71,7 +123,18 @@ function devOverride(): FoldState | null {
 
 /** The fold state, kept current: on resizes, rotations, and a light poll (a fold may fire no event). */
 export function useFoldState(setting: FoldSetting): FoldState {
-  const read = () => devOverride() ?? foldState(readDevice(), setting)
+  const read = () => {
+    const o = devOverride()
+    if (o) return o
+    const d = readDevice()
+    const seen = loadSeen()
+    const st = foldState(d, setting, seen)
+    if (setting === 'auto') {
+      const n = remember(d, seen)
+      if (JSON.stringify(n) !== JSON.stringify(seen)) saveSeen(n)
+    }
+    return st
+  }
   const [st, setSt] = useState<FoldState>(read)
   useEffect(() => {
     const update = () => {

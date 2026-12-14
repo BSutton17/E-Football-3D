@@ -11,6 +11,41 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-14: D101, iPhone Duo unfolded was called folded (fixed)
+
+**What was built:**
+- The detection now uses the real unfolded screen, 2000 × 1407 px, measured from the user's screenshot. D100
+  used figures from search that were wrong.
+- It also compares the current screen with the biggest this device has shown.
+- A "play anyway" button and a small readout of the numbers were added to the unfold screen.
+- The radar is smaller on the narrow unfolded screen.
+
+Details are in D101.
+
+**How it was checked:**
+- `npm run typecheck`: all 4 configs pass.
+- `npx vitest run`: 253 tests pass. The new foldable tests cover:
+  - the real inner screen at 3× and 2×;
+  - an ordinary-shaped outer screen, folded once the Duo has been seen;
+  - a small squarish outer screen;
+  - a fold where the screen size stays but the page shrinks.
+- `npm run build` passes.
+- Browser (`scripts/drive-d100.mjs`) with the `duo` size changed to the real screen (469×667 pt at 3×):
+  - It now plays, with no override.
+  - Folded (a guessed small outer screen), it shows the unfold screen with the new button.
+  - `phone` is unaffected.
+- Screenshots looked at:
+  - the duo play call;
+  - duo presnap before and after the radar fix (before, the radar covered the scoreboard);
+  - the unfold screen;
+  - phone presnap.
+
+**Not tested:**
+- A real Duo, again.
+- The outer screen's real size and Safari's real scale on the Duo are both unknown.
+- If the phone is folded the first time the game is ever opened and the outer screen is ordinary-shaped, it
+  plays folded until the phone has been seen unfolded once.
+
 ## Work queue: the user's request of 2026-12-11 (night), worked one at a time
 
 - [x] **Multiplayer first** (the user's request of 2026-12-11, late): D82. Two-browser check passed;

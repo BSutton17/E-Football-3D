@@ -693,6 +693,9 @@ kbd { display: inline-block; min-width: 1.4em; padding: 0 4px; border-radius: 4p
   justify-content: center; gap: 8px; text-align: center; padding: 24px max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left)); }
 .unfold p { font-size: 22px; font-weight: 800; margin: 18px 0 0; }
 .unfold small { opacity: 0.75; max-width: 420px; line-height: 1.4; }
+.unfold-anyway { margin-top: 14px; padding: 10px 18px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.5);
+  background: transparent; color: #fff; font: inherit; font-weight: 700; }
+.unfold-info { opacity: 0.4; font-size: 11px; margin-top: 6px; }
 /* A book-style phone opening: two halves, the right one swinging out flat. */
 .unfold-phone { display: flex; perspective: 300px; }
 .unfold-phone span { width: 44px; height: 78px; border: 4px solid #fff; background: rgba(255,255,255,0.06); }
@@ -706,4 +709,10 @@ kbd { display: inline-block; min-width: 1.4em; padding: 0 4px; border-radius: 4p
 @media (pointer: coarse) and (max-width: 1000px) and (min-height: 431px) {
   .radar { width: 220px; height: 176px; top: 8px; }
   .callout.touch { max-width: calc(100vw - 500px); }
+}
+/* The Duo's inner screen at Safari's 3× is only ~667 pt wide (D101): too narrow for the scoreboard and
+   the radar side by side, so the radar drops below the scoreboard, smaller. */
+@media (pointer: coarse) and (max-width: 760px) and (min-height: 431px) {
+  .radar { width: 180px; height: 144px; top: 58px; }
+  .callout.touch { max-width: calc(100vw - 420px); }
 }

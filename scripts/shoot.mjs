@@ -46,11 +46,12 @@ const contexts = {
   short: { viewport: { width: 760, height: 320 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   // A small phone (iPhone SE-class) sideways with Safari's bars showing.
   se: { viewport: { width: 667, height: 300 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
-  // iPhone Duo (D100), sideways: unfolded (inner 1878 × 2670 px, assumed 3×: 626 × 890 pt) and folded
-  // (outer 1398 × 2034 px: 466 × 678 pt), with Safari's bars taking some height. The iPhone user agent and
-  // the screen size let the game's own detection find it (no ?duo= override needed).
-  duo: { viewport: { width: 890, height: 580 }, screen: { width: 626, height: 890 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, userAgent: IPHONE_UA },
-  duofold: { viewport: { width: 678, height: 420 }, screen: { width: 466, height: 678 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, userAgent: IPHONE_UA },
+  // iPhone Duo (D100, D101), sideways: unfolded is the real inner screen (2000 × 1407 px, measured from a
+  // real Duo's screenshot, assumed 3×: 667 × 469 pt) with Safari's bars taking some height; folded is a
+  // guessed small squarish outer screen (its real size is unknown). The iPhone user agent and the screen
+  // size let the game's own detection find it (no ?duo= override needed).
+  duo: { viewport: { width: 667, height: 440 }, screen: { width: 469, height: 667 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, userAgent: IPHONE_UA },
+  duofold: { viewport: { width: 483, height: 300 }, screen: { width: 333, height: 483 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, userAgent: IPHONE_UA },
 }
 
 let browser

@@ -3083,3 +3083,39 @@ resolve), so these figures are from the search results, where two sources agreed
 - **User-agent model detection.** Safari doesn't name the model.
 - **Device Posture API / viewport segments.** Safari doesn't implement them, per the article above.
 - **A playable folded mode.** The user asked for unfolded only.
+
+## D101: iPhone Duo fix: the real unfolded screen was called folded
+
+**What happened.** On the user's iPhone Duo, unfolded, the game showed "Please enter unfolded mode". Their
+screenshot is **2000 × 1407 px**, sideways. D100 used **1878 × 2670** from search results, which was wrong,
+and it called the phone unfolded only when the screen's short side was at least 1640 device pixels. 1407
+fell short of that.
+
+**Choice:**
+- **Measured from the real phone, not searched.** The inner screen is 2000 × 1407 (aspect 1.42), so an
+  iPhone squarer than 1.65 is still a Duo.
+- **Unfolded** means all of these:
+  - the screen is squarish;
+  - its short side is at least **1300** device pixels;
+  - its short side is at least 85% of the biggest this device has shown;
+  - the page's long side is at least 70% of the biggest this device has shown.
+
+  The device remembers that it is a Duo, and those biggest sizes, in localStorage (`efb3d.duoSeen`).
+- **Nothing depends on the outer screen's size.** That size is unknown, since D100's figure for it came from
+  the same wrong source.
+  - A small squarish outer screen counts as folded the first time.
+  - An ordinary phone-shaped outer screen counts as folded once the phone has been seen unfolded. Before
+    that, it plays as an ordinary iPhone.
+- **"It's unfolded: play anyway" button** on the unfold screen. It sets Settings → Device → iPhone Duo to
+  "No". The unfold screen covers everything, Settings included, so before this button a wrong guess locked
+  the player out.
+- **The numbers the detection used** (screen, scale, page) are shown small on the unfold screen, so a wrong
+  guess can be reported.
+- **Smaller radar on a narrow, squarish touch screen.** At Safari's 3× the inner screen is about 667 pt wide.
+  The radar now sits below the scoreboard, at 180×144, when the screen is at most 760 wide and at least 431
+  tall.
+
+**Rejected:**
+- **Just lowering 1640 to 1300.** A squarish outer screen of 1300–1400 px would then count as unfolded.
+  Comparing with the biggest size seen catches that once the phone has been opened.
+- **Trusting more spec figures from search.** That is how D100 went wrong.
