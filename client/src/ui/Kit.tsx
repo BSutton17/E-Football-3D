@@ -1,5 +1,5 @@
 // D84: a uniform set drawn flat, front view, for the uniform picker: helmet and facemask, jersey with its
-// sleeve stripes and number, pants with their side stripes, socks. Colors only (no logos).
+// sleeve stripes and number, pants with their side stripes, socks. Colors only (logos are allowed since D103; none on the kit yet).
 import type { Uniform } from '@efb/sim'
 
 const EDGE = 'rgba(0,0,0,0.35)'

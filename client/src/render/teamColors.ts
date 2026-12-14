@@ -77,6 +77,11 @@ export function paintTeams(teams: [TeamInfo, TeamInfo]): void {
   })
 }
 
+/** Dark text for a light background (D103: the white "BUF" on a white scoreboard chip). */
+export function textOn(hex: string): string {
+  return light(hex) ? '#111111' : '#ffffff'
+}
+
 function light(hex: string): boolean {
   const n = parseInt(hex.replace('#', ''), 16)
   return 0.3 * ((n >> 16) & 255) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255) > 215

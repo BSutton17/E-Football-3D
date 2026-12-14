@@ -1,9 +1,19 @@
 // Team select (D26): your team, the opponent, home or away. All 32 NFL teams from E-Football-Two, shown as
-// color badges (the abbreviation in team colors, no logos) with their overall, offense and defense.
+// badges (the real logo on a light tile in the team's colors, D103; the abbreviation if there's no logo)
+// with their overall, offense and defense.
 import { NFL_TEAMS, rosterOf, type NflTeam, type RosterRow } from '@efb/sim'
 import { useMemo, useState } from 'react'
+import { logoUrl } from '../render/logos'
 
 export function TeamBadge({ t, size = 44 }: { t: NflTeam; size?: number }) {
+  const url = logoUrl(t.abbr)
+  if (url) {
+    return (
+      <span className="team-badge logo" title={t.name} style={{ borderColor: t.primary, width: size, height: size, padding: Math.max(2, Math.round(size * 0.08)) }}>
+        <img src={url} alt={t.abbr} draggable={false} />
+      </span>
+    )
+  }
   return (
     <span className="team-badge" style={{ background: t.primary, borderColor: t.secondary, width: size, height: size, fontSize: size * 0.32 }}>
       {t.abbr}

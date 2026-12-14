@@ -7,7 +7,8 @@ import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
 import { cameraShake } from '../render/CameraRig'
 import { Scene } from '../render/Scene'
-import { paintTeams, TEAM_COLORS } from '../render/teamColors'
+import { paintTeams, TEAM_COLORS, textOn } from '../render/teamColors'
+import { logoUrl } from '../render/logos'
 import { codeLabel, getSettings, useTouch, updateSettings, useSettings } from '../settings'
 import { DevOverlay, StaminaBar, useTicker } from './Hud'
 import { loadCustom } from './CharacterCreator'
@@ -275,6 +276,12 @@ function blockingNow(s: GameState, p: Player): boolean {
   return !!c && c.team === p.team && c.id !== p.id && (c.ai.tag !== 'QB' || !!s.play?.scramble)
 }
 
+/** The team's logo on the scoreboard (D103), on a small white disc so it reads on any team color. */
+function SbLogo({ abbr }: { abbr: string }) {
+  const url = logoUrl(abbr)
+  return url ? <img className="sb-logo" src={url} alt="" draggable={false} /> : null
+}
+
 export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net?: GameRunner; onQuit: () => void }) {
   const settings = useSettings()
   const touch = useTouch()
@@ -504,9 +511,9 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
       <Scene runner={runner} onCanvas={setCanvas} />
       {me && <div className="crosshair" />}
       <div className="scorebug">
-        <span className="sb-team" style={{ background: TEAM_COLORS[0].jersey }}>{TEAM_COLORS[0].name}{off === 0 ? ' ●' : ''}</span>
+        <span className="sb-team" style={{ background: TEAM_COLORS[0].jersey, color: textOn(TEAM_COLORS[0].jersey), textShadow: textOn(TEAM_COLORS[0].jersey) === '#111111' ? 'none' : undefined }}><SbLogo abbr={TEAM_COLORS[0].name} />{TEAM_COLORS[0].name}{off === 0 ? ' ●' : ''}</span>
         <b>{sit.score[0]}</b>
-        <span className="sb-team" style={{ background: TEAM_COLORS[1].helmet }}>{TEAM_COLORS[1].name}{off === 1 ? ' ●' : ''}</span>
+        <span className="sb-team" style={{ background: TEAM_COLORS[1].helmet, color: textOn(TEAM_COLORS[1].helmet), textShadow: textOn(TEAM_COLORS[1].helmet) === '#111111' ? 'none' : undefined }}><SbLogo abbr={TEAM_COLORS[1].name} />{TEAM_COLORS[1].name}{off === 1 ? ' ●' : ''}</span>
         <b>{sit.score[1]}</b>
         <span className="sb-q">{sit.quarter > 4 ? 'OT' : `Q${sit.quarter}`} {clock(s.clockShow ?? sit.clock)}</span>
         <span className="sb-dd">{special ? SPECIAL_LABEL[special] : `${ord} & ${goal ? 'Goal' : sit.distance}`}</span>

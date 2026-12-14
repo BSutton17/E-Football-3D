@@ -410,7 +410,7 @@ in a 5-minute quarter (`lateSecs` in flow.ts, never below 20 s).
 - **Stadium:** it's always the home team's.
   - Both end zones are in its color, with the city in one and the nickname in the other.
   - Half the crowd wears home colors, a few fans wear the road team's colors, and the rest is mixed.
-- **Logos:** a color badge with the abbreviation, as in E-Football-Two. No licensed marks are drawn.
+- **Logos:** a color badge with the abbreviation, as in E-Football-Two. No licensed marks are drawn. *(Superseded by D103: the user allows real logos anywhere.)*
 - The flow is now Play → teams → positions → kickoff. The last choices are saved.
 - Dev: `?home=BUF&away=KC`.
 
@@ -659,7 +659,7 @@ looking straight ahead, the ball should travel 10 yards."
 - **Decks:** 1–3, split by dark suite-glass bands (GB is one bowl).
 - **Seats:** tinted toward the home team's color.
 - Roofed stadiums swap the light towers for a ring of lamp banks under the roof.
-- No names, logos or art are used.
+- No names, logos or art are used. *(Superseded by D103: the user allows real logos anywhere.)*
 
 **The crowd: 3D fans near the field, a painted crowd on the upper decks.** This was the user's suggestion:
 "use textures for the far away parts if it's easier and takes fewer resources".
@@ -1034,7 +1034,7 @@ then starts a game. The phone screenshot shows CATCH and SPRINT in their new spo
 
 The user sent three photos of the Bengals' home stadium: an aerial, a top-down view and a seat view.
 The CIN style now copies its signature shapes. Like every stadium here, it's built from shapes in code,
-with no names, logos or downloaded art. The end zones read "CINCINNATI" and "BENGALS", the home city
+with no names, logos or downloaded art. The end zones read "CINCINNATI" and "BENGALS", the home city *(Superseded by D103: the user allows real logos anywhere.)*
 and name the game already uses.
 
 **What's in it:**
@@ -1151,7 +1151,7 @@ nothing. The whole building is about 15 draw calls and about 4,000 3D fans, abou
 - KC, to confirm the generic stadiums are unchanged.
 
 **Not done:**
-- Logos (none, by rule).
+- Logos (none, by rule). *(Superseded by D103: the user allows real logos anywhere.)*
 - The real sponsor and slogan words.
 - Crowd color by occasion. The user's photos show an almost all-orange crowd, and the crowd mix is
   still the generic one (half home colors).
@@ -2129,7 +2129,7 @@ The user asked for uniforms from their reference images, with the jerseys picked
 - **The data** (`sim/src/teams/uniforms.ts`): 136 sets, 3–6 per team, read by eye from the uniform
   sheets in `Stadium Photos/`. The Chiefs' sheet is an SVG, rendered first. Each set has:
   - helmet, facemask, jersey, numbers, sleeve stripe, pants, pants stripe and socks;
-  - colors only: no logos, helmet decals or tiger stripes.
+  - colors only: no logos, helmet decals or tiger stripes. *(Superseded by D103: the user allows real logos anywhere.)*
 - **Drawing.** Facemask, socks and numbers come from the set. There are two new instanced parts: a
   sleeve band above the elbow, and a stripe down each side of the pants (lathe strips on the thigh).
   That adds 2 draw calls.
@@ -2146,7 +2146,7 @@ The user asked for uniforms from their reference images, with the jerseys picked
 
 **Rejected:**
 - Painting from two team colors as before: it can't show white pants, colored socks or alternate sets.
-- Textures with logos: the project uses no logos or brands.
+- Textures with logos: the project uses no logos or brands. *(Superseded by D103: the user allows real logos anywhere.)*
 - A helmet stripe: the user had the "mohawk" removed (D65).
 
 **Checked:**
@@ -3173,7 +3173,7 @@ through, same with rolling out to the left or right."**
   one.
 - The badge is the game's own team logo (D13): a rounded square in the team's color, bordered in its
   second color, with the abbreviation in white.
-- No real logos. The standing rule is "no logos or sponsor names (colors and shapes only)", and the game
+- No real logos. The standing rule is "no logos or sponsor names (colors and shapes only)", and the game *(Superseded by D103: the user allows real logos anywhere.)*
   has no art for them.
 
 **5. "When playing as a DE, over powering or swim moving a OL should stun them, they shouldn't be able to
@@ -3183,3 +3183,39 @@ reblock immediately."**
   - while stunned he moves at 35% speed and can't block anyone;
   - no other blocker can pick up the rusher for 1.2 s (it was 0.7 s).
 - A spin, a computer rusher's win, and a linebacker or DB fighting off a block are unchanged.
+
+## D103: Real team logos
+
+**The user, 2026-12-14:** "You can use real logos whenever and wherever you want, update that rule and update
+the game." This replaces the old rule: "no logos or sponsor names (colors and shapes only)". The decisions
+that stated it are marked as superseded. Sponsor names weren't mentioned, so they stay out.
+
+**Where the logos come from:**
+- The npm package `nfl-team-logos` 1.5.0 (ISC license; the logos themselves are the teams' and the NFL's
+  marks). It ships each of the 32 logos as a compiled React component.
+- `scripts/logos-from-npm.py` reads those files as text, without running the package's code, and rebuilds
+  plain SVG files: `client/public/logos/<ABBR>.svg`, 32 files, about 400 KB in all. They load only when
+  shown.
+- All 32 were rendered on a contact sheet and checked by eye. The first pass broke the 49ers' "SF": the
+  script turned `\r` in the drawing data into the letter r. That was fixed and the sheet checked again.
+- Rejected sources:
+  - nflverse's square logos: zoomed-in crops, not the whole logo.
+  - ESPN and Wikipedia: their hosts are blocked from this machine.
+  - `react-nfl-logos`: its files are in a different form.
+
+**Where they show:**
+- **Team badges** (main menu, team picker, roster): the logo on a light tile bordered in the team's color.
+  A team without a logo (free roam's HOME / AWAY) keeps the old badge.
+- **Scoreboard:** a small logo on a white disc beside each abbreviation. The abbreviation is now dark on a
+  light chip; the away team's white "BUF" on a white chip was unreadable before.
+- **Midfield:** the home team's real logo, up to 15 yd along the field and 11 yd across, turned to face the
+  sideline. It's painted onto the field texture once the image loads. D102's badge stays for teams without
+  a logo.
+
+**Not done yet** (allowed now; tell me if you want them):
+- Helmet decals. The players are instanced meshes, so a decal needs a texture atlas; that's a bigger job.
+- Logos on the stadium walls and end zones. The end zones keep the city and nickname, as most NFL fields
+  do.
+
+`client/src/render/logos.test.ts` checks that every team has its file, that each file is an SVG with a
+viewBox, and that no script or outside link is in it.

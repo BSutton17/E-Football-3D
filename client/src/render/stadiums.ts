@@ -3,7 +3,7 @@
 // seats)? How many decks, split by suite levels, and does the bowl run round the corners or leave
 // them open? Which end is open (a horseshoe), and what's there (a city, a ship, a lighthouse)? What
 // color are the seats? Where are the video boards? These are public facts about each venue as of the
-// 2026 season; no names, logos or sponsor marks are used, only shapes and colors.
+// 2026 season; only shapes and colors (real logos are allowed since D103; none here yet).
 
 import { CIN_STACK, profile, type Deck, type Stack } from './stacks'
 

@@ -1,10 +1,11 @@
 // The regulation field: grass + end zones + numbers in one canvas texture, every painted line in one
 // merged mesh (crisp at eye level, one draw call), goalposts and pylons. Measurements: NUMBERS.md.
 import { FIELD } from '@efb/sim'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { TEAM_COLORS } from './teamColors'
 import { stadiumFor } from './stadiums'
+import { loadLogo, logoUrl } from './logos'
 
 // Canvas pixels per yard: 19.2 (1024 px across 53.33 yd) on phones; twice that on computers (or the
 // Sharp graphics setting), so the yard numbers and end-zone words stay crisp up close (D62).
@@ -40,9 +41,9 @@ function makeFieldTexture(maxAniso: number, hi: boolean): THREE.CanvasTexture {
   const stripe = stadiumFor(TEAM_COLORS[0].name).stripes ? TEAM_COLORS[0].fans[2] ?? '#111111' : null
   endZone(g, 0, TEAM_COLORS[0].endZone, TEAM_COLORS[0].city, 0, W, stripe)
   endZone(g, 110, TEAM_COLORS[0].endZone, TEAM_COLORS[0].nick, Math.PI, W, stripe)
-  // The home team's logo at midfield, as in the NFL (D102). The game's logo is the team badge (colors and
-  // the abbreviation, D13: no real marks are drawn), facing the home sideline like a real one.
-  midfieldLogo(g, W, TEAM_COLORS[0])
+  // The home team's logo at midfield, as in the NFL (D102), facing the sideline like a real one. The real
+  // logo (D103) is painted in once its image has loaded (see Field); a team without one gets its badge.
+  if (!logoUrl(TEAM_COLORS[0].name)) midfieldLogo(g, W, TEAM_COLORS[0])
   // Yard numbers: 6 ft tall, tops ~9 yd from each sideline, bottoms toward the sideline.
   g.fillStyle = 'rgba(255,255,255,0.92)'
   g.font = `bold ${Math.round(2.0 * PPY * 1.25)}px Arial, Helvetica, sans-serif`
@@ -90,6 +91,26 @@ function numberAt(g: CanvasRenderingContext2D, x: number, y: number, label: stri
   }
   g.restore()
   g.textAlign = 'center'
+}
+
+/** The real logo at midfield (D103): up to 15 yd along the field and 11 yd across, turned to face the
+ *  sideline, painted with a touch of transparency so the turf shows through like field paint. */
+export const MIDFIELD_REAL = { long: 15, across: 11 }
+
+function paintRealLogo(c: HTMLCanvasElement, img: HTMLImageElement): void {
+  const g = c.getContext('2d')
+  if (!g) return
+  const ppy = c.width / FIELD.WIDTH
+  const iw = img.naturalWidth || img.width || 1
+  const ih = img.naturalHeight || img.height || 1
+  // After the turn its width runs along the field, its height across it.
+  const k = Math.min((MIDFIELD_REAL.long * ppy) / iw, (MIDFIELD_REAL.across * ppy) / ih)
+  g.save()
+  g.translate(c.width / 2, 60 * ppy)
+  g.rotate(-Math.PI / 2)
+  g.globalAlpha = 0.93
+  g.drawImage(img, (-iw * k) / 2, (-ih * k) / 2, iw * k, ih * k)
+  g.restore()
 }
 
 /** The team badge, painted at midfield: a rounded square in the team's color with a border in its second
@@ -308,6 +329,18 @@ function makePylons(): THREE.BufferGeometry {
 
 export function Field({ maxAniso, hi = false }: { maxAniso: number; hi?: boolean }) {
   const tex = useMemo(() => makeFieldTexture(maxAniso, hi), [maxAniso, hi])
+  // The home team's real logo at midfield (D103), once it has loaded.
+  useEffect(() => {
+    let live = true
+    loadLogo(TEAM_COLORS[0].name).then((img) => {
+      if (!live || !img) return
+      paintRealLogo(tex.image as HTMLCanvasElement, img)
+      tex.needsUpdate = true
+    })
+    return () => {
+      live = false
+    }
+  }, [tex])
   const lines = useMemo(makeLines, [])
   const post = useMemo(makeGoalpost, [])
   const pylons = useMemo(makePylons, [])

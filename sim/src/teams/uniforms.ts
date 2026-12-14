@@ -1,4 +1,4 @@
-// D84: every team's real uniform sets (colors only, no logos), read from the uniform sheets the user
+// D84: every team's real uniform sets (colors only; logos are allowed since D103, none on the kit yet), read from the uniform sheets the user
 // supplied (Stadium Photos/<team>/, Wikipedia-style uniform images). One row per set:
 // [label, helmet, facemask, jersey, numbers, sleeve stripe, pants, pants stripe, socks].
 // The first set is the one a team wears at home by default.

@@ -11,6 +11,30 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-14: D103, real team logos
+
+**What was built:** the user lifted the no-logos rule.
+- All 32 real team logos, as SVGs rebuilt from the npm package `nfl-team-logos` without running its code.
+- They're on the team badges (main menu, team picker), the scoreboard, and at midfield (the home team's).
+- Fixed along the way:
+  - the badges at the top of the team picker shrank the logo to 5 px (percentage padding measured from
+    the button around the badge);
+  - a white team name on a white scoreboard chip.
+
+**How it was checked:**
+- `npm run typecheck` passes.
+- `npx vitest run`: all tests pass, including the new `logos.test.ts`.
+- `npm run build` passes.
+- Looked at:
+  - a contact sheet of all 32 logos (the 49ers fixed);
+  - the main menu (phone);
+  - the team picker (desktop and phone);
+  - a KC home game's presnap (desktop and phone): scoreboard logos, the arrowhead at midfield at eye level;
+  - a top-down crop of midfield.
+
+**Not done:** helmet decals, logos on the stadium walls or in the end zones. These are allowed now but not
+built yet.
+
 ## 2026-12-14: D102, five requests: jet sweeps for a human WR, slower QB and ends let through, phone punt catches, midfield logo, stunned blockers
 
 **What was built** (details are in D102):
