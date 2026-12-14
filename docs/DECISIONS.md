@@ -3010,3 +3010,76 @@ minutes).
 - **Keeping the human's own player on kicks when he's on the unit.** If you play the WR who is also
   the team's returner, you return the kick as him, because he's the man really in that spot.
 - **Showing a long snapper.** The center snaps on punts and kicks, as before.
+
+## D100: iPhone Duo: detected automatically, played unfolded only, "Please enter unfolded mode" when folded
+
+The user: "I have an iPhone Duo. Update the game to support the iPhone Duo. The game should only be
+playable in unfolded mode so add a "please enter unfolded mode". The game should auto detect when it's
+an iPhone Duo, if that's possible"
+
+**Research:** Apple's foldable came out in September 2026, after this agent's training. The sources were
+found by web search. The pages themselves weren't reachable from here (apple.com and dev.to don't
+resolve), so these figures are from the search results, where two sources agreed:
+- **Screens:**
+  - inner (unfolded) 7.6", **1878 × 2670 px**, 430 ppi;
+  - outer (folded) 5.4", **1398 × 2034 px**, 460 ppi.
+  - Sources: Apple's tech specs (support.apple.com/en-us/148588, apple.com/in/iphone-duo/specs) as
+    quoted in search results; MacRumors' iPhone Duo roundup.
+- **What Safari tells a page** (a DEV Community article, "Apple shipped a foldable iPhone. Safari still
+  can't tell you it folded", seen only as a search summary):
+  - no viewport segments and no fold API;
+  - the scale (points) isn't published; about 3× gives ~626 × 890 pt unfolded and ~466 × 678 pt folded.
+  - Safari's user agent says only "iPhone", never the model.
+
+**Detection** (`client/src/device/foldable.ts`), using the screens' shape:
+- **It's a Duo** if the user agent says iPhone and the screen's long side over its short side is
+  **under 1.65**. Both Duo screens are about 1.42–1.46; every other iPhone is 1.77 (SE) or about 2.17.
+  This works at any scale.
+- **Unfolded** needs both of these. Requiring both means a fold Safari doesn't report in `screen` is
+  still caught by the page size.
+  - The screen's short side in device pixels (CSS × devicePixelRatio) is at least 1640 (inner 1878,
+    outer 1398).
+  - The page's long side is at least 760 CSS px (inner ~890, outer ~678 at 3×; the outer stays under
+    either way at 3×).
+- **Kept current** on resize, orientationchange and visualViewport resize, plus a 1 s poll, since a
+  fold might fire no event.
+- **Settings → Device → "iPhone Duo":** Auto / Yes / No, for when Auto gets a phone wrong. Under
+  Auto it says what it detected.
+- **Dev:** `?duo=folded` or `?duo=unfolded` pretends to be one.
+
+**Folded:**
+- A full-screen "**Please enter unfolded mode**" with a phone opening like a book. It sits above
+  everything, the rotate screen included.
+- Folding mid-game pauses it, as leaving the page does. The screen goes away by itself when the phone
+  opens, and the game waits on the pause menu.
+
+**Unfolded layout:**
+- Sideways the inner screen is about 890 × 580 with Safari's bars, so it's taller than the phone rules
+  (max-height 430) and narrower than a computer.
+- A new layout for touch screens under 1000 wide and over 430 tall: a smaller radar (220 × 176), and
+  the QB's tip kept clear of it.
+- Without this, the radar covered the end of the scoreboard and the tip.
+
+**Checked:**
+- 7 unit tests (`foldable.test.ts`):
+  - Apple's figures at 3× and 2×;
+  - a fold Safari reports late;
+  - unfolded in portrait;
+  - all twelve current iPhone screen shapes are not Duos;
+  - iPad, an Android foldable and a computer are not Duos;
+  - the setting.
+- `scripts/shoot.mjs` gained `duo` (890 × 580, screen 626 × 890 at 3×, iPhone user agent) and
+  `duofold` (678 × 420, screen 466 × 678). The detection runs on its own there, with no `?duo=`:
+  - `duo` plays;
+  - `duofold` shows "Please enter unfolded mode";
+  - the ordinary `phone` size is left alone.
+
+**Not verified:**
+- **Not tried on a real iPhone Duo.** The scale Safari uses there, whether `screen` changes on a fold,
+  and whether a fold fires `resize` are inferred, not measured.
+- If Auto misjudges the phone, the setting fixes it. The thresholds are in `DUO`.
+
+**Rejected:**
+- **User-agent model detection.** Safari doesn't name the model.
+- **Device Posture API / viewport segments.** Safari doesn't implement them, per the article above.
+- **A playable folded mode.** The user asked for unfolded only.

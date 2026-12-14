@@ -8,6 +8,7 @@ import { MainMenu } from './ui/MainMenu'
 import { PlayScreen } from './ui/PlayScreen'
 import { PositionPicker, savedSetup, type GameSetup } from './ui/PositionPicker'
 import { RotateScreen } from './ui/RotateScreen'
+import { UnfoldScreen } from './ui/UnfoldScreen'
 import { SettingsScreen } from './ui/SettingsScreen'
 
 type Screen = 'menu' | 'settings' | 'free' | 'pick' | 'game' | 'online' | 'netgame'
@@ -76,6 +77,7 @@ export function App() {
         />
       )}
       <RotateScreen />
+      <UnfoldScreen />
     </>
   )
 }

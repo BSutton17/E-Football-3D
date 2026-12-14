@@ -122,6 +122,9 @@ export interface Settings {
   touchLayout: Record<string, { x: number; y: number }>
   /** Size of the phone buttons (1 = default). */
   touchButtonScale: number
+  /** iPhone Duo (D100): auto-detected; 'on' treats this device as one, 'off' never. The game asks a
+   *  Duo to unfold before it plays. */
+  foldable: 'auto' | 'on' | 'off'
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -150,6 +153,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showFps: import.meta.env.DEV,
   touchLayout: {},
   touchButtonScale: 1,
+  foldable: 'auto',
 }
 
 const KEY = 'efb3d.settings.v1'

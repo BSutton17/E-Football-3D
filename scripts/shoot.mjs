@@ -37,6 +37,7 @@ async function waitForServer() {
 }
 
 const sizes = (flags.sizes ?? 'desktop,phone,portrait').split(',')
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'
 const contexts = {
   desktop: { viewport: { width: 1280, height: 720 } },
   phone: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
@@ -45,6 +46,11 @@ const contexts = {
   short: { viewport: { width: 760, height: 320 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   // A small phone (iPhone SE-class) sideways with Safari's bars showing.
   se: { viewport: { width: 667, height: 300 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+  // iPhone Duo (D100), sideways: unfolded (inner 1878 × 2670 px, assumed 3×: 626 × 890 pt) and folded
+  // (outer 1398 × 2034 px: 466 × 678 pt), with Safari's bars taking some height. The iPhone user agent and
+  // the screen size let the game's own detection find it (no ?duo= override needed).
+  duo: { viewport: { width: 890, height: 580 }, screen: { width: 626, height: 890 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, userAgent: IPHONE_UA },
+  duofold: { viewport: { width: 678, height: 420 }, screen: { width: 466, height: 678 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, userAgent: IPHONE_UA },
 }
 
 let browser

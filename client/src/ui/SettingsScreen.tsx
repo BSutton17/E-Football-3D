@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useFoldState } from '../device/foldable'
 import { TouchLayoutEditor } from './TouchLayoutEditor'
 import {
   ACTIONS, codeLabel, resetKeybinds, setBinding, updateSettings, useSettings, useTouch, type ActionId, type ActionInfo,
@@ -115,12 +116,17 @@ function DeviceChoice() {
   const s = useSettings()
   const touch = useTouch()
   const auto = s.touchControls === 'auto'
+  const fold = useFoldState(s.foldable)
   return (
     <div className="opts device-choice">
       <Choice label="Device" value={s.touchControls} options={[['auto', 'Auto'], ['off', 'Computer'], ['on', 'Phone']]}
         help={(auto ? `Auto: playing as a ${touch ? 'phone (on-screen buttons)' : 'computer (mouse and keys)'}. A mouse switches it to computer. ` : '') +
           'Computer: mouse and keyboard. Phone: on-screen joystick and buttons.'}
         onChange={(v) => updateSettings({ touchControls: v as 'auto' | 'on' | 'off' })} />
+      <Choice label="iPhone Duo" value={s.foldable} options={[['auto', 'Auto'], ['on', 'Yes'], ['off', 'No']]}
+        help={(s.foldable === 'auto' ? `Auto: ${fold.duo ? 'this is an iPhone Duo' : 'not an iPhone Duo'}. ` : '') +
+          'On an iPhone Duo the game plays unfolded, on the big screen; folded, it pauses and asks you to unfold. Set it by hand if Auto gets your phone wrong.'}
+        onChange={(v) => updateSettings({ foldable: v as 'auto' | 'on' | 'off' })} />
     </div>
   )
 }

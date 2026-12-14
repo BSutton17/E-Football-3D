@@ -75,6 +75,38 @@ Ticked when it's built and verified, with its decision number.
       should draw their art: D98 (the card fix is unverified on WebKit)
 - [x] Full team rosters from the real depth charts; on a kick you play the real returner or cover man
       in your spot, never your QB: D99
+- [x] iPhone Duo: auto-detected, unfolded only, "Please enter unfolded mode" when folded: D100
+      (not tried on a real Duo)
+
+## 2026-12-14: iPhone Duo support (D100)
+
+**What was built:**
+- **Detection.** The game recognises an iPhone Duo by its screens' shape. Both Duo screens are much
+  squarer than any other iPhone, and the screen's size in device pixels says folded or unfolded.
+- **Folded.** A full-screen "Please enter unfolded mode", and the game pauses.
+- **Setting.** Settings → Device → iPhone Duo: Auto / Yes / No.
+- **Unfolded layout.** A layout for squarish touch screens: a smaller radar, and the tip kept clear of
+  it.
+
+**How it was checked:**
+- `npm run typecheck`, which also checks the test files (earlier entries ran only the three main type
+  checks), passes.
+- 249 tests passed in 48 files, including `foldable.test.ts` (7 tests).
+- The build passes.
+- `scripts/drive-d100.mjs` with the new `duo` / `duofold` sizes (iPhone user agent, the Duo's screen
+  at 3×). The detection itself decided the result, with no URL override:
+  - the unfolded size plays;
+  - the folded size shows the unfold screen;
+  - the 844×390 phone is not taken for a Duo.
+- Screenshots looked at: the unfold screen, the unfolded play call, and the unfolded pre-snap before
+  and after the layout fix.
+
+**Not done / limits:**
+- **Not tried on a real iPhone Duo.** The screen figures are Apple's, read from search results, since
+  the pages weren't reachable. Safari's scale on it and its fold events are inferred.
+- If Auto is wrong, use the setting. Telling me what the page reports on the phone (`screen.width`,
+  `devicePixelRatio`, folded and open) would settle the thresholds.
+
 
 ## 2026-12-14: full rosters; on a kick you play the real man in that spot (D99)
 

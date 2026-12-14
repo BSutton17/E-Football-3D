@@ -1,5 +1,6 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
+import { useFoldState } from '../device/foldable'
 import { attackDir, callingSide, canCallForBall, PERIOD_BREAK, crowdPressure, jamTarget, newGame, PLAY_BY_ID, tagOf, leaders, statLine, viewHuman, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
@@ -306,6 +307,14 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   }
   const s = runner.state
   const [paused, setPaused] = useState(false)
+  // iPhone Duo (D100): folding it pauses the game, like leaving the page; the unfold screen covers it.
+  const fold = useFoldState(settings.foldable)
+  useEffect(() => {
+    if (fold.duo && !fold.unfolded && runner.state.phase !== 'over') {
+      input.releaseLock()
+      setPaused(true)
+    }
+  }, [fold.duo, fold.unfolded, runner])
   const [finalTab, setFinalTab] = useState<'team' | 'players'>('team')
   const [showSettings, setShowSettings] = useState(false)
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
