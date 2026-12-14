@@ -15,7 +15,7 @@ export interface ArtPt { x: number; y: number }
 export interface ArtDot { id: string; x: number; y: number; side: 'off' | 'def'; label: string; dim?: boolean }
 /** 'motion' (D96): a man's pre-snap motion, drawn as a blue arrow; his route starts where it ends. */
 export type ArtLineKind = 'route' | 'block' | 'run' | 'rush' | 'man' | 'zone' | 'fake' | 'motion'
-export interface ArtLine { owner: string; kind: ArtLineKind; pts: ArtPt[]; color?: 'red' | 'blue' }
+export interface ArtLine { owner: string; kind: ArtLineKind; pts: ArtPt[]; color?: 'red' | 'blue' | 'wheel' }
 export type ZoneCat = 'deep' | 'curl' | 'hook' | 'flat'
 export interface ArtZone { owner: string; x: number; y: number; rx: number; ry: number; cat: ZoneCat }
 export interface PlayArt { dots: ArtDot[]; lines: ArtLine[]; zones: ArtZone[]; firstDown?: number }

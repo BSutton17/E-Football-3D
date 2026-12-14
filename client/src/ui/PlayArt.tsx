@@ -57,7 +57,7 @@ export function PlayArtSvg({ art, fx, fy, me, className }: Props) {
   for (let y = Math.floor(Math.min(b.lo, b.hi) / 5) * 5 - 5; y <= Math.max(b.lo, b.hi) + 5; y += 5) stripes.push(y)
 
   const lineColor = (l: ArtLine): string => {
-    if (l.kind === 'route') return l.color === 'red' ? C.red : l.color === 'blue' ? C.blue : C.route
+    if (l.kind === 'route') return l.color === 'red' ? C.red : l.color === 'blue' ? C.blue : l.color === 'wheel' ? C.motion : C.route
     if (l.kind === 'block') return C.block
     if (l.kind === 'motion') return C.motion
     if (l.kind === 'run') return C.run
@@ -115,7 +115,7 @@ export function PlayArtSvg({ art, fx, fy, me, className }: Props) {
         const op = dimOthers && !hi ? 0.35 : 1
         const width = (l.kind === 'motion' ? 0.7 : l.kind === 'route' || l.kind === 'run' ? 0.55 : l.kind === 'block' ? 0.35 : 0.3) * (hi ? 1.9 : 1)
         const dash = l.kind === 'man' || l.kind === 'fake' ? '0.7 0.6' : l.kind === 'zone' ? '0.35 0.45' : undefined
-        const arrow = l.kind === 'route' ? (l.color ?? 'route') : l.kind === 'motion' ? 'motion' : l.kind === 'run' ? 'run' : l.kind === 'rush' ? 'rush' : null
+        const arrow = l.kind === 'route' ? (l.color === 'wheel' ? 'motion' : l.color ?? 'route') : l.kind === 'motion' ? 'motion' : l.kind === 'run' ? 'run' : l.kind === 'rush' ? 'rush' : null
         const last = l.pts[l.pts.length - 1]
         const prev = l.pts[l.pts.length - 2] ?? last
         // A block ends in a short "T" bar across its direction.

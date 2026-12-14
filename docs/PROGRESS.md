@@ -11,6 +11,29 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-14: D104, wheel routes blue the whole way; every passing play has a red primary
+
+**What was built** (details in DECISIONS D104):
+- Wheel routes are drawn blue from start to end on the play cards and the radar.
+- 19 passing plays that had no red route now have one: their first read, or the screen target. Plays that
+  already had a red route are unchanged. Runs are unchanged.
+- The route reader now recognises out-and-up "wheel" routes in 7 E-Football-Two plays.
+
+**How it was checked:**
+- `npm run typecheck`: all 4 configs pass.
+- `npx vitest run`: 265 tests in 52 files pass, including the new `route-colors.test.ts`.
+- `npm run build`: succeeds.
+- Screenshots (`scripts/drive-d104.mjs`, playing as WR), looked at:
+  - desktop: HB Motion Wheel (the back's motion and wheel blue up the sideline, the go route red); Smash
+    (the corner is now red); Levels Out (the Y's wheel blue);
+  - phone: HB Motion Wheel, the same as desktop.
+
+**Not checked:**
+- The phone run timed out before Smash and Levels Out. Phone and desktop use the same drawing code.
+- I didn't shoot these plays on the QB's play-call cards. They use the same color rule as the radar.
+
+---
+
 ## 2026-12-14: D103, real team logos
 
 **What was built:** the user lifted the no-logos rule.

@@ -3219,3 +3219,34 @@ that stated it are marked as superseded. Sponsor names weren't mentioned, so the
 
 `client/src/render/logos.test.ts` checks that every team has its file, that each file is an SVG with a
 viewBox, and that no script or outside link is in it.
+
+## D104: Wheel routes blue the whole way; a red primary route on every passing play
+
+The user asked (2026-12-14): "Routes that are wheel routes should be blue the entire way, also every play on
+offense should have a primary route, this only modify plays with current primary red routes".
+
+**How I read it:**
+- "This only modify plays with current primary red routes" was read as *don't change plays that already
+  have a red primary; only add one to plays that are missing it*. Plays that already had a red route keep
+  the same one.
+- "Every play on offense" was read as every **passing** play: pass, play-action and screen. Run plays draw
+  no red read, because the ball isn't thrown, so they're unchanged.
+- Rejected readings:
+  - Changing only plays that already have red: that would contradict "every play should have a primary".
+  - Giving runs a red route: on a run, a red line would tell the human receiver they're the target when
+    they aren't.
+
+**What changed:**
+- **Wheel routes** are drawn in the motion blue (#2f9bff) from the snap to the end of the route, on the
+  play-call cards and on the radar. A wheel is never the red primary.
+- **The red primary** goes to the play's first read (on a screen, the screen target), skipping blocks and
+  wheels. 19 of 146 passing plays had none: 15 hand-made plays (Slant-Flat, Smash, Four Verts and others)
+  and 4 from E-Football-Two. The colors are set once, in `colorPlays()` in `sim/src/plays/playbook.ts`.
+- **Wheel shapes in the E-Football-Two plays** are now named "wheel": out to the flat, then up the
+  sideline at least 12 yards. Before, only HB Motion Wheel's back was called a wheel. The change found the
+  out-and-up routes in 7 plays (Levels Out, Y Curl, Mesh Spot 3, Inside Cross, Stick 4, Flood, Shift Verts
+  X Drag). Their paths are the same; only the label and color changed.
+
+`sim/test/route-colors.test.ts` checks all three rules: every passing play has a red route that isn't a
+block, every wheel is blue in the play art, and every red route from E-Football-Two that wasn't a wheel is
+unchanged.

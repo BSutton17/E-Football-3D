@@ -5,6 +5,8 @@ import { AUTH_FORMATIONS, AUTH_PLAYS } from './authored'
 import { FORMATIONS, type SlotRole } from './formations'
 import { ROUTE_READY, classifyPath } from './routes'
 
+export type RouteColor = 'red' | 'blue' | 'wheel'
+
 export type PlayKind = 'run' | 'pass' | 'screen' | 'pa'
 export type RunScheme = 'insideZone' | 'outsideZone' | 'power' | 'counter' | 'draw' | 'dive' | 'sneak' | 'kneel' | 'jetSweep'
 
@@ -42,8 +44,9 @@ export interface OffPlay {
   /** Authored point routes ([dx right as drawn, dd downfield] from the man's alignment); the matching
    *  `routes` entry then only names the route (label, timing, settle-or-keep-running). */
   paths?: Partial<Record<SlotRole, readonly (readonly [number, number])[]>>
-  /** Route colour in the play art: red = primary read, blue = the back / check-down. */
-  colors?: Partial<Record<SlotRole, 'red' | 'blue'>>
+  /** Route colour in the play art: red = primary read, blue = the back / check-down, wheel = a wheel
+   *  route, blue the whole way like its motion (D104). Every passing play has a red primary (D104). */
+  colors?: Partial<Record<SlotRole, RouteColor>>
   /** Where the play came from, for the play browser. */
   source?: 'core' | 'efb2'
   /** The QB's progression (pass plays), first read first. */
@@ -224,7 +227,7 @@ function authoredPlays(): OffPlay[] {
     if (!f?.slots || !af) continue
     const routes: Partial<Record<SlotRole, string>> = {}
     const paths: Partial<Record<SlotRole, readonly (readonly [number, number])[]>> = {}
-    const colors: Partial<Record<SlotRole, 'red' | 'blue'>> = {}
+    const colors: Partial<Record<SlotRole, RouteColor>> = {}
     let deepest = 0
     for (const [slot, , ] of af.spots) {
       const role = f.slots[slot]
@@ -280,5 +283,29 @@ function titleCasePlay(name: string): string {
 }
 
 PLAYBOOK.push(...authoredPlays())
+
+/**
+ * Play-art colours for every play (D104, the user: "Routes that are wheel routes should be blue the entire
+ * way, also every play on offense should have a primary route, this only modify plays with current primary
+ * red routes"):
+ * - a wheel route is drawn blue from his spot to the end of it (the same blue as a motion arrow);
+ * - a passing play (pass, play action, screen) with no red route gets one: the QB's first read (the screen's
+ *   target), skipping a wheel, which stays blue. A play that already has a red primary keeps it.
+ * Runs have no routes to colour: the carrier's path is the run line.
+ */
+export function colorPlays(plays: OffPlay[]): void {
+  for (const p of plays) {
+    if (p.kind === 'run') continue
+    const colors: Partial<Record<SlotRole, RouteColor>> = { ...(p.colors ?? {}) }
+    for (const [role, r] of Object.entries(p.routes) as [SlotRole, string][]) if (r === 'wheel') colors[role] = 'wheel'
+    if (!Object.values(colors).includes('red')) {
+      const order: SlotRole[] = p.screen ? [p.screen.target, ...p.reads] : [...p.reads]
+      const first = order.find((r) => p.routes[r] && p.routes[r] !== 'block' && colors[r] !== 'wheel')
+      if (first) colors[first] = 'red'
+    }
+    p.colors = colors
+  }
+}
+colorPlays(PLAYBOOK)
 
 export const PLAY_BY_ID: Record<string, OffPlay> = Object.fromEntries(PLAYBOOK.map((p) => [p.id, p]))

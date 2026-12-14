@@ -21,7 +21,7 @@ const DPR = 2 // drawn at twice the size, so it stays sharp when a phone opens i
 const C = { route: '#ffd21f', red: '#ff3b30', blue: '#b05cff', block: '#9aa4ab', run: '#ff9500', rush: '#ff3b30', man: '#eceff1', motion: '#2f9bff' }
 
 function lineColor(l: ArtLine, art: PlayArt): string {
-  if (l.kind === 'route') return l.color === 'red' ? C.red : l.color === 'blue' ? C.blue : C.route
+  if (l.kind === 'route') return l.color === 'red' ? C.red : l.color === 'blue' ? C.blue : l.color === 'wheel' ? C.motion : C.route
   if (l.kind === 'block') return C.block
   if (l.kind === 'motion') return C.motion
   if (l.kind === 'run') return C.run

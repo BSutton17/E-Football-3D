@@ -104,6 +104,9 @@ export function classifyPath(pts: readonly (readonly [number, number])[], outwar
     if (maxD < 7.5) return 'hitch'
     return legO > 0.8 && maxD >= 11 ? 'comeback' : 'curl'
   }
+  // A wheel (D104): out to the flat first (shallow, toward his own sideline), then turned up the field.
+  const first = pts[0]
+  if (pts.length >= 2 && first[1] < 3.5 && first[0] * outward > 2.5 && d >= 12 && legD > 5) return 'wheel'
   if (d >= 17) {
     if (Math.abs(legO) < legD * 0.25) return o < -4 ? 'seam' : 'go'
     if (legO > 0) return pts.length >= 3 && pts[0][1] < 2 ? 'wheel' : 'corner'
