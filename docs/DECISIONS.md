@@ -3250,3 +3250,44 @@ offense should have a primary route, this only modify plays with current primary
 `sim/test/route-colors.test.ts` checks all three rules: every passing play has a red route that isn't a
 block, every wheel is blue in the play art, and every red route from E-Football-Two that wasn't a wheel is
 unchanged.
+
+## D105: The online screens restyled as a match lobby; Cincinnati's city on every side
+
+The user (2026-12-14): "Improve the UI for the online rooms, make it look like a professional game company
+designed it" and "The bengals stadium should have more city buildings filling up the empty spots".
+
+**Online screens** (`client/src/ui/OnlineLobby.tsx`, the "Online" block of `client/src/index.css`):
+- **Behind both screens:** the 3D stadium from the main menu, darkened. Before a room it's your saved
+  matchup's stadium; in the room it's the home team's, and it rebuilds when the host changes a team.
+- **Top bar on both screens:** a back pill, a centered title, and a status light (green "Online", amber
+  blinking "Waking server", red "Offline"). The raw server address moved into the light's tooltip and
+  the note shown when you're not connected.
+- **Before a room:**
+  - a player card with your initials and your name;
+  - two tiles: **Host** (create a private room) and **Join**, with four letter boxes for the code;
+  - a line of three short facts.
+- **The room:**
+  - The room code is a chip that copies itself when clicked.
+  - The two teams face each other with a VS badge. Each panel has the logo, the name, "Home · 1/3", and
+    the uniform shown as a kit.
+  - Each panel lists 3 slots: players have initials, HOST / YOU / RECONNECTING tags and their two
+    positions; empty slots say "Open spot · Computer plays".
+  - Your positions are two segmented controls.
+  - The footer has the quarter length, the player count, and a big START GAME for the host. A guest sees
+    a blinking "Waiting for the host to start".
+- Nothing about how rooms work changed: the same events and the same rules.
+- Rejected:
+  - A full-page redesign with new routes or modals: more risk to the tested online flow for little gain.
+  - Keeping the 2D green gradient: the 3D stadium makes it feel like a game's lobby.
+
+**Cincinnati's city** (`cityRing` on `CIN_STACK`, `cityRing()` in `StackedStadium.tsx`):
+- Before, the city stood only beyond the north end and in part of the south row. Behind the sideline stands,
+  the corners and the south-east was flat grass.
+- Now:
+  - three rows of blocks down each side, taller away from the stadium, with gaps for cross streets;
+  - the whole south row;
+  - two landmark towers with stepped tops;
+  - the Ohio River to the south, with Covington's lower riverfront across it.
+- Paycor Stadium really sits between downtown and the river, with the Banks district beside it.
+- The buildings are all in the one instanced mesh the skyline already used; the river adds one mesh. Only
+  Cincinnati changed. Other stadiums with a skyline keep theirs.

@@ -24,7 +24,7 @@ for (let i = 0; i < 80; i++) {
 }
 
 const gl = process.env.GPU === '1' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-const browser = await chromium.launch({ args: gl })
+const browser = await chromium.launch({ args: gl, ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) })
 try {
   const host = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage()
   const guest = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })).newPage()

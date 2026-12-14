@@ -577,6 +577,70 @@ function skyline(end: 'north' | 'south'): Building[] {
   return out
 }
 
+/** D105, the user: "The bengals stadium should have more city buildings filling up the empty spots".
+ *  City blocks on every side of the stadium: the sides and corners, the rest of the south row, the river
+ *  behind it and Covington across the water. Clear of the building itself, which reaches about 56 yd out
+ *  from the sideline stands and 38 yd behind the end zones. Deterministic. */
+function cityRing(): Building[] {
+  const out: Building[] = []
+  const r = (i: number, k: number) => {
+    const h = Math.sin(i * 91.345 + k * 47.853) * 24634.6345
+    return h - Math.floor(h)
+  }
+  const brick = ['#8e5a46', '#a8a094', '#c9bfae', '#7d6a5a', '#b7b9bb', '#9a4f3d', '#6f6a66', '#b49a7e']
+  const office = ['#9aa4ae', '#b3b8bd', '#8794a2', '#c2bcae', '#a7a49b', '#7f8b96']
+  const pick = (a: string[], i: number, k: number) => a[Math.floor(r(i, k) * a.length)]
+  let n = 0
+  // Rows down each side, three deep, getting taller away from the stadium; gaps for the cross streets.
+  const z0 = -GAP_END - 40
+  const z1 = L + GAP_END + 40
+  for (const side of [-1, 1] as const) {
+    const x0 = side < 0 ? -GAP_SIDE - 64 : W + GAP_SIDE + 66
+    const rows = [
+      { off: 0, h0: 12, h1: 30, pal: brick },
+      { off: 34, h0: 18, h1: 46, pal: brick },
+      { off: 72, h0: 26, h1: 75, pal: office },
+    ]
+    for (const row of rows) {
+      for (let z = z0; z < z1; ) {
+        const i = n++
+        const len = 12 + r(i, 1) * 12
+        if (r(i, 2) > 0.14) {
+          const w = 14 + r(i, 3) * 14
+          out.push({
+            x: x0 + side * (row.off + w / 2 + r(i, 4) * 6),
+            z: z + len / 2,
+            w,
+            d: len,
+            h: row.h0 + r(i, 5) * (row.h1 - row.h0),
+            c: pick(row.pal, i, 6),
+          })
+        }
+        z += len + 4 + r(i, 7) * 5
+      }
+    }
+  }
+  // Two landmarks: a tower with a stepped crown to the north-east, and a tall slab to the west.
+  for (const [x, z, h, w] of [[W + GAP_SIDE + 160, L + GAP_END + 20, 120, 20], [-GAP_SIDE - 150, L * 0.55, 92, 24]] as const) {
+    out.push({ x, z, w, d: w, h, c: '#a9b0b7' })
+    out.push({ x, z, w: w * 0.7, d: w * 0.7, h: h + 12, c: '#b5bbc1' })
+    out.push({ x, z, w: w * 0.35, d: w * 0.35, h: h + 24, c: '#c0c5ca' })
+  }
+  // Across the river to the south: Covington's riverfront, lower and spread out, a few taller ones.
+  for (let k = 0; k < 34; k++) {
+    const i = n++
+    out.push({
+      x: CX - 220 + k * 14 + r(i, 1) * 6,
+      z: -GAP_END - 175 - r(i, 2) * 70,
+      w: 10 + r(i, 3) * 8,
+      d: 12 + r(i, 4) * 14,
+      h: (r(i, 5) < 0.15 ? 40 : 10) + r(i, 6) * 26,
+      c: pick(r(i, 7) < 0.5 ? brick : office, i, 8),
+    })
+  }
+  return out
+}
+
 /** Facades: rows of windows on a light wall; tinted per building by the instance color. */
 function windowTexture(): THREE.CanvasTexture {
   const cv = document.createElement('canvas')
@@ -597,8 +661,12 @@ function windowTexture(): THREE.CanvasTexture {
   return t
 }
 
-function Skyline({ end }: { end: 'north' | 'south' }) {
-  const list = useMemo(() => [...skyline(end), ...(end === 'north' ? skyline('south').slice(0, 12) : [])], [end])
+function Skyline({ end, ring = false }: { end: 'north' | 'south'; ring?: boolean }) {
+  // A ring city (D105) takes the whole south row; the others keep 12 of it.
+  const list = useMemo(
+    () => [...skyline(end), ...(end === 'north' ? skyline('south').slice(0, ring ? 22 : 12) : []), ...(ring ? cityRing() : [])],
+    [end, ring],
+  )
   const tex = useMemo(windowTexture, [])
   const geo = useMemo(() => {
     const g = new THREE.BoxGeometry(1, 1, 1)
@@ -618,9 +686,18 @@ function Skyline({ end }: { end: 'north' | 'south' }) {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   }
   return (
-    <instancedMesh ref={ref} args={[geo, undefined, list.length]} frustumCulled={false}>
-      <meshLambertMaterial map={tex} />
-    </instancedMesh>
+    <>
+      <instancedMesh ref={ref} args={[geo, undefined, list.length]} frustumCulled={false}>
+        <meshLambertMaterial map={tex} />
+      </instancedMesh>
+      {ring && (
+        // The Ohio River between the stadium's south row and Covington.
+        <mesh rotation-x={-Math.PI / 2} position={[CX, -0.03, -GAP_END - 128]}>
+          <planeGeometry args={[1300, 62]} />
+          <meshLambertMaterial color="#4f6f7d" />
+        </mesh>
+      )}
+    </>
   )
 }
 
@@ -800,7 +877,7 @@ export function StackedStadium({ style, stack }: { style: StadiumStyle; stack: S
           </mesh>
         </>
       )}
-      {stack.skyline && <Skyline end={stack.skyline} />}
+      {stack.skyline && <Skyline end={stack.skyline} ring={!!stack.cityRing} />}
       <StadiumExtras style={style} stack={stack} />
       {/* The ground round the building, so it doesn't float (wide views). */}
       <mesh rotation-x={-Math.PI / 2} position={[CX, -0.06, L / 2]}>

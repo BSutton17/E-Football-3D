@@ -47,6 +47,9 @@ export interface Stack {
   canopy?: { front: number; ends: number; back: number; y: number; drop: number; rest: [number, number] }
   /** A city skyline beyond one end (seen over the open end). */
   skyline?: 'north' | 'south'
+  /** D105: the city on every side, not only beyond the open end (Cincinnati: downtown, the riverfront,
+   *  the Ohio River to the south and Covington across it). */
+  cityRing?: boolean
   /** D93: the top deck's rim waves: highest at the middle of each side and end, lower toward the
    *  corners by this fraction of the top deck's height (Arrowhead's crown, Denver's). */
   crest?: number
@@ -220,4 +223,5 @@ export const CIN_STACK: Stack = {
   boards: [{ end: 1, x: 47 }, { end: -1, x: 6.3 }],
   canopy: { front: 31, ends: 39, back: 57.5, y: 52.5, drop: 2.6, rest: [54.6, 48.3] },
   skyline: 'north',
+  cityRing: true,
 }

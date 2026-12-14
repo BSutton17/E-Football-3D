@@ -11,6 +11,44 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-14: D105, the online lobby restyled; Cincinnati's city on every side
+
+**What was built** (details in DECISIONS D105):
+- **Online screens:**
+  - the 3D stadium behind them, with a top bar and a status light;
+  - before a room: a name card, plus Host and Join tiles (the Join tile has four letter boxes for the code);
+  - in the room: the two teams face each other with logos, kits, 3 slots each (open ones marked "Computer
+    plays") and HOST / YOU tags. The room code copies when clicked. Positions are segmented controls, and
+    the host has a big START GAME.
+  - How rooms work didn't change.
+- **Cincinnati:**
+  - city blocks down both sides and the full south row;
+  - two landmark towers;
+  - the Ohio River with Covington across it.
+
+**How it was checked:**
+- `npm run typecheck`: all 4 configs pass.
+- `npx vitest run`: 265 tests in 52 files pass.
+- `npm run build`: succeeds.
+- Ran the game server locally. `scripts/lobby-shots.mjs`, new, takes two browsers. Screenshots looked at:
+  - before a room: desktop 1280×720 and phone 844×390;
+  - the room: the host on desktop, the guest on phone, and (SWAP=1) the host on phone with the team and
+    uniform pickers. Everything fits on the phone without scrolling.
+- `scripts/online-check.mjs` (create → join → start → play) passed through the lobby into live plays on
+  both browsers.
+  - Its guest "Ready" tap timed out: Playwright waits for the button to stop moving, and it pulses. Its own
+    probe shows the button visible and on top. That's the test script and the game screen, which I didn't
+    change; the game went on to live plays.
+- Cincinnati: `shoot-stadiums.mjs` wide, stands, end and up views, before and after, looked at. The blocks
+  fill the sides and corners, and show through the open corners from the field.
+
+**Not checked:**
+- A real phone. A slow server wake-up, though the amber state uses the same code as before.
+- A view looking south from the field: there's no dev camera for it. The south row and river are seen in
+  the wide view.
+
+---
+
 ## 2026-12-14: D104, wheel routes blue the whole way; every passing play has a red primary
 
 **What was built** (details in DECISIONS D104):
