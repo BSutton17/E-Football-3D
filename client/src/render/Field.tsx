@@ -40,6 +40,9 @@ function makeFieldTexture(maxAniso: number, hi: boolean): THREE.CanvasTexture {
   const stripe = stadiumFor(TEAM_COLORS[0].name).stripes ? TEAM_COLORS[0].fans[2] ?? '#111111' : null
   endZone(g, 0, TEAM_COLORS[0].endZone, TEAM_COLORS[0].city, 0, W, stripe)
   endZone(g, 110, TEAM_COLORS[0].endZone, TEAM_COLORS[0].nick, Math.PI, W, stripe)
+  // The home team's logo at midfield, as in the NFL (D102). The game's logo is the team badge (colors and
+  // the abbreviation, D13: no real marks are drawn), facing the home sideline like a real one.
+  midfieldLogo(g, W, TEAM_COLORS[0])
   // Yard numbers: 6 ft tall, tops ~9 yd from each sideline, bottoms toward the sideline.
   g.fillStyle = 'rgba(255,255,255,0.92)'
   g.font = `bold ${Math.round(2.0 * PPY * 1.25)}px Arial, Helvetica, sans-serif`
@@ -87,6 +90,49 @@ function numberAt(g: CanvasRenderingContext2D, x: number, y: number, label: stri
   }
   g.restore()
   g.textAlign = 'center'
+}
+
+/** The team badge, painted at midfield: a rounded square in the team's color with a border in its second
+ *  color and the abbreviation in white, about 12 yd across (real ones are 10–15). */
+export const MIDFIELD_LOGO_YD = 12
+
+function midfieldLogo(g: CanvasRenderingContext2D, W: number, t: (typeof TEAM_COLORS)[number]) {
+  const size = MIDFIELD_LOGO_YD * PPY
+  const r = size * 0.2
+  const border = size * 0.07
+  g.save()
+  g.translate(W / 2, 60 * PPY)
+  g.rotate(Math.PI / 2)
+  const box = (inset: number) => {
+    const h = size / 2 - inset
+    const rr = Math.max(0, r - inset)
+    g.beginPath()
+    if (typeof g.roundRect === 'function') g.roundRect(-h, -h, h * 2, h * 2, rr)
+    else g.rect(-h, -h, h * 2, h * 2) // older browsers: square corners
+  }
+  // Painted on grass: a touch of transparency so the turf shows through, like real field paint.
+  g.globalAlpha = 0.92
+  box(0)
+  g.fillStyle = t.secondary ?? t.trim
+  g.fill()
+  box(border)
+  g.fillStyle = t.primary ?? t.endZone
+  g.fill()
+  g.globalAlpha = 0.95
+  g.fillStyle = '#ffffff'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  let px = Math.round(size * 0.42)
+  g.font = `900 ${px}px Arial Black, Arial, sans-serif`
+  while (g.measureText(t.name).width > size * 0.8 && px > 8) {
+    px -= 2
+    g.font = `900 ${px}px Arial Black, Arial, sans-serif`
+  }
+  g.lineWidth = Math.max(2, px * 0.08)
+  g.strokeStyle = 'rgba(0,0,0,0.35)'
+  g.strokeText(t.name, 0, px * 0.04)
+  g.fillText(t.name, 0, px * 0.04)
+  g.restore()
 }
 
 function endZone(g: CanvasRenderingContext2D, z0: number, color: string, name: string, rot: number, W: number, stripe: string | null = null) {

@@ -203,6 +203,7 @@ export function resetForPlay(p: Player): void {
   p.engaged = -1
   p.engageT = 0
   p.shedT = 0
+  p.stunT = 0
   p.handsUp = false
   p.catchIntent = 'none'
   p.tracking = false
@@ -250,6 +251,19 @@ export function setupPlay(s: GameState): void {
     p.lookYaw = p.yaw
     p.ai.tag = need.tag
     tagToId[need.tag] = p.id
+  }
+  // A human receiver runs the jet sweep 3 times in 4 (D102, the user: "if there is a jet sweep play there
+  // should be a 75% chance you are the one running it"): he swaps spots with the man in jet motion.
+  if (play.run?.scheme === 'jetSweep') {
+    const jet = s.players[tagToId[play.run.carrier] ?? -1]
+    const me = s.players.find((p) => p.human && p.onField && p.team === off && p.unit === 'O' && p.pos === 'WR' && p !== jet)
+    if (jet && me && !jet.human && jet.pos === 'WR' && random(s.rng) < 0.75) {
+      ;[jet.x, me.x] = [me.x, jet.x]
+      ;[jet.z, me.z] = [me.z, jet.z]
+      ;[jet.ai.tag, me.ai.tag] = [me.ai.tag, jet.ai.tag]
+      tagToId[jet.ai.tag] = jet.id
+      tagToId[me.ai.tag] = me.id
+    }
   }
 
   // ── Defense personnel and alignment (from what it can see) ─────────────────

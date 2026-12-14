@@ -21,6 +21,9 @@ export interface TeamPaint {
   endZone: string
   /** Crowd shirt colors for the home stands. */
   fans: string[]
+  /** The team badge's colors (D102: the midfield logo): fill and border, as on the team picker. */
+  primary?: string
+  secondary?: string
   /** D85: the share of the crowd in this team's colors (the home team; 0.5 normally, more at a
    *  white-out). */
   crowd?: number
@@ -64,6 +67,8 @@ export function paintTeams(teams: [TeamInfo, TeamInfo]): void {
       stripe: u.stripe,
       socks: u.socks,
       endZone: shade(t.primary, 0.9),
+      primary: t.primary,
+      secondary: t.secondary,
       fans: [t.primary, t.primary, t.secondary, shade(t.primary, 0.7)],
       // A home team in an all-white set (the Bengals' white set, say) gets a white-out: most of the
       // crowd in white, a few in the team color (D85).

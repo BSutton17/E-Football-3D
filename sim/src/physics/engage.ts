@@ -6,6 +6,8 @@
 import { clamp, hypot2 } from '../math'
 import { random, type RngState } from '../rng'
 import type { GameState, Player, TeamId } from '../types'
+import { PLAY_BY_ID } from '../plays/playbook'
+import { FORMATIONS } from '../plays/formations'
 
 /**
  * Holding (tunable): the chance a beaten blocker grabs instead of letting go, which draws a flag.
@@ -18,6 +20,53 @@ export const HOLD_CHANCE = { pass: 0.0175, run: 0.01 }
  *  the rush walks the pocket back. Was 0.42 / 0.32 and 0.8 / 0.55. */
 export const PASS_RUSH = { shedDL: 0.62, shed: 0.45, pushDL: 1.2, push: 0.8 }
 
+/**
+ * A rusher who beats his man with a bull rush or a swim (D102, the user: "over powering or swim moving a
+ * OL should stun them, they shouldnt be able to reblock immediately"): the blocker is stunned this long
+ * (can't block, staggers at STUN_SPEED), and nobody can pick the rusher up for `free` seconds.
+ */
+export const RUSH_STUN = { power: 1.6, swim: 1.3, free: 1.2 }
+
+/**
+ * The QB left the pocket (D102, the user: "if the qb drops back too far, the DE should automatically be
+ * let through, same with rolling out to the left or right"): more than `past` yd deeper than the play's
+ * own drop point (and never less than `deep` yd behind the line), or wider than `wide` yd from the
+ * ball's spot, a tackle can't keep the end walled off any more, so he lets his defensive end go (both
+ * ends on a deep drop; on a rollout the end on that side), and nobody picks him up again while the QB
+ * stays out there.
+ */
+export const ESCAPE_RELEASE = { deep: 8.5, past: 2.5, wide: 7.5, free: 1.5 }
+
+/**
+ * Which ends the QB has let through by leaving the pocket: 0 none, 2 both (he dropped too deep), or ±1
+ * the side he rolled out to (field x relative to the ball: only the end on that side; the backside end
+ * is still blocked, as on a real bootleg, where the play side is the one that gets home).
+ */
+export function qbEscape(s: GameState): 0 | 1 | -1 | 2 {
+  const play = s.play
+  if (!play || play.isRun || play.special || play.passThrown || s.ball.state !== 'held') return 0
+  const qb = s.players[s.ball.carrier]
+  if (!qb || qb.ai.tag !== 'QB' || qb.ai.role === 'runner') return 0
+  const behind = (play.losZ - qb.z) * play.dir
+  if (behind < 0) return 0
+  const call = PLAY_BY_ID[play.call.offense]
+  const designed = call ? (FORMATIONS[call.formation]?.qbDepth ?? 5) + call.drop : 6
+  if (behind > Math.max(ESCAPE_RELEASE.deep, designed + ESCAPE_RELEASE.past)) return 2
+  const wide = qb.x - s.sit.ballX
+  return Math.abs(wide) > ESCAPE_RELEASE.wide ? (Math.sign(wide) as 1 | -1) : 0
+}
+
+/** Is the passer outside the pocket (too deep or rolled out)? */
+export function qbLeftPocket(s: GameState): boolean {
+  return qbEscape(s) !== 0
+}
+
+/** Is this defender an end the QB has let through? */
+function endLoose(s: GameState, esc: 0 | 1 | -1 | 2, d: Player): boolean {
+  if (esc === 0 || d.pos !== 'DE') return false
+  return esc === 2 || Math.sign(d.x - s.sit.ballX) === esc
+}
+
 export const ENGAGE_DIST = 1.0
 /** How far a human's block click reaches (yd), to a man roughly in front of him (D50). */
 export const HUMAN_BLOCK_REACH = 1.7
@@ -28,7 +77,7 @@ const SEP = 0.95
 export const PUNT_WALL_DIST = 14
 
 export function canBlock(s: GameState, p: Player): boolean {
-  if (!p.onField || p.downT > 0 || p.shedT > 0 || p.engaged >= 0) return false
+  if (!p.onField || p.downT > 0 || p.shedT > 0 || (p.stunT ?? 0) > 0 || p.engaged >= 0) return false
   if (s.ball.state === 'held' && s.ball.carrier === p.id) return false
   // A human blocks when he clicks (D50), not by walking into someone.
   if (p.human && !(p.blockT > 0)) return false
@@ -87,6 +136,7 @@ export function blockingTeam(s: GameState): TeamId {
 export function startBlocks(s: GameState): void {
   const play = s.play
   if (!play) return
+  const esc = qbEscape(s)
   for (const b of s.players) {
     if (b.team !== blockingTeam(s)) continue
     if (!canBlock(s, b)) continue
@@ -95,7 +145,7 @@ export function startBlocks(s: GameState): void {
     // Your assigned man first; anyone else only if he runs right into you. (A human's click reaches a
     // little further: whoever's in front of him.)
     const mine = b.ai.target >= 0 && !b.human ? s.players[b.ai.target] : null
-    if (mine && mine.team !== b.team && canBeBlocked(mine) && !runnerPast(s, b.team, mine) && hypot2(mine.x - b.x, mine.z - b.z) < ENGAGE_DIST) {
+    if (mine && mine.team !== b.team && canBeBlocked(mine) && !endLoose(s, esc, mine) && !runnerPast(s, b.team, mine) && hypot2(mine.x - b.x, mine.z - b.z) < ENGAGE_DIST) {
       b.engaged = mine.id
       mine.engaged = b.id
       b.engageT = mine.engageT = 0
@@ -103,7 +153,7 @@ export function startBlocks(s: GameState): void {
     }
     bestD = b.human ? HUMAN_BLOCK_REACH : mine ? 0.75 : ENGAGE_DIST
     for (const d of s.players) {
-      if (d.team === b.team || !canBeBlocked(d) || runnerPast(s, b.team, d)) continue
+      if (d.team === b.team || !canBeBlocked(d) || runnerPast(s, b.team, d) || endLoose(s, esc, d)) continue
       // Don't block a defender standing behind you (no blocks in the back).
       const dd = hypot2(d.x - b.x, d.z - b.z)
       if (dd >= bestD) continue
@@ -158,12 +208,18 @@ export function updateBlocks(s: GameState, dt: number, rng: RngState, humanMove:
   if (!play) return
   const pass = !play.isRun && !(s.ball.state === 'held' && s.players[s.ball.carrier]?.ai.tag !== 'QB')
   const carrier = s.ball.state === 'held' ? s.players[s.ball.carrier] : null
+  const esc = qbEscape(s)
   for (const b of s.players) {
     if (b.engaged < 0 || b.team !== blockingTeam(s)) continue
     const d = s.players[b.engaged]
     if (!d || d.team === b.team) continue
     if (!d.onField || d.downT > 0 || b.downT > 0) {
       release(s, b)
+      continue
+    }
+    // The QB is out of the pocket: the ends are let through.
+    if (endLoose(s, esc, d)) {
+      release(s, b, ESCAPE_RELEASE.free)
       continue
     }
     // The runner is by him: let go (no holding a man who can't make the play any more).
@@ -232,7 +288,10 @@ export function updateBlocks(s: GameState, dt: number, rng: RngState, humanMove:
       // Shed: the defender slips off to one side.
       const side = wonSide !== 0 ? wonSide * -play.dir : (b.x - d.x) * play.dir >= 0 ? -1 : 1
       d.x += side * (won ? 0.6 : 0.35)
-      release(s, b, 0.7)
+      // A bull rush or a swim leaves the blocker stunned (D102); he can't just turn and grab him again.
+      const stun = won && mv && (mv.kind === 'power' || mv.kind === 'swim') && dl
+      release(s, b, stun ? RUSH_STUN.free : 0.7)
+      if (stun) b.stunT = mv.kind === 'power' ? RUSH_STUN.power : RUSH_STUN.swim
       b.vx *= 0.5
       b.vz *= 0.5
       continue

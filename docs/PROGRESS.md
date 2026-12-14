@@ -11,6 +11,40 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-14: D102, five requests: jet sweeps for a human WR, slower QB and ends let through, phone punt catches, midfield logo, stunned blockers
+
+**What was built** (details are in D102):
+- **Jet sweeps:** as a WR, you are the jet man 3 times in 4.
+- **The human QB:** slower, from earlier in the drop.
+  - The computer QB is a little slower, with its drop timing unchanged.
+  - Dropping more than 2.5 yd past the play's drop point lets both defensive ends through.
+  - Rolling more than 7.5 yd wide lets the end on that side through.
+- **Punts on a touch screen:** the returner's hands reach 0.9 yd further.
+- **Midfield logo:** the home team's badge, 12 yd across.
+- **Stunned blockers:** a human lineman's winning bull rush or swim stuns the blocker for 1.6 or 1.3 s. He
+  moves slowly and can't block, and nobody else can pick up the rusher for 1.2 s.
+
+**How it was checked:**
+- `npm run typecheck`: all 4 configs pass.
+- `npx vitest run`: 260 tests pass.
+  - `jet-human.test.ts` (2 tests).
+  - `rush-d102.test.ts` (5 tests): the QB's pace, a deep drop, a rollout, the stun, and the punt reach.
+  - `scramble.test.ts`: the rollout release is off inside it, and more seeds.
+- `npm run build` passes.
+- Lab, 8 seeds × 60 plays, computer against computer:
+  - before: 71.7% completions, 8.9 yards per attempt, 5.3% sacks, 3 interceptions;
+  - after: 71.9%, 7.8, 4.5%, 3.
+- Browser:
+  - The top view of a KC home game shows the badge at the 50. A crop was checked at phone size.
+  - The aerial view of Buffalo's stadium.
+  - `scripts/drive-d102.mjs` (a human WR forced into a jet sweep) at desktop and phone sizes.
+
+**Not tested:**
+- A real phone.
+- Whether the stun and the escape rule feel right in play.
+- The rollout line (7.5 yd) and the QB pace are first guesses. Tell me if rollouts are now too costly or
+  still too easy.
+
 ## 2026-12-14: D101, iPhone Duo unfolded was called folded (fixed)
 
 **What was built:**

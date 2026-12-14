@@ -3119,3 +3119,67 @@ fell short of that.
 - **Just lowering 1640 to 1300.** A squarish outer screen of 1300–1400 px would then count as unfolded.
   Comparing with the biggest size seen catches that once the phone has been opened.
 - **Trusting more spec figures from search.** That is how D100 went wrong.
+
+## D102: Jet sweeps for a human receiver, a slower QB, ends let through, punt catches on phones, the midfield logo, stunned blockers
+
+The user's five requests, one at a time.
+
+**1. "When playing as WR, if there is a jet sweep play there should be a 75% chance you are the one
+running it."**
+- On a jet sweep, if the human's receiver is on the field and isn't the jet man, he swaps spots and roles
+  with him 3 times in 4.
+- The swap uses the game's own random numbers, so online games stay in step.
+- The motion runs on its own, as it does for anyone. After the snap the QB hands off when the jet man
+  passes him, as he does for a computer runner.
+- `jet-human.test.ts` checks that he is the jet man about 75% of the time over 40 seeds, and that he gets
+  the handoff.
+
+**2. "The qb is still way too fast; if the qb drops back too far, the DE should automatically be let
+through, same with rolling out to the left or right."**
+- **The human QB's pace** (`POCKET_HUMAN`):
+  - 0.5 of his speed in the tackle box and 0.68 outside it (D95 had 0.62 and 0.9);
+  - the slowdown now starts at 0.3 s after the snap and is full by 0.8 s (D95: 0.6–1.2 s).
+  - Sprinting straight back for 2 s now covers 5–10.5 yd, where it used to be about 14.
+- **The computer QB's pace** (`POCKET`): 0.55 and 0.75, with D95's timing kept.
+  - Its drops are timed to its reads, and the human's earlier slowdown made it throw late: completions
+    fell from 72% to 63% and interceptions tripled.
+  - With these numbers, in the lab run (480 plays): 71.9% completions, 7.8 yards per attempt, 4.5% sacks.
+    Before: 71.7%, 8.9, 5.3%.
+- **Ends let through** (`qbEscape` in engage.ts):
+  - Too deep: more than 2.5 yd past the play's own drop point (QB depth plus drop), and at least 8.5 yd
+    behind the line. Both ends are let go.
+  - Rolled out: more than 7.5 yd wide of the ball. Only the end on that side is let go. That's how a real
+    bootleg works: the play-side end is the one who gets home.
+  - Nobody picks a loose end up again while the QB stays out there.
+  - The lab result for the computer was unchanged, because computer QBs don't go that deep or wide before
+    they throw.
+- **Rejected:**
+  - Freeing both ends on a rollout.
+  - A 6.5 yd rollout line. Rolling toward the end, the QB was caught 0.2–0.9 s later on almost every play
+    (16 of 18).
+- `scramble.test.ts` checks the zone defenders closing on a running QB. It turns the rollout release off,
+  since that test is about the coverage, not the rush.
+
+**3. "On mobile during punts, the catch radius of punts should be larger."**
+- New field `PlayerInput.touch`, set by the client while touch controls show and passed through online
+  play.
+- A human on a touch screen catching a punt gets +0.9 yd of hand reach (`PUNT_TOUCH_REACH`). Normal reach
+  is about 0.75 yd with his hands up.
+- How well he catches it still depends on how far he stretches, so a fingertip grab is still riskier.
+- Kickoffs and passes are unchanged. The request was punts only.
+
+**4. "Team logos should be in the middle of the field like real life."**
+- The home team's badge is painted at midfield, 12 yd across, turned to face the sideline like a real
+  one.
+- The badge is the game's own team logo (D13): a rounded square in the team's color, bordered in its
+  second color, with the abbreviation in white.
+- No real logos. The standing rule is "no logos or sponsor names (colors and shapes only)", and the game
+  has no art for them.
+
+**5. "When playing as a DE, over powering or swim moving a OL should stun them, they shouldn't be able to
+reblock immediately."**
+- When a human lineman beats a blocker with a bull rush or a swim:
+  - the blocker is stunned for 1.6 s after a bull rush, 1.3 s after a swim (`RUSH_STUN`);
+  - while stunned he moves at 35% speed and can't block anyone;
+  - no other blocker can pick up the rusher for 1.2 s (it was 0.7 s).
+- A spin, a computer rusher's win, and a linebacker or DB fighting off a block are unchanged.

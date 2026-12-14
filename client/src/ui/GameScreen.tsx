@@ -476,6 +476,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   // Free look (E): keep running the way you were going when you turned it on; the mouse just looks.
   input.moveYaw = routing && input.freeLookOn ? input.freeLookYaw : null
   // Phone assists (D91): the view follows the ball and the carrier, forward runs to the catch spot.
+  input.touch = touch
   input.assist = touch && settings.phoneAssist
   input.assistLook = settings.assistLook
   input.assistCatchSpot = settings.assistCatchSpot

@@ -61,6 +61,8 @@ export class InputManager {
   freeLookYaw = 0
   /** Phones: SPRINT is a toggle (switched on at every snap), not a button to hold (D38). */
   touchSprint = false
+  /** Touch controls are showing (D102): the sim gives a phone's punt returner a bigger catch radius. */
+  touch = false
   /** Phone assists on (D91, assist.ts): set by GameScreen when touch controls show and the setting is on. */
   assist = false
   /** Which assists are on (D95, each its own setting); they act only while `assist` is on. */
@@ -362,6 +364,7 @@ export class InputManager {
     inp.passLob = this.passLob
     inp.keepIn = this.keepOut
     inp.autoHands = getSettings().autoHands
+    inp.touch = this.touch
     inp.click = this.clickEdge
     inp.dblClick = this.dblEdge
     // A keyboard-bound swat (action2 pressed) counts as a double-click.

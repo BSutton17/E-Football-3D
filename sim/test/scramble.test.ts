@@ -1,5 +1,6 @@
 // D72: computer defenders react to a QB scramble: underneath zones squeeze toward him and rally, so a
 // QB who escapes the pocket picks up a few yards, not a free 12.
+import { ESCAPE_RELEASE } from '../src/physics/engage'
 import { describe, expect, it } from 'vitest'
 import { DT, hypot2, neutralInput, newGame, step, submitCall, type GameState } from '../src/index'
 
@@ -15,8 +16,13 @@ describe('scramble', () => {
   it('zone defenders close on a QB who rolls out and runs, and he gains a few yards, not a dozen', { timeout: 120000 }, () => {
     const gains: number[] = []
     const nearest: number[] = []
-    // D95: more seeds, since the stronger rush sacks some rollouts before he gets out.
-    for (const seed of [1, 2, 3, 5, 7, 8, 9, 10]) {
+    // D95: more seeds, since the stronger rush sacks some rollouts before he gets out. D102: this is about
+    // the coverage closing on a runner, so the rollout's release of the end (rush-d102.test.ts) is off
+    // here: with it on, the play-side end sacks nearly every one of these slow, wide rollouts.
+    const wide = ESCAPE_RELEASE.wide
+    ESCAPE_RELEASE.wide = 99
+    try {
+    for (const seed of [1, 2, 3, 5, 7, 8, 9, 10, 11, 12, 13, 14]) {
       const s = newGame({ seed, human: { team: 0, offPos: 'QB', defPos: 'LB' }, quarterSeconds: 300 })
       s.firstPossession = 0
       until(s, () => s.phase === 'huddle' && s.awaitingCall === 'offense')
@@ -43,6 +49,9 @@ describe('scramble', () => {
       if (s.play?.result !== 'tackle' && s.play?.result !== 'outOfBounds') continue
       gains.push((s.play.endZ! - los) * dir)
       nearest.push(atLos)
+    }
+    } finally {
+      ESCAPE_RELEASE.wide = wide
     }
     expect(gains.length).toBeGreaterThanOrEqual(3)
     const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length

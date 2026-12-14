@@ -637,7 +637,9 @@ function updateKickBall(s: GameState, dt: number): void {
     // Catch?
     const onField = s.players.filter((p) => p.onField)
     const cands = onField.filter((p) => p.catchIntent === 'catch')
-    const c = findContact(b, p0, cands)
+    // On a phone the punt returner's hands reach further (D102): judging a punt's flight on a small
+    // screen with a thumbstick is much harder than with a mouse and keys.
+    const c = findContact(b, p0, cands, sp === 'punt' ? (p) => (p.human && p.touchHands ? PUNT_TOUCH_REACH : 0) : undefined)
     if (c) {
       const out = resolveContact(b, c, onField, s.rng)
       if (out === 'caught') {
@@ -768,9 +770,16 @@ export function stepKickLive(s: GameState, inputs: Inputs, dt: number): void {
 
 /** The human on a kick: runs with his own input; a returner's hands come up for the ball (click or auto
  *  hands), and Enter (the hike key) signals a fair catch on a punt. */
+/**
+ * Extra hand reach (yd) for a human catching a punt on a touch screen (D102, the user: "On mobile during
+ * punts, the catch radius of punts should be larger"). Normal reach is about 0.75 yd with hands up.
+ */
+export const PUNT_TOUCH_REACH = 0.9
+
 function humanKickTick(s: GameState, p: Player, input: PlayerInput, dt: number): void {
   const play = s.play!
   const b = s.ball
+  p.touchHands = !!input.touch
   p.handsT = Math.max(0, p.handsT - dt)
   if (input.click && b.state === 'air') p.handsT = 0.8
   p.ai.dvx = input.moveX * 6

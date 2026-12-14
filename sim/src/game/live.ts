@@ -681,7 +681,11 @@ export function whistles(s: GameState): void {
  * ball up and eyes downfield, in traffic. Inside the tackle box the most; outside it (he's escaped
  * wide) less; past the line he's a runner at full speed.
  */
-export const POCKET = { box: 0.62, wide: 0.9, rampFrom: 0.6, rampTo: 1.2 }
+export const POCKET = { box: 0.55, wide: 0.75, rampFrom: 0.6, rampTo: 1.2 }
+/** A human passer (D102, the user: "The qb is still way too fast"): slower still, and from earlier in the
+ *  drop, so he can't sprint back 15 yards or out to the sideline. (The computer's drops are timed to its
+ *  reads, so it keeps the later ramp.) D95 had 0.62 / 0.9 from 0.6–1.2 s for both. */
+export const POCKET_HUMAN = { box: 0.5, wide: 0.68, rampFrom: 0.3, rampTo: 0.8 }
 
 function pocketPace(s: GameState): void {
   const play = s.play!
@@ -692,8 +696,9 @@ function pocketPace(s: GameState): void {
       continue
     }
     // The drop itself is at speed; the pocket slows him from the end of it (blended in over ~0.6 s).
-    const k = clamp((sinceSnap(s) - POCKET.rampFrom) / (POCKET.rampTo - POCKET.rampFrom), 0, 1)
-    const slow = Math.abs(p.x - s.sit.ballX) <= TACKLE_BOX_HALF ? POCKET.box : POCKET.wide
+    const P = p.human ? POCKET_HUMAN : POCKET
+    const k = clamp((sinceSnap(s) - P.rampFrom) / (P.rampTo - P.rampFrom), 0, 1)
+    const slow = Math.abs(p.x - s.sit.ballX) <= TACKLE_BOX_HALF ? P.box : P.wide
     p.pocketSlow = 1 + (slow - 1) * k
   }
 }

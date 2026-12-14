@@ -49,7 +49,7 @@ export function handsOf(p: Player): { cx: number; cy: number; cz: number; reach:
 }
 
 /** Who can touch the ball this tick, if anyone? Earliest contact along the segment wins. */
-export function findContact(b: Ball, p0: { x: number; y: number; z: number }, players: Player[]): Contact | null {
+export function findContact(b: Ball, p0: { x: number; y: number; z: number }, players: Player[], extraReach?: (p: Player) => number): Contact | null {
   let best: Contact | null = null
   if (b.batted) return null
   for (const p of players) {
@@ -58,6 +58,7 @@ export function findContact(b: Ball, p0: { x: number; y: number; z: number }, pl
     if (p.id === b.thrower && b.airT < 0.35) continue
     if (p.id === b.touchedBy && b.airT - b.touchAt < 0.22) continue
     const h = handsOf(p)
+    if (extraReach) h.reach += extraReach(p)
     const c = segPointClosest(p0.x, p0.y, p0.z, b.x, b.y, b.z, h.cx, h.cy, h.cz)
     const d = Math.sqrt(c.d2)
     if (d <= h.reach && p.catchIntent !== 'none') {

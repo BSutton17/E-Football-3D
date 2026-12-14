@@ -22,8 +22,11 @@ export function fatigueMult(stamina: number): number {
 
 /** The fastest this player can run right now. */
 export function maxSpeed(p: Player, sprint: boolean): number {
-  return topSpeed(p.r.speed) * fatigueMult(p.stamina) * (sprint ? 1 : JOG_FRACTION) * (p.pocketSlow ?? 1)
+  return topSpeed(p.r.speed) * fatigueMult(p.stamina) * (sprint ? 1 : JOG_FRACTION) * (p.pocketSlow ?? 1) * ((p.stunT ?? 0) > 0 ? STUN_SPEED : 1)
 }
+
+/** A stunned blocker (D102) staggers at this share of his speed. */
+export const STUN_SPEED = 0.35
 
 export function isDown(p: Player): boolean {
   return p.downT > 0
@@ -281,6 +284,7 @@ export function tickMoves(p: Player, dt: number): void {
     p.downT = Math.max(0, p.downT - dt)
   }
   if (p.shedT > 0) p.shedT = Math.max(0, p.shedT - dt)
+  if ((p.stunT ?? 0) > 0) p.stunT = Math.max(0, p.stunT! - dt)
   if (p.move === 'none' || p.move === 'jump' || p.move === 'dive') {
     if (p.move !== 'none') p.moveT += dt
     return

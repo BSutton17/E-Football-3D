@@ -456,6 +456,7 @@ export function sanitize(i: Partial<PlayerInput>): PlayerInput {
     dblClick: !!i.dblClick,
     power: num(i.power, 0.05, 1, 0.8),
     freeLook: !!i.freeLook,
+    touch: !!i.touch,
   }
 }
 

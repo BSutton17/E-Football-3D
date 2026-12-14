@@ -50,6 +50,8 @@ export interface PlayerInput {
   power: number
   /** Free look is on (D50): the camera looks one way while the hips turn to where he runs. */
   freeLook?: boolean
+  /** Played on a touch screen (D102): a punt returner's hands reach further (see PUNT_TOUCH_REACH). */
+  touch?: boolean
 }
 
 export function neutralInput(lookYaw = 0): PlayerInput {
@@ -173,6 +175,10 @@ export interface Player {
   downT: number
   /** Speed multiplier for a passer holding the ball in the pocket (D95; 1 otherwise), set each tick. */
   pocketSlow?: number
+  /** Seconds a blocker stays stunned after a rusher's bull rush or swim beat him (D102): slow, can't block. */
+  stunT?: number
+  /** This human is on a touch screen (D102), copied from his input on kicks. */
+  touchHands?: boolean
   /** Which way he went down: 1 forward (face down), −1 back (on his back). */
   fall: number
   /** How he went down (D80), for the animation: a plain fall, a big hit, rolled to the side, spun down,
