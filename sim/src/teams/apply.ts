@@ -7,6 +7,8 @@ import { MASS_LB, defaultRatings, type Pos, type Ratings } from '../ratings'
 import type { GameState, Player, TeamId } from '../types'
 import { NFL_TEAMS, type NflPlayer, type NflTeam } from './nfl'
 import { ROSTER_INFO } from './rosterInfo'
+import { FULL_ROSTERS, type RosterEntry } from './fullRosters'
+import { makePlayer } from '../factory'
 
 export interface TeamInfo {
   id: string
@@ -20,6 +22,9 @@ export interface TeamInfo {
   phrase: string
   /** The uniform set this team wears in this game (teams/uniforms.ts, D84). */
   uniform?: string
+  /** Player ids of the team's kick and punt returners in depth order (D99; real teams only). */
+  kr?: number[]
+  pr?: number[]
 }
 
 export const GENERIC_TEAMS: [TeamInfo, TeamInfo] = [
@@ -108,8 +113,85 @@ export function applyNflTeam(s: GameState, team: TeamId, t: NflTeam): void {
   mine('D', 'CB').forEach((p, i) => put(p, cb[i], t.def))
   mine('D', 'S').forEach((p, i) => put(p, sf[i], t.def))
   mine('D', 'LB').forEach((p, i) => put(p, lb[i], t.def))
-  numberTeam(s, team, t.abbr)
-  s.teams[team] = teamInfo(t)
+  const extra = fullRoster(s, team, t)
+  numberTeam(s, team, t.abbr, extra)
+  s.teams[team] = { ...teamInfo(t), ...returners(s, team, t) }
+}
+
+/** A full roster is 53; the game has no long snapper, so the extra spot stays open. */
+export const ROSTER_SIZE = 53
+const OFFENSE: Pos[] = ['QB', 'RB', 'FB', 'WR', 'TE', 'T', 'G', 'C', 'K', 'P']
+/** Speed, quickness and agility for a team's listed returners: teams pick fast men for it (D99). */
+const RETURNER_BONUS = 6
+
+/** A player E-Football-Two doesn't rate (D99): the position default, a little below the starters by depth. */
+function reserveRatings(pos: Pos, unitLevel: number, rank: number): { r: Ratings; ovr: number } {
+  const level = unitLevel - (rank >= 9 ? 14 : 4 + rank * 2.5)
+  return { r: generic(pos, level), ovr: clamp(Math.round(level - 8), 40, 90) }
+}
+
+/**
+ * The rest of the real active roster (D99, teams/fullRosters.ts): the slots E-Football-Two leaves empty
+ * get real players, then the reserves join up to 53. Depth (0 = starter) follows the order a position's
+ * players are listed in. Returns each added player's number, height and weight by name.
+ */
+function fullRoster(s: GameState, team: TeamId, t: NflTeam): Record<string, readonly [number, number, number]> {
+  const full = FULL_ROSTERS[t.abbr]
+  const info: Record<string, readonly [number, number, number]> = {}
+  if (full) {
+    const left: RosterEntry[] = [...full.players]
+    const take = (pos: Pos) => {
+      const i = left.findIndex((e) => e[1] === pos || (pos === 'FB' && e[1] === 'TE'))
+      return i >= 0 ? left.splice(i, 1)[0] : undefined
+    }
+    const level = (pos: Pos) => (OFFENSE.includes(pos) ? t.off : t.def)
+    const name = (p: Player, e: RosterEntry, rank = e[5]) => {
+      const { r, ovr } = reserveRatings(p.pos, level(p.pos), rank)
+      p.r = r
+      p.ovr = ovr
+      p.name = e[0]
+      info[e[0]] = [e[2], e[3], e[4]]
+    }
+    // The empty slots first (the third DE and DT, a missing fullback): a real backup, rated as one.
+    for (const p of s.players) {
+      if (p.team !== team || p.name || p.pos === 'K' || p.pos === 'P') continue
+      const e = take(p.pos)
+      if (e) name(p, e, Math.max(2, e[5]))
+    }
+    // Then the reserves.
+    for (const e of left) {
+      if (s.players.filter((q) => q.team === team).length >= ROSTER_SIZE) break
+      const pos = e[1] as Pos
+      const p = makePlayer(s.players.length, team, OFFENSE.includes(pos) ? 'O' : 'D', pos, 0)
+      name(p, e)
+      s.players.push(p)
+    }
+    // A returner E-Football-Two rates keeps his own numbers; a reserve gets the returner's legs.
+    for (const n of new Set([...full.kr, ...full.pr])) {
+      if (!(n in info)) continue
+      const p = s.players.find((q) => q.team === team && q.name === n)
+      if (!p) continue
+      p.r.speed = clamp(p.r.speed + RETURNER_BONUS, 1, 99)
+      p.r.acceleration = clamp(p.r.acceleration + RETURNER_BONUS, 1, 99)
+      p.r.agility = clamp(p.r.agility + RETURNER_BONUS, 1, 99)
+    }
+  }
+  // Depth by the order each position is listed (starters first; the fullback slot counts on its own).
+  const seen: Record<string, number> = {}
+  for (const p of s.players) {
+    if (p.team !== team) continue
+    p.depth = seen[p.pos] ?? 0
+    seen[p.pos] = p.depth + 1
+  }
+  return info
+}
+
+/** The team's kick and punt returners as player ids, in depth order (D99). */
+function returners(s: GameState, team: TeamId, t: NflTeam): { kr?: number[]; pr?: number[] } {
+  const full = FULL_ROSTERS[t.abbr]
+  if (!full) return {}
+  const ids = (names: string[]) => names.map((n) => s.players.find((q) => q.team === team && q.name === n)?.id ?? -1).filter((id) => id >= 0)
+  return { kr: ids(full.kr), pr: ids(full.pr) }
 }
 
 /** Where a player without a known number looks for a free one, in order (the NFL's ranges by position). */
@@ -122,8 +204,8 @@ const NUM_RANGES: Record<Pos, [number, number][]> = {
 }
 
 /** Real jersey numbers, heights and weights (D64), and no two teammates in the same number. */
-function numberTeam(s: GameState, team: TeamId, abbr: string): void {
-  const info = ROSTER_INFO[abbr] ?? {}
+function numberTeam(s: GameState, team: TeamId, abbr: string, extra: Record<string, readonly [number, number, number]> = {}): void {
+  const info = { ...extra, ...(ROSTER_INFO[abbr] ?? {}) }
   const used = new Set<number>()
   const later: Player[] = []
   for (const p of s.players.filter((q) => q.team === team)) {
@@ -146,6 +228,8 @@ function numberTeam(s: GameState, team: TeamId, abbr: string): void {
       }
       if (n >= 0) break
     }
+    // Every number in his ranges taken (a full roster, D99): any free one.
+    for (let c = 1; n < 0 && c <= 99; c++) if (!used.has(c)) n = c
     p.num = n >= 0 ? n : p.num
     used.add(p.num)
   }

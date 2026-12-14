@@ -671,3 +671,19 @@ kbd { display: inline-block; min-width: 1.4em; padding: 0 4px; border-radius: 4p
 }
 .net-uni { display: flex; align-items: center; gap: 8px; padding: 4px 10px; font-size: 13px; background: rgba(0,0,0,0.25); }
 .net-uni select { font-size: 13px; }
+
+/* The roster screen (D99). */
+.roster-wrap { z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.6); }
+.roster-view { width: min(980px, 96vw); max-height: 92vh; max-height: 92dvh; display: flex; flex-direction: column; background: #141a1f;
+  border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; overflow: hidden; }
+.rv-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.12); }
+.rv-head b { font-size: 18px; } .rv-count { opacity: 0.7; font-size: 13px; margin-right: auto; }
+.rv-body { overflow-y: auto; padding: 8px 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.rv-body h4 { margin: 4px 0 6px; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); }
+.rv-pos h5 { margin: 6px 0 2px; font-size: 11px; opacity: 0.7; font-weight: 800; letter-spacing: 0.5px; }
+.rv-pos ul { list-style: none; margin: 0; padding: 0; }
+.rv-pos li { display: flex; gap: 8px; font-size: 13px; padding: 1px 0; opacity: 0.85; }
+.rv-pos li.starter { font-weight: 800; opacity: 1; }
+.rv-num { width: 24px; text-align: right; opacity: 0.7; } .rv-name { flex: 1; } .rv-ovr { width: 24px; text-align: right; opacity: 0.8; }
+.rv-note { margin: 0; padding: 6px 14px 10px; font-size: 12px; opacity: 0.7; }
+@media (max-height: 430px) { .rv-body { grid-template-columns: repeat(3, 1fr); gap: 8px; } .rv-pos li { font-size: 11px; } .rv-head { padding: 4px 10px; } .rv-note { display: none; } }

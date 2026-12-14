@@ -145,6 +145,8 @@ export interface Player {
   ovr: number
   /** Height in inches (0 = the position's typical height). */
   heightIn: number
+  /** Depth at his position (D99): 0 the starter, 1 the first backup, ... Kick units prefer backups. */
+  depth?: number
   r: Ratings
   /** Mass in pounds (momentum in collisions). */
   mass: number
@@ -389,6 +391,12 @@ export interface HumanSetup {
   name: string
   /** The player this human drives this play, −1 watching. */
   pid: number
+  /** His own two players (D99): the offense and the defense player he picked (−1 none). */
+  offId: number
+  defId: number
+  /** On a kick (D99) he plays whoever really lines up in his spot (the team's kick returner, a cover man):
+   *  that player's id, −1 watching; undefined on a scrimmage play (he plays his own). */
+  stId?: number
   /** Called the offense / defense this game (QB and Mike call plays, D13). */
   callsOffense: boolean
   callsDefense: boolean

@@ -9,6 +9,7 @@
 // - Any player can pause the game for everyone (D92); anyone can resume it, after a short countdown.
 import { DT } from '../constants'
 import { newGame } from '../game/setup'
+import { setControl } from '../game/humans'
 import { callTimeout, submitCall, submitDecision, callingSide } from '../game/flow'
 import { NFL_BY_ID, teamInfo } from '../teams/apply'
 import { uniformsFor } from '../teams/uniforms'
@@ -197,6 +198,8 @@ export class Room {
     if (!g) return
     const h = g.humans.find((q) => q.seat === seat)
     if (h) {
+      // Off any kick spot and back on his own two (D99), which the computer then plays.
+      setControl(g, h, undefined)
       this.gone.set(seat, h)
       g.humans = g.humans.filter((q) => q !== h)
     }
@@ -216,7 +219,10 @@ export class Room {
       this.gone.delete(seat)
       g.humans = [...g.humans, h].sort((a, b) => a.seat - b.seat)
     }
-    for (const p of g.players) if (p.seat === seat) p.human = true
+    // Back on his own players (D99; mid-kick he watches until the next play).
+    const back = g.humans.find((q) => q.seat === seat)
+    if (back) setControl(g, back, back.stId === undefined ? undefined : -1)
+    else for (const p of g.players) if (p.seat === seat) p.human = true
     // His player is whichever of his two is on the field now.
     for (const q of g.humans) q.pid = g.players.find((p) => p.human && p.seat === q.seat && p.onField)?.id ?? -1
     this.markAway()

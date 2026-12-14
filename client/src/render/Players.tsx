@@ -18,7 +18,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { GameRunner } from '../game/runner'
 import { TEAM_COLORS } from './teamColors'
 
-const MAX = 72
+// Room for both full rosters (D99: 53 a team). Only players on the field take instances.
+const MAX = 112
 
 // Segment lengths for a 6'2" player (2.06 yd); scaled per player by height.
 const THIGH = 0.46
@@ -1185,20 +1186,15 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
     for (const key2 of Object.keys(PARTS)) {
       const mesh = refs.current[key2]
       if (!mesh) continue
-      for (let j = counters[key2]; j < mesh.count; j++) mesh.setMatrixAt(j, HIDDEN)
+      // Draw only the instances used this frame (D99: the bench takes none).
+      mesh.count = counters[key2]
       mesh.instanceMatrix.needsUpdate = true
       if (recolor && mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     }
 
     function hideAll(_i: number) {
+      // Off the field: no instances at all (D99); the used ones are packed and the count cut to them.
       BALL_ANCHOR[_i * 4 + 3] = 0
-      for (const [k2, part] of Object.entries(PARTS)) {
-        const mesh = refs.current[k2]
-        for (let n = 0; n < part.per; n++) {
-          const j = counters[k2]++
-          mesh?.setMatrixAt(j, HIDDEN)
-        }
-      }
     }
 
     function place(k2: string, _i: number, p: Player, rc: boolean, col: THREE.Color, build: () => void) {

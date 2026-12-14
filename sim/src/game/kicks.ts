@@ -13,7 +13,7 @@
 //   • Field goal / extra point: holder 7 yd back, kicked ~1.3 s after the snap; good if it passes between
 //     the uprights above the crossbar at the end line. A miss gives the ball back at the spot of the kick
 //     (or the 20). Blocks happen when a rusher gets to the kick point.
-import { syncHumanIds } from './humans'
+import { setControl, syncHumanIds } from './humans'
 import { tagOf as nameTag } from '../teams/apply'
 import { FIELD, absZ, relYard } from '../constants'
 import { emit } from '../events'
@@ -31,7 +31,7 @@ import type { Inputs } from '../step'
 import { carrierOf, stand, steerTo } from '../ai/common'
 import { thinkCarrier } from '../ai/carrier'
 import { pursue } from '../ai/defense'
-import { attackDir, resetForPlay } from './setup'
+import { STARTERS, attackDir, resetForPlay } from './setup'
 import { carryBall, endPlay, separate, tackles, whistles } from './live'
 
 /** Crossbar height and half the distance between the uprights (yards). */
@@ -56,21 +56,42 @@ interface Slot {
   z: number
   /** Take him from this unit instead (the kicker, listed with the offense, kicks off with the defense). */
   unit?: Unit
+  /** Backups first (D99): kick coverage and return units are mostly backups, so the starters rest. */
+  backup?: boolean
+  /** These players first, if fresh (D99: the team's real kick or punt returners). */
+  want?: number[]
 }
 
 /** Where kickoffs come down (D51): shares of all kicks. The rest (24%) land between the 10 and the 20. */
 export const KICKOFF_LANDING = { endZone: 0.2, outside: 0.01, inside10: 0.55, legShift: 0.3 }
 
-/** Pick players for slots. The human takes `humanTag` (returner or gunner, D23) and no other slot. */
-function fill(s: GameState, team: TeamId, unit: Unit, slots: Slot[], dirFace: 1 | -1, humanTag = ''): void {
+/** Depth order for a kick unit: backups first (the first backup, then the next), starters last (D99). */
+function stOrder(p: Player): number {
+  const d = p.depth ?? 0
+  return d < STARTERS[p.pos] ? 99 + d : d
+}
+
+/**
+ * Pick players for slots. Nobody is a human here (setupKick hands the humans their spots afterwards,
+ * D99), so the real returner returns kicks whoever plays him.
+ */
+function fill(s: GameState, team: TeamId, unit: Unit, slots: Slot[], dirFace: 1 | -1): void {
   const used = new Set<number>()
   for (const sl of slots) {
     let p: Player | undefined
     const u = sl.unit ?? unit
-    if (sl.tag === humanTag) p = s.players.find((q) => q.human && q.team === team && q.unit === u)
+    for (const id of sl.want ?? []) {
+      const q = s.players[id]
+      if (q && q.team === team && !q.human && !used.has(q.id) && q.stamina >= 35) {
+        p = q
+        break
+      }
+    }
     for (const pos of sl.pos) {
       if (p) break
-      p = s.players.filter((q) => q.team === team && q.unit === u && !q.human && !used.has(q.id) && q.pos === pos).sort((a, b) => (a.stamina < 35 ? 1 : 0) - (b.stamina < 35 ? 1 : 0) || a.id - b.id)[0]
+      p = s.players
+        .filter((q) => q.team === team && q.unit === u && !q.human && !used.has(q.id) && q.pos === pos)
+        .sort((a, b) => (a.stamina < 35 ? 1 : 0) - (b.stamina < 35 ? 1 : 0) || (sl.backup ? stOrder(a) - stOrder(b) : 0) || a.id - b.id)[0]
       if (p) break
     }
     if (!p) p = s.players.find((q) => q.team === team && q.unit === u && !q.human && !used.has(q.id))
@@ -99,11 +120,15 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
   s.sit.ballX = bx
   for (const p of s.players) resetForPlay(p)
   const Z = (depth: number) => losZ - dir * depth // depth behind the ball for the kicking team
-  // The human on kickoffs and punts: the returner when receiving, a gunner when kicking (D23).
-  // Field goals and extra points he watches.
+  // The human on kickoffs and punts: the returner when receiving, a gunner or a cover man when kicking
+  // (D23). He plays whoever really lines up there (D99: the team's kick returner, not its QB), so the
+  // units are filled with nobody human, then handed over. Field goals and extra points he watches.
   // Online, one human a team plays the kick (the first seat); the rest watch it.
-  const hRecv = s.humans.some((h) => h.team === recv) ? 'RET' : ''
-  const hKick = s.humans.some((h) => h.team === kicking) ? (kind === 'punt' ? 'GUN_L' : kind === 'kickoff' || kind === 'onside' ? 'COV3' : '') : ''
+  for (const h of s.humans) setControl(s, h, -1)
+  const hRecv = 'RET'
+  const hKick = kind === 'punt' ? 'GUN_L' : kind === 'kickoff' || kind === 'onside' ? 'COV3' : ''
+  const kr = s.teams[recv].kr ?? []
+  const pr = s.teams[recv].pr ?? []
 
   if (kind === 'punt') {
     const recvRoom = 100 - yl
@@ -111,20 +136,20 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
       { pos: ['T'], tag: 'OL0', x: bx - 2.6, z: Z(0.85) }, { pos: ['G'], tag: 'OL1', x: bx - 1.3, z: Z(0.85) },
       { pos: ['C'], tag: 'OL2', x: bx, z: Z(0.55) }, { pos: ['G'], tag: 'OL3', x: bx + 1.3, z: Z(0.85) },
       { pos: ['T'], tag: 'OL4', x: bx + 2.6, z: Z(0.85) },
-      { pos: ['TE'], tag: 'WING_L', x: bx - 3.7, z: Z(1.6) }, { pos: ['TE'], tag: 'WING_R', x: bx + 3.7, z: Z(1.6) },
-      { pos: ['WR'], tag: 'GUN_L', x: 5, z: Z(0.9) }, { pos: ['WR'], tag: 'GUN_R', x: FIELD.WIDTH - 5, z: Z(0.9) },
-      { pos: ['FB', 'RB'], tag: 'PP', x: bx, z: Z(5.5) },
+      { pos: ['TE'], tag: 'WING_L', x: bx - 3.7, z: Z(1.6), backup: true }, { pos: ['TE'], tag: 'WING_R', x: bx + 3.7, z: Z(1.6), backup: true },
+      { pos: ['WR'], tag: 'GUN_L', x: 5, z: Z(0.9), backup: true }, { pos: ['WR'], tag: 'GUN_R', x: FIELD.WIDTH - 5, z: Z(0.9), backup: true },
+      { pos: ['FB', 'RB'], tag: 'PP', x: bx, z: Z(5.5), backup: true },
       { pos: ['P'], tag: 'P', x: bx, z: Z(PUNT_SNAP_DEPTH) },
-    ], dir, hKick)
+    ], dir)
     const back = Math.min(43, recvRoom - 4)
     fill(s, recv, 'D', [
-      { pos: ['DE'], tag: 'R1', x: bx - 4, z: Z(-1) }, { pos: ['DT'], tag: 'R2', x: bx - 1.4, z: Z(-1) },
-      { pos: ['DT'], tag: 'R3', x: bx + 1.4, z: Z(-1) }, { pos: ['DE'], tag: 'R4', x: bx + 4, z: Z(-1) },
-      { pos: ['LB'], tag: 'R5', x: bx - 6.5, z: Z(-1.2) }, { pos: ['LB'], tag: 'R6', x: bx + 6.5, z: Z(-1.2) },
-      { pos: ['CB'], tag: 'JAM_L', x: 5, z: Z(-1.5) }, { pos: ['CB'], tag: 'JAM_R', x: FIELD.WIDTH - 5, z: Z(-1.5) },
-      { pos: ['LB'], tag: 'MID_L', x: bx - 6, z: Z(-12) }, { pos: ['S'], tag: 'MID_R', x: bx + 6, z: Z(-12) },
-      { pos: ['S', 'CB'], tag: 'RET', x: bx, z: Z(-back) },
-    ], (-dir) as 1 | -1, hRecv)
+      { pos: ['DE'], tag: 'R1', x: bx - 4, z: Z(-1), backup: true }, { pos: ['DT'], tag: 'R2', x: bx - 1.4, z: Z(-1), backup: true },
+      { pos: ['DT'], tag: 'R3', x: bx + 1.4, z: Z(-1), backup: true }, { pos: ['DE'], tag: 'R4', x: bx + 4, z: Z(-1), backup: true },
+      { pos: ['LB'], tag: 'R5', x: bx - 6.5, z: Z(-1.2), backup: true }, { pos: ['LB'], tag: 'R6', x: bx + 6.5, z: Z(-1.2), backup: true },
+      { pos: ['CB'], tag: 'JAM_L', x: 5, z: Z(-1.5), backup: true }, { pos: ['CB'], tag: 'JAM_R', x: FIELD.WIDTH - 5, z: Z(-1.5), backup: true },
+      { pos: ['LB'], tag: 'MID_L', x: bx - 6, z: Z(-12), backup: true }, { pos: ['S'], tag: 'MID_R', x: bx + 6, z: Z(-12), backup: true },
+      { pos: ['S', 'CB'], tag: 'RET', x: bx, z: Z(-back), want: pr },
+    ], (-dir) as 1 | -1)
   } else if (kind === 'fg' || kind === 'xp') {
     fill(s, kicking, 'O', [
       { pos: ['T'], tag: 'OL0', x: bx - 2.6, z: Z(0.85) }, { pos: ['G'], tag: 'OL1', x: bx - 1.3, z: Z(0.85) },
@@ -151,17 +176,20 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
     const cov: Pos[][] = [['CB'], ['S'], ['LB'], ['CB'], ['S'], ['LB'], ['CB'], ['LB'], ['S'], ['CB']]
     for (let i = 0; i < 10; i++) {
       const x = 4 + (i < 5 ? i : i + 1) * ((FIELD.WIDTH - 8) / 10)
-      kickers.push({ pos: [...cov[i], 'LB', 'S', 'CB'], tag: 'COV' + i, x, z: onside ? Z(1) : losZ + dir * 25 })
+      kickers.push({ pos: [...cov[i], 'LB', 'S', 'CB'], tag: 'COV' + i, x, z: onside ? Z(1) : losZ + dir * 25, backup: true })
     }
-    fill(s, kicking, 'D', kickers, dir, hKick)
+    fill(s, kicking, 'D', kickers, dir)
     const setupZ = losZ + dir * (onside ? 11 : 31) // receiving 34
     const blockers: Slot[] = []
     const bpos: Pos[][] = [['G'], ['T'], ['TE'], ['C'], ['FB'], ['TE'], ['G'], ['T'], ['WR']]
-    for (let i = 0; i < 9; i++) blockers.push({ pos: [...bpos[i], 'TE', 'WR', 'FB'], tag: 'BLK' + i, x: 6 + i * ((FIELD.WIDTH - 12) / 8), z: setupZ + dir * (i % 2) * 2.5 })
+    for (let i = 0; i < 9; i++) blockers.push({ pos: [...bpos[i], 'TE', 'WR', 'FB'], tag: 'BLK' + i, x: 6 + i * ((FIELD.WIDTH - 12) / 8), z: setupZ + dir * (i % 2) * 2.5, backup: true })
     const deep = losZ + dir * (100 - yl - 6) // receiving 6
-    blockers.push({ pos: ['RB'], tag: 'RET', x: FIELD.CENTER_X - 5, z: onside ? setupZ + dir * 12 : deep })
-    blockers.push({ pos: ['RB', 'WR'], tag: 'RET2', x: FIELD.CENTER_X + 5, z: onside ? setupZ + dir * 12 : deep })
-    fill(s, recv, 'O', blockers, (-dir) as 1 | -1, hRecv)
+    // The returners go in first (D99: the team's real kick returners, who may be blockers' positions).
+    const rets: Slot[] = [
+      { pos: ['RB'], tag: 'RET', x: FIELD.CENTER_X - 5, z: onside ? setupZ + dir * 12 : deep, want: kr.slice(0, 1) },
+      { pos: ['RB', 'WR'], tag: 'RET2', x: FIELD.CENTER_X + 5, z: onside ? setupZ + dir * 12 : deep, want: kr.slice(1), backup: true },
+    ]
+    fill(s, recv, 'O', [...rets, ...blockers], (-dir) as 1 | -1)
   }
 
   const b = s.ball
@@ -184,6 +212,13 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
     special: kind, blockTeam: kicking, kickT: -1, kickOutcome: '', fairCatch: false, flags: [],
   }
   for (const p of s.players) if (p.onField) p.ai.role = 'special'
+  // Each team's first human plays whoever is in his spot (D99); the rest watch.
+  for (const team of [kicking, recv]) {
+    const h = s.humans.filter((q) => q.team === team).sort((a, b) => a.seat - b.seat)[0]
+    const tag = team === recv ? hRecv : hKick
+    const p = h && tag ? s.players.find((q) => q.onField && q.team === team && q.ai.tag === tag) : undefined
+    if (h && p) setControl(s, h, p.id)
+  }
   syncHumanIds(s)
   for (const me of s.players) if (me.human && me.onField) me.ai.label = me.ai.tag === 'RET' ? 'Returner: catch it and go (Enter = fair catch on a punt)' : me.ai.tag.startsWith('GUN') ? 'Gunner: get down the field and make the tackle' : (kind === 'kickoff' || kind === 'onside' ? 'Hold until the ball lands or is caught, then ' : '') + (kind === 'kickoff' || kind === 'onside' ? 'cover your lane and make the tackle' : 'Cover the kick: stay in your lane, make the tackle')
 }

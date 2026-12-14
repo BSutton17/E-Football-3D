@@ -2906,3 +2906,107 @@ I still can't see the plays"
 - **Not verified on WebKit.** It isn't installed in this environment, and its download host isn't
   allowed. Chromium shows the cards correctly at 1280×720 and 844×390, but Chromium also did before.
   The user's phone is the real test.
+
+## D99: Full team rosters from the real depth charts; on a kick you play the man really in that spot
+
+The user: "Do research and implement full team rosters. When you are on kickoff you should be the
+actual player. We shouldn't have Joe burrow on kickoff"
+
+**What was wrong:**
+- **Thin rosters.** Each team had 34 slots: E-Football-Two's ~30 rated players plus generic, nameless
+  backups.
+- **The wrong man on kicks.** The kick line-ups put the human's own player in the returner's spot
+  (receiving) or a cover lane (kicking). As the QB you returned kickoffs as Joe Burrow.
+
+**Research and data:**
+- **ESPN is blocked here.** ESPN's roster API (used for D64's numbers) isn't reachable from this
+  environment.
+- **nflverse instead.** nflverse publishes current NFL rosters and depth charts as public files in its
+  GitHub releases (`nflverse/nflverse-data`, tags `rosters` and `depth_charts`). The 2026 depth charts
+  are snapshots; the latest is from 2026-12-13, today.
+  - They include special-teams depth: PK, P, H, LS, **KR** and **PR**.
+  - **The front shows** whether a team plays a 3-4 or a 4-3 (`pos_grp`). In a 3-4 the outside
+    linebackers are edge rushers (this game's DE) and the ends are interior linemen (DT), as
+    E-Football-Two already lists them (T.J. Watt is on Pittsburgh's line).
+- **`scripts/port-rosters.py`** writes `sim/src/teams/fullRosters.ts`. For each team it takes the
+  active players (status ACT) and the latest depth chart, and lists the rest of the roster beyond
+  E-Football-Two's players:
+  - **Per-position targets** (`TARGET`, 52 a team: a 53-man roster less the long snapper, since the
+    game has no such position): QB 2, RB 3, FB+TE 4, WR 6, T 4, G 3, C 2, edge 5, interior 4, LB 7,
+    CB 6, S 4, K and P one each.
+  - **Pick order:** best depth-chart rank first, then experience.
+  - **Returners always:** the top two kick returners and the top punt returner are always on it.
+  - **No duplicates:** a player E-Football-Two puts on any team is never added again, so no one plays
+    for two teams.
+  - **Names** are matched with E-Football-Two's spellings (accents, suffixes, nicknames through the
+    roster's football name).
+
+**Rosters in the game** (`teams/apply.ts`):
+- **E-Football-Two's starters stay** where they were, with their ratings. Its rosters are older than
+  today's depth charts, so a few starters now list as backups (Buffalo's new starting guard Alec
+  Anderson is the third guard), and a few E-Football-Two players have since changed teams. Both are
+  left as E-Football-Two has them.
+- **The empty slots** (the third DE and DT, a missing fullback) get real backups. No nameless players
+  are left.
+- **The reserves** join up to 53 (46–52 a team, depending on how many active players are left).
+  - Ratings: the position default, a little below the unit's starters by depth rank, as
+    `reserveRatings` computes.
+  - Number, height and weight are their real ones.
+  - A reserve who returns kicks gets +6 speed, acceleration and agility, since teams pick fast men
+    for it.
+- **Depth** (`Player.depth`): 0, 1, … at each position, in list order. The roster screen marks the
+  usual starters with `STARTERS` (3 WR, 3 LB, 2 CB, ...).
+- **Numbers:** when every number in a position's NFL ranges is taken (a full roster), the player gets
+  any free number.
+- **Generic teams** (no NFL team picked) keep their 34.
+
+**Kicks** (`game/kicks.ts`):
+- **Real returners.** The team's real kick returners (`TeamInfo.kr`, two deep) return kickoffs, and
+  its punt returner (`pr`) returns punts. Each goes back to the old position rule when tired.
+- **Backups on the units.** Cover men, return blockers, gunners, wings, jammers and the punt
+  rush/return unit are filled backups first, starters last. The kicking OL and FG units keep the
+  starters.
+- **You play the man in your spot.**
+  - The units are now filled with nobody human. Then each team's first human takes over whoever is in
+    his spot (`setControl`): the returner when receiving, a gunner or COV3 when kicking.
+  - His own two players keep his seat. `restoreControl` puts him back on them at the next scrimmage
+    play.
+  - On field goals and extra points he watches, as before. Online, the other humans on a team watch.
+  - `HumanSetup` gains `offId`/`defId` (his own players) and `stId` (who he drives on this kick).
+    `humanPlayer` means his own player.
+- **Online:** a human who drops is put back on his own players first. Rejoining gives him them back;
+  if a kick is on, he watches it.
+
+**Renderer:** room for 112 players. A player off the field takes no instances: the used instances are
+packed and each mesh's count is cut to them, so the bench costs nothing to draw. Before, all 68 slots
+were drawn, hidden ones as zero-size.
+
+**Roster screen:** "CIN roster" / "BUF roster" on the team select. It lists every position in depth
+order, starters in bold, and the kick and punt returners. `rosterOf(team)` builds it the way the
+game does.
+
+**Speed:** the sim runs 44 µs a tick with 99 players, against 39 µs with 68 (one game, 12 sim
+minutes).
+
+**Test changes:**
+- `jam.test.ts`: the jam chance against those ratings is about 0.32. Six tries won 4 by luck before
+  and 1 by luck now, so it uses 20 seeds.
+- `presnap.test.ts`:
+  - "Busy" is now checked as a 0.45 average over six seeds and above 0.2 for each. One call in eight
+    or so is quiet (0.28); the old code had such a seed too (seed 6).
+  - The defender running with the man in motion (D96) is skipped in the "back home at the snap" check.
+    The new random sequence met a jet motion against Cover 1.
+- New `rosters.test.ts`, five tests:
+  - full rosters, each name once per side, unique numbers, two QBs;
+  - Cincinnati's real kick returner on the roster;
+  - Joe Burrow's team receives: the human is the real kick returner while Burrow is off the field,
+    then Burrow again at the next snap;
+  - kicking off: the human is a cover man, not his own players, and at most one starter covers;
+  - a punt return by the real punt returner.
+
+**Rejected:**
+- **Rating reserves from a stats source.** No free, reachable source; this uses position defaults
+  scaled by depth instead.
+- **Keeping the human's own player on kicks when he's on the unit.** If you play the WR who is also
+  the team's returner, you return the kick as him, because he's the man really in that spot.
+- **Showing a long snapper.** The center snaps on punts and kicks, as before.

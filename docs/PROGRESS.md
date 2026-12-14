@@ -73,6 +73,48 @@ Ticked when it's built and verified, with its decision number.
 - [x] Jet sweeps: the man in jet motion takes the handoff as he passes the QB: D97
 - [x] Power bar on the far left, with a setting to hide it; the play cards rebuilt so iPhone Safari
       should draw their art: D98 (the card fix is unverified on WebKit)
+- [x] Full team rosters from the real depth charts; on a kick you play the real returner or cover man
+      in your spot, never your QB: D99
+
+## 2026-12-14: full rosters; on a kick you play the real man in that spot (D99)
+
+**What was built:**
+- **Rosters.** Each NFL team now carries 46–52 real players from nflverse's current rosters and today's
+  depth charts. E-Football-Two's rated starters are unchanged. The old nameless backups are now real
+  backups, and the rest are reserves with real numbers, heights and weights.
+- **Real returners.** Each team's real kick and punt returners return kicks.
+- **Backups on kick units.** Kick coverage, return blocking, gunners and the punt return unit use the
+  backups, starters last.
+- **You play the man in your spot.**
+  - As Cincinnati's QB you return the opening kickoff as Dohnte Meyers, the Bengals' kick returner.
+    Joe Burrow stays on the sideline, and you're Burrow again at the first snap.
+  - Kicking off, you cover as a backup on the kick team.
+- **Roster screen.** Team select has a roster button for each team: every position in depth order,
+  with the starters and the returners marked.
+- **Renderer.** Players on the bench take no draw work.
+
+**How it was checked:**
+- All three type checks pass.
+- 242 tests passed in 47 files, including the new `rosters.test.ts` (5 tests).
+- The build passes.
+- `scripts/drive-d99.mjs` in Chromium at 1280×720 and 844×390 (touch):
+  - The roster screen has 52 rows (49 players and the returners).
+  - The game as Cincinnati's QB, set to receive: on the kickoff the human is "Dohnte Meyers, RET, WR
+    #81" with Joe Burrow off the field, and at the first snap the human is "Joe Burrow QB".
+- Screenshots looked at: the roster screen at both sizes, the kickoff (HUD "WR #81 Dohnte Meyers ·
+  Returner"), and the phone pre-snap back at "QB #9 Joe Burrow".
+- Sim speed: 44 µs a tick with full rosters, 39 before.
+
+**Not done / limits:**
+- **Reserves aren't individually rated.** They have position-default ratings scaled down by depth;
+  E-Football-Two only rates its ~30 a team.
+- **E-Football-Two's rosters are older than today's.** Its starters stay starters, even where the
+  real depth chart has moved on, and a few have changed teams in real life.
+- **No long snapper**, so teams have 52 at most.
+- **Online drop/rejoin during a kick** was reasoned through and type-checked, but not run in a
+  two-browser test.
+- `fullRosters.ts` is a snapshot. Rerun `scripts/port-rosters.py` on fresh nflverse files to update it.
+
 
 ## 2026-12-13: power bar on the left, a setting to hide it, play-card fix for iPhone (D98)
 

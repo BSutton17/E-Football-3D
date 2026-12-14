@@ -7,7 +7,7 @@ import { clamp } from '../math'
 import type { Pos } from '../ratings'
 import { random, range, type RngState } from '../rng'
 import type { GameState, HumanSetup, PlayCall, Player, TeamId, Unit } from '../types'
-import { humanFor, syncHumanIds } from './humans'
+import { humanFor, humanOfSeat, restoreControl, syncHumanIds } from './humans'
 import { DEF_BY_ID, FRONT_ROLES, ZONES, deepSlide, jobsFor, type DefRole, type ZoneId } from '../plays/defense'
 import { FORMATIONS, OL_SPOTS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
@@ -72,6 +72,7 @@ export function newGame(opts: NewGameOptions): GameState {
         const depth = seen[pos] ?? 0
         seen[pos] = depth + 1
         const p = makePlayer(s.players.length, team, unit, pos, num)
+        p.depth = depth
         vary(p, s.rng, depth >= (pos === 'WR' ? 3 : pos === 'CB' ? 3 : pos === 'LB' ? 3 : pos === 'DE' || pos === 'DT' ? 2 : pos === 'S' ? 2 : pos === 'TE' ? 1 : 1) ? 1 : 0)
         s.players.push(p)
       }
@@ -90,7 +91,7 @@ export function newGame(opts: NewGameOptions): GameState {
   for (const o of [...humans].sort((a, b) => a.seat - b.seat)) {
     const h: HumanSetup = {
       seat: o.seat, name: (o.name ?? '').slice(0, 16), pid: -1,
-      team: o.team, offPos: o.offPos, defPos: o.defPos, offSlot: 0, defSlot: 0,
+      team: o.team, offPos: o.offPos, defPos: o.defPos, offSlot: 0, defSlot: 0, offId: -1, defId: -1,
       callsOffense: o.offPos === 'QB', callsDefense: o.defPos === 'LB', benchedOff: false, benchedDef: false,
     }
     // The human's two players: the first of each chosen position on his team that no other human has
@@ -101,6 +102,8 @@ export function newGame(opts: NewGameOptions): GameState {
       if (!p) continue
       p.human = true
       p.seat = h.seat
+      if (unit === 'O') h.offId = p.id
+      else h.defId = p.id
       if (unit === 'O') h.offSlot = s.players.filter((q) => q.team === h.team && q.unit === 'O' && q.pos === pos && q.id < p.id).length
       else h.defSlot = s.players.filter((q) => q.team === h.team && q.unit === 'D' && q.pos === pos && q.id < p.id).length
       // A created player takes the starter's place (D27).
@@ -121,9 +124,11 @@ export function attackDir(s: GameState, team: TeamId): 1 | -1 {
   return (team === 0 ? team0 : -team0) as 1 | -1
 }
 
-/** The viewing human's player in that unit (single player: the human's). */
+/** The viewing human's own player in that unit (single player: the human's), even on a kick (D99). */
 export function humanPlayer(s: GameState, unit: Unit, seat = s.viewSeat): Player | undefined {
-  return s.players.find((p) => p.human && p.seat === seat && p.unit === unit)
+  const h = humanOfSeat(s, seat)
+  const id = h ? (unit === 'O' ? h.offId : h.defId) : -1
+  return id >= 0 ? s.players[id] : s.players.find((p) => p.human && p.seat === seat && p.unit === unit)
 }
 
 /** Where each human lines up, by how many humans of his position come before him. */
@@ -222,6 +227,8 @@ export function setupPlay(s: GameState): void {
   const bx = (s.sit.ballX = hashSpot(s.sit.ballX))
   const m = call.mirror
   for (const p of s.players) resetForPlay(p)
+  // Back on his own players after a kick (D99).
+  restoreControl(s)
 
   // ── Offense personnel and spots ────────────────────────────────────────────
   const f = FORMATIONS[play.formation]
@@ -614,4 +621,33 @@ export function fixRobbers(s: GameState): void {
       p.ai.zoneZ = s.play.losZ + s.play.dir * ZONES.robber.depth
     }
   }
+}
+
+/** How many at each position start on offense or defense (three receivers, three linebackers, ...; D99). */
+export const STARTERS: Record<Pos, number> = { QB: 1, RB: 1, FB: 1, WR: 3, TE: 1, T: 2, G: 2, C: 1, DE: 2, DT: 2, LB: 3, CB: 2, S: 2, K: 1, P: 1 }
+
+export interface RosterRow {
+  pos: Pos
+  unit: Unit
+  num: number
+  name: string
+  ovr: number
+  /** 0 the first at his position, 1 the next, ... */
+  depth: number
+  /** Starts on offense or defense (within STARTERS at his position). */
+  starter: boolean
+  /** Kick / punt returner, 1 = first (0 no). */
+  kr: number
+  pr: number
+}
+
+/** A team's full roster as the game builds it (D99), for the roster screen. */
+export function rosterOf(teamId: string): RosterRow[] {
+  const other = teamId === 'BUF' ? 'MIA' : 'BUF'
+  const s = newGame({ seed: 1, teams: [teamId, other], quarterSeconds: 300 })
+  const t = s.teams[0]
+  return s.players.filter((p) => p.team === 0).map((p) => ({
+    pos: p.pos, unit: p.unit, num: p.num, name: p.name, ovr: p.ovr, depth: p.depth ?? 0, starter: (p.depth ?? 0) < STARTERS[p.pos],
+    kr: (t.kr ?? []).indexOf(p.id) + 1, pr: (t.pr ?? []).indexOf(p.id) + 1,
+  }))
 }

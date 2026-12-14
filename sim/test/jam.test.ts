@@ -35,7 +35,9 @@ describe('D61: jams and shoves at the line', () => {
   it('a human corner jams a receiver: he is held up, then the window closes past 5 yards', () => {
     let won = 0
     let tries = 0
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
+    // Twenty tries (D99): against these ratings a jam wins about a third of the time, and six tries
+    // were too few (a new random sequence won one of six).
+    for (let seed = 1; seed <= 20; seed++) {
       const s = atSnap(seed, 'def')
       const me = s.players[s.humanId]
       const wr = s.players.find((p) => p.onField && p.team === s.sit.possession && p.pos === 'WR')!
