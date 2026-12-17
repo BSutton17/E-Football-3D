@@ -56,6 +56,7 @@ export function MainMenu({ onPlay, onSettings, onExtra, setup }: {
             <button className="btn" onClick={() => onPlay({ kind: 'free' })}>Free Roam</button>
             <button className="btn" onClick={onSettings}>Settings</button>
             <div className="menu-extras">
+              <button className="btn small" onClick={() => onExtra('stadiums')}>Stadiums</button>
               <button className="btn small" onClick={() => onExtra('playbook')}>Playbook</button>
             </div>
           </div>

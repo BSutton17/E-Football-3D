@@ -3814,3 +3814,20 @@ The user asked to "edit the zones of any defensive play" from the main menu.
   Rejected: sending edits to the server (two players' books would differ, and it needs server checks).
 - Rejected: editing routes of offensive plays too (not asked for), editing alignments (the fronts' spots
   are shared by many calls and the run fits depend on them).
+
+## D122 — Stadium viewer in the main menu (2026-12-17)
+
+The user asked to "see every stadium" from the main menu.
+
+- **Main menu → Stadiums**: the 32 teams down the left (logos), the chosen team's home stadium in 3D,
+  its venue name, team and roof type at the top. Drag to orbit, scroll or pinch to zoom (drei's
+  OrbitControls, already installed), and five camera spots: Sideline, End zone, Overhead, Field level,
+  Upper deck, plus a slow auto-spin (on when you pick a team, off when you pick a spot).
+- **The stadium is the game's own** (`Stadium`, `Field`, `SkyDome`), painted for the chosen home team with
+  the next team in the list as the visitors (so the crowd has two colors, like a game day). The venue
+  is remounted per team (keyed), because the field and stands read the team colors once, at mount.
+  One WebGL canvas for the whole screen; switching teams doesn't make a new one.
+- **Venue names** are a small table in the viewer (public facts, 2025 season); the Chargers and Rams
+  both show SoFi Stadium, the Giants and Jets MetLife, as in real life.
+- The Overhead spot is 46 yd up, under the roofs, so roofed stadiums (Dallas) aren't just a grey lid.
+  Rejected: a true blimp shot from above the roof (shows nothing of a domed stadium).

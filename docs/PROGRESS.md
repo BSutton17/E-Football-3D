@@ -11,6 +11,18 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17 — Stadium viewer (D122)
+
+- **Built:** Main menu → **Stadiums**. Pick any of the 32 teams; its home stadium loads in 3D with the
+  venue name. Drag/pinch to look around, five camera spots, auto-spin. `client/src/ui/StadiumViewer.tsx`.
+- **Checked:** typecheck clean; vitest pass; build OK. Screenshots at 1280×720 and 844×390
+  (`scripts/drive-d122.mjs`): Chicago (sideline), Dallas (overhead, upper deck), Green Bay (field level),
+  Miami (end zone), New Orleans (overhead), Seattle (upper deck). Looked at them. First try had the
+  sideline camera inside the stands and the overhead camera above Dallas's roof (a grey screen); moved
+  both and re-checked.
+- **Not checked:** the frame rate of the orbit on a phone; pinch-zoom with real fingers.
+- **Next:** dance studio.
+
 ## 2026-12-17 — Defensive playbook editor (D121)
 
 - **Built:** Main menu → **Playbook**. Every defensive call, drawn on a field. Tap a defender to set his

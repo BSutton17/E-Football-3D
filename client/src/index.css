@@ -954,3 +954,27 @@ kbd { display: inline-block; min-width: 1.4em; padding: 0 4px; border-radius: 4p
 }
 .menu-extras { display: flex; gap: 8px; }
 .title-main .menu-extras .btn { flex: 1; text-align: center; padding: 8px 10px; font-size: 14px; }
+
+/* ── Stadium viewer (D122) ────────────────────────────────────────────── */
+.sviewer { position: fixed; inset: 0; overflow: hidden; }
+.sv-canvas { position: absolute !important; inset: 0; touch-action: none; }
+.sv-head { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; align-items: center; gap: 12px; pointer-events: none; }
+.sv-head > * { pointer-events: auto; }
+.sv-name { display: flex; flex-direction: column; background: rgba(8,20,14,0.78); padding: 6px 12px; border-radius: 10px; backdrop-filter: blur(4px); }
+.sv-name b { font-size: 18px; }
+.sv-name small { opacity: 0.75; font-size: 12px; }
+.sv-list { position: absolute; top: 70px; bottom: 64px; left: 12px; width: 96px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+  background: rgba(8,20,14,0.7); border-radius: 12px; padding: 6px; backdrop-filter: blur(4px); }
+.sv-team { display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 8px; border: 1px solid transparent; background: none; cursor: pointer; font-weight: 700; font-size: 13px; }
+.sv-team.on { border-color: var(--accent); background: rgba(242,200,29,0.18); }
+.sv-views { position: absolute; bottom: 12px; left: 120px; right: 12px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.sv-views .btn { backdrop-filter: blur(4px); background: rgba(8,20,14,0.7); }
+.sv-views .btn.primary { background: var(--accent); }
+@media (max-height: 480px) {
+  .sv-head { top: 6px; left: 8px; gap: 8px; }
+  .sv-name b { font-size: 15px; }
+  .sv-list { top: 56px; bottom: 8px; left: 8px; width: 84px; }
+  .sv-views { bottom: 8px; left: 100px; }
+  .sv-views .btn { padding: 5px 9px; font-size: 12px; }
+}
+.sv-head .btn { background: rgba(8,20,14,0.78); backdrop-filter: blur(4px); }
