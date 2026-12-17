@@ -11,6 +11,33 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D107, more defensive formations
+
+**What was built:**
+- Nine fronts instead of two, and 41 defensive calls instead of 18 (list in DECISIONS D107). The fronts
+  are 3-4, Dime, Quarter (prevent), Goal Line 5-3, 46 Bear, 3-3-5 Stack, Big Nickel, plus the old
+  4-3 and Nickel.
+- The coach picks them by situation.
+- Fixed: halftime couldn't be skipped when your player wasn't on the field for the next kick.
+
+**How it was checked:**
+- `npm run typecheck` passes. `npx vitest run`: 278 tests pass. `npm run build` succeeds.
+- `def-fronts.test.ts` checks that:
+  - every front has 11 players and every call gives each one a job;
+  - each new call lines up and plays a down;
+  - the goal-line menu has 3 cards;
+  - prevent comes up only late with a lead;
+  - the dime comes out on 3rd & long, heavy fronts on 3rd & 1.
+- Two older tests depended on the coach's old defenses: `lead-throws` now fixes the defense at Cover 3,
+  and `period-break` exposed the halftime-skip bug above.
+- Screenshots looked at:
+  - "All defenses" (41 cards) on desktop, and the defense menu on phone;
+  - 3-4, Goal Line, 46 Bear and Dime lined up in a live game, checked on the mini map.
+
+**Not checked:** how each new call does over many plays in the lab, beyond one play each.
+
+---
+
 ## 2026-12-17: D106, situational play calling
 
 **What was built:** the computer coach judges every play by its shape (details in DECISIONS D106):

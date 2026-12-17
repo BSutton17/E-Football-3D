@@ -5,7 +5,7 @@
 // into a view: the offense sees downfield up with its own right on the right; the defense sees the same
 // picture turned 180°, so a card always matches what the player sees through his own eyes.
 import { FIELD } from '../constants'
-import { DEF_BY_ID, ZONES, deepSlide, type DefRole, type ZoneId } from './defense'
+import { DEF_BY_ID, FRONT_ROLES, ZONES, alignRole, deepSlide, type DefRole, type ZoneId } from './defense'
 import { FORMATIONS, OL_SPOTS } from './formations'
 import { PLAY_BY_ID } from './playbook'
 import { ROUTE_DEF } from './routes'
@@ -131,16 +131,16 @@ export function defenseArt(defId: string): PlayArt {
   OL_SPOTS.forEach((o, i) => art.dots.push({ id: 'OL' + i, x: o.dx, y: -0.85, side: 'off', label: '', dim: true }))
   art.dots.push({ id: 'QB', x: 0, y: -5, side: 'off', label: '', dim: true })
   for (const r of LOOK) art.dots.push({ ...r, side: 'off', label: '', dim: true })
-  const nickel = d.front === 'nickel'
   const twoHigh = d.tags.includes('twoHigh')
-  const pos: Partial<Record<DefRole, ArtPt>> = {
-    DE_L: { x: -6, y: 1.1 }, DT_L: { x: -1.5, y: 1 }, DT_R: { x: 1.5, y: 1 }, DE_R: { x: 6, y: 1.1 },
-    MIKE: { x: nickel ? -2.2 : 0, y: 4.6 }, SAM: { x: 4.6, y: 4.4 }, WILL: { x: nickel ? 2.4 : -4.6, y: 4.6 },
-    CB_L: { x: -19.8, y: d.press ? 1.3 : 7 }, CB_R: { x: 19.8, y: d.press ? 1.3 : 7 }, NB: { x: 10.5, y: 5.5 },
-    FS: { x: twoHigh ? -9.5 : 0, y: 13 }, SS: { x: twoHigh ? 9.5 : 7, y: twoHigh ? 13 : 8 },
+  // The same spots the game lines up in (alignRole), against the generic two-by-two look.
+  const look = { bx: 0, mid: 0, strong: 1 as const, left: [-19, -10], right: [19, 10], twoHigh, slide: 0, cbDepthL: d.press ? 1.3 : 7, cbDepthR: d.press ? 1.3 : 7 }
+  const pos: Partial<Record<DefRole, ArtPt>> = {}
+  const roles = FRONT_ROLES[d.front].map((f) => f.role)
+  for (const r of roles) {
+    const at = alignRole(d.front, r, look)
+    pos[r] = { x: at.x, y: at.depth }
   }
-  const roles = (nickel ? ['DE_L', 'DT_L', 'DT_R', 'DE_R', 'MIKE', 'WILL', 'NB', 'CB_L', 'CB_R', 'FS', 'SS'] : ['DE_L', 'DT_L', 'DT_R', 'DE_R', 'SAM', 'MIKE', 'WILL', 'CB_L', 'CB_R', 'FS', 'SS']) as DefRole[]
-  const label: Record<DefRole, string> = { DE_L: 'E', DT_L: 'T', DT_R: 'T', DE_R: 'E', SAM: 'S', MIKE: 'M', WILL: 'W', NB: 'N', CB_L: 'C', CB_R: 'C', FS: 'FS', SS: 'SS' }
+  const label = DEF_LABEL
   const taken = new Set<string>()
   const man: DefRole[] = []
   for (const r of roles) {
@@ -253,4 +253,4 @@ export function liveArt(s: GameState, only?: 'off' | 'def'): PlayArt | null {
   return art
 }
 
-const DEF_LABEL: Record<string, string> = { DE_L: 'E', DT_L: 'T', DT_R: 'T', DE_R: 'E', SAM: 'S', MIKE: 'M', WILL: 'W', NB: 'N', CB_L: 'C', CB_R: 'C', FS: 'FS', SS: 'SS' }
+const DEF_LABEL: Record<string, string> = { DE_L: 'E', DT_L: 'T', DT_R: 'T', DE_R: 'E', SAM: 'S', MIKE: 'M', WILL: 'W', NB: 'N', CB_L: 'C', CB_R: 'C', FS: 'FS', SS: 'SS', NT: 'NT', OLB_L: 'O', OLB_R: 'O', DB: 'D', S3: 'S3' }

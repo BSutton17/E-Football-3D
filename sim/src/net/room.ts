@@ -388,7 +388,9 @@ export class Room {
       // A repeat of the last input (none arrived in time) keeps moving but presses nothing.
       if (!next) inp = { ...inp, ...NO_EDGES }
       this.last.set(h.seat, inp)
-      if (h.pid >= 0) inputs[h.pid] = inp
+      // Watching from the sideline (a kick he isn't on): his input still counts (skipping halftime).
+      const id = h.pid >= 0 ? h.pid : h.offId
+      if (id >= 0) inputs[id] = inp
     }
     step(g, inputs, DT)
   }

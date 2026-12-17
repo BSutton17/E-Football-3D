@@ -96,7 +96,9 @@ export class GameRunner {
       this.snapshot()
       const s = this.state
       const inp = this.getInput()
-      step(s, s.humanId >= 0 && inp ? { [s.humanId]: inp } : {}, DT)
+      // Watching from the sideline: the input goes in under the human's own player (to skip halftime).
+      const id = s.humanId >= 0 ? s.humanId : (viewHuman(s)?.offId ?? -1)
+      step(s, id >= 0 && inp ? { [id]: inp } : {}, DT)
       this.acc -= DT
       n++
       this.stepsThisSecond++

@@ -27,6 +27,8 @@ describe('leading the receiver', () => {
       const s = newGame({ seed, human: { team: 0, offPos: 'QB', defPos: 'LB' }, quarterSeconds: 300 })
       s.firstPossession = 0
       until(s, () => s.phase === 'huddle' && s.awaitingCall === 'offense')
+      // The same defense every time (the coach's choice changes with the book, D107): this is about the throw.
+      if (s.nextCall) s.nextCall.defense = 'cover3'
       submitCall(s, 'offense', 'fourVerts')
       until(s, () => s.phase === 'presnap')
       const qb = s.players[s.humanId]

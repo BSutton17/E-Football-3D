@@ -317,7 +317,7 @@ export function defFit(d: DefCall, s: GameState): number {
     // 3rd / 4th & long: keep everything in front of the sticks.
     if (sh.deep >= 2) w *= 1.8
     if (sh.deep === 0) w *= 0.3
-    if (sh.light) w *= 2.2
+    if (sh.light) w *= 3
     if (sh.heavy && !sh.blitz) w *= 0.6
   } else if (st.long) {
     if (sh.deep >= 2) w *= 1.3
@@ -328,9 +328,13 @@ export function defFit(d: DefCall, s: GameState): number {
     if (sh.blitz) w *= 1.2
   }
   if (st.redZone && !st.inside10 && sh.man) w *= 1.3
+  // Prevent (seven backs) only on very long yardage or to protect a lead late (below).
+  const prevent = d.tags.includes('prevent')
+  if (prevent) w *= st.money && st.need >= 15 && !st.redZone ? 3 : 0.05
   // Defending a lead late: deep zones, no all-out pressure.
   const defMargin = score[1 - possession] - score[possession]
   if (quarter >= 4 && clock < 150 && defMargin > 0 && !st.inside10) {
+    if (prevent) w *= defMargin <= 8 ? 1500 : 500
     if (sh.deep >= 2) w *= 2.5
     if (sh.deep === 0) w *= 0
     if (sh.blitz) w *= 0.4

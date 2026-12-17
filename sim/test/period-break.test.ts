@@ -32,8 +32,8 @@ describe('period breaks', () => {
     const s = newGame({ seed: 7, quarterSeconds: 40, human: { team: 0, offPos: 'WR', defPos: 'CB' } })
     expect(runUntil(s, () => s.periodBreak?.kind === 'halftime')).toBe(true)
     expect(s.pending?.kind).toBe('kickoff')
-    const me = s.humanId >= 0 ? s.humanId : s.players.find((p) => p.human)!.id
-    s.humanId = me
+    // Watching or playing: the human's input (his own player when he's on the sideline).
+    const me = s.humanId >= 0 ? s.humanId : s.humans[0].offId
     // An early click does nothing.
     step(s, { [me]: { ...neutralInput(), click: true } }, DT)
     expect(s.periodBreak).toBeTruthy()

@@ -3328,3 +3328,46 @@ yardage", and Cover 4 kept 5 of its 11 weight points at the goal line, so both c
 
 `devRecall` (sim) and `window.__recall` (dev builds) call the next play again after a test sets the
 situation in the huddle (`scripts/drive-d106.mjs`).
+
+## D107: More defensive formations, and the calls out of them
+
+The user (2026-12-17): "There's only 18 plays on defense. While the plays are fine, there should be way
+more formations than the ones we currently have and different defensive plays out of those formations".
+
+**Fronts** (`FRONT_ROLES`, `FRONT_NAME` in `sim/src/plays/defense.ts`; research in SCHEMES.md):
+- Before: two fronts, 4-3 and Nickel 4-2-5, and 18 calls.
+- Now nine fronts: 4-3, 3-4, Nickel 4-2-5, Big Nickel, Dime 4-1-6, Quarter 3-1-7, Goal Line 5-3,
+  46 Bear and 3-3-5 Stack.
+- New roles: the nose tackle (NT), 3-4 outside linebackers (OLB_L / OLB_R, edge rushers that keep
+  contain like ends), the dime back (DB) and a third safety (S3).
+- The roster has enough bodies for every front (3 DE, 3 DT, 4 LB, 4 CB, 3 S).
+- Where each role lines up is one function, `alignRole`, used by the game setup and the play cards
+  alike, so the card always matches the field.
+
+**Calls:** 23 new, 41 in all (the 18 old ones are unchanged):
+- 3-4: Cover 3, Cover 1, Quarters, Edge Fire, Double A Gap.
+- Dime: Cover 3, Quarters, 2-Man, Blitz, Sim Pressure.
+- Goal Line: Zero, Zone, Man.
+- 46 Bear: Blitz, Cover 3.
+- 3-3-5: Cover 3, Stack Fire, Cover 1.
+- Big Nickel: Cover 3, Quarters, Fire.
+- Quarter: Prevent, Quarter Cover 3.
+
+**When the coach calls them** (D106's shape rules, plus):
+- Each call has its own base frequency.
+- Light fronts (dime, quarter): up on 3rd & long, nearly never on 3rd & short.
+- Heavy fronts (4-3, 3-4, 46, goal line): up on 3rd & short.
+- The goal-line front: at the goal line and on a yard or less to go.
+- Prevent: almost only to protect a lead late, or on 3rd/4th & 15+.
+- At the goal line the menu now has three real choices (it had two in D106).
+
+**Rejected:**
+- Copying Madden's defensive book: a commercial game's playbook.
+- More roles per front (a separate "Jack" linebacker, a "Star" nickel): more names with no gameplay
+  difference in this engine.
+
+**Found and fixed on the way:** during halftime, a human watching a kick from the sideline (his player not
+on the field) sent no input, so he couldn't skip the break. His input now goes in under his own
+player, offline and online (`runner.ts`, `room.ts`, `flow.ts`).
+
+`window.__call(side, id)` in dev builds submits a call, for test scripts (`scripts/drive-d107.mjs`).

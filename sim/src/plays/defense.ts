@@ -4,9 +4,19 @@
 import { FIELD } from '../constants'
 import type { Pos } from '../ratings'
 
-export type DefRole = 'DE_L' | 'DT_L' | 'DT_R' | 'DE_R' | 'SAM' | 'MIKE' | 'WILL' | 'NB' | 'CB_L' | 'CB_R' | 'FS' | 'SS'
+export type DefRole =
+  | 'DE_L' | 'DT_L' | 'DT_R' | 'DE_R' | 'SAM' | 'MIKE' | 'WILL' | 'NB' | 'CB_L' | 'CB_R' | 'FS' | 'SS'
+  // D107: the nose tackle, 3-4 outside linebackers, the dime back and a third safety.
+  | 'NT' | 'OLB_L' | 'OLB_R' | 'DB' | 'S3'
 
-export type Front = '43' | 'nickel'
+/** D107: more fronts. Named the usual way: linemen-linebackers(-backs), or the package's name. */
+export type Front = '43' | 'nickel' | '34' | 'dime' | 'goal' | '46' | '335' | 'bigNickel' | 'quarter'
+
+/** The front's name on a play card. */
+export const FRONT_NAME: Record<Front, string> = {
+  '43': '4-3', nickel: 'Nickel 4-2-5', '34': '3-4', dime: 'Dime 4-1-6', goal: 'Goal Line 5-3', '46': '46 Bear',
+  '335': '3-3-5 Stack', bigNickel: 'Big Nickel', quarter: 'Quarter 3-1-7',
+}
 
 export const FRONT_ROLES: Record<Front, { role: DefRole; pos: Pos }[]> = {
   '43': [
@@ -19,6 +29,126 @@ export const FRONT_ROLES: Record<Front, { role: DefRole; pos: Pos }[]> = {
     { role: 'MIKE', pos: 'LB' }, { role: 'WILL', pos: 'LB' }, { role: 'NB', pos: 'CB' },
     { role: 'CB_L', pos: 'CB' }, { role: 'CB_R', pos: 'CB' }, { role: 'FS', pos: 'S' }, { role: 'SS', pos: 'S' },
   ],
+  // Two ends over the tackles, a nose on the center, two standing outside linebackers on the edges.
+  '34': [
+    { role: 'DE_L', pos: 'DE' }, { role: 'NT', pos: 'DT' }, { role: 'DE_R', pos: 'DE' },
+    { role: 'OLB_L', pos: 'LB' }, { role: 'MIKE', pos: 'LB' }, { role: 'WILL', pos: 'LB' }, { role: 'OLB_R', pos: 'LB' },
+    { role: 'CB_L', pos: 'CB' }, { role: 'CB_R', pos: 'CB' }, { role: 'FS', pos: 'S' }, { role: 'SS', pos: 'S' },
+  ],
+  // Six defensive backs: the nickel to the strength, the dime back to the weak side, one linebacker.
+  dime: [
+    { role: 'DE_L', pos: 'DE' }, { role: 'DT_L', pos: 'DT' }, { role: 'DT_R', pos: 'DT' }, { role: 'DE_R', pos: 'DE' },
+    { role: 'MIKE', pos: 'LB' }, { role: 'NB', pos: 'CB' }, { role: 'DB', pos: 'CB' },
+    { role: 'CB_L', pos: 'CB' }, { role: 'CB_R', pos: 'CB' }, { role: 'FS', pos: 'S' }, { role: 'SS', pos: 'S' },
+  ],
+  // Goal line: five down linemen, three linebackers, two corners and one safety.
+  goal: [
+    { role: 'DE_L', pos: 'DE' }, { role: 'DT_L', pos: 'DT' }, { role: 'NT', pos: 'DT' }, { role: 'DT_R', pos: 'DT' }, { role: 'DE_R', pos: 'DE' },
+    { role: 'SAM', pos: 'LB' }, { role: 'MIKE', pos: 'LB' }, { role: 'WILL', pos: 'LB' },
+    { role: 'CB_L', pos: 'CB' }, { role: 'CB_R', pos: 'CB' }, { role: 'SS', pos: 'S' },
+  ],
+  // The 46 "Bear": the center and both guards covered, the weak linebacker on the line, the strong safety
+  // down in the box, one safety deep.
+  '46': [
+    { role: 'DE_L', pos: 'DE' }, { role: 'DT_L', pos: 'DT' }, { role: 'NT', pos: 'DT' }, { role: 'DT_R', pos: 'DT' }, { role: 'DE_R', pos: 'DE' },
+    { role: 'WILL', pos: 'LB' }, { role: 'MIKE', pos: 'LB' },
+    { role: 'CB_L', pos: 'CB' }, { role: 'CB_R', pos: 'CB' }, { role: 'FS', pos: 'S' }, { role: 'SS', pos: 'S' },
+  ],
+  // 3-3-5 stack: three linemen, three linebackers stacked behind them, five backs.
+  '335': [
+    { role: 'DE_L', pos: 'DE' }, { role: 'NT', pos: 'DT' }, { role: 'DE_R', pos: 'DE' },
+    { role: 'SAM', pos: 'LB' }, { role: 'MIKE', pos: 'LB' }, { role: 'WILL', pos: 'LB' }, { role: 'NB', pos: 'CB' },
+    { role: 'CB_L', pos: 'CB' }, { role: 'CB_R', pos: 'CB' }, { role: 'FS', pos: 'S' }, { role: 'SS', pos: 'S' },
+  ],
+  // Big nickel: the nickel spot is a third safety (bigger against the run, still five backs).
+  bigNickel: [
+    { role: 'DE_L', pos: 'DE' }, { role: 'DT_L', pos: 'DT' }, { role: 'DT_R', pos: 'DT' }, { role: 'DE_R', pos: 'DE' },
+    { role: 'MIKE', pos: 'LB' }, { role: 'WILL', pos: 'LB' }, { role: 'NB', pos: 'S' },
+    { role: 'CB_L', pos: 'CB' }, { role: 'CB_R', pos: 'CB' }, { role: 'FS', pos: 'S' }, { role: 'SS', pos: 'S' },
+  ],
+  // Quarter (prevent): three rush, one linebacker, seven backs.
+  quarter: [
+    { role: 'DE_L', pos: 'DE' }, { role: 'NT', pos: 'DT' }, { role: 'DE_R', pos: 'DE' }, { role: 'MIKE', pos: 'LB' },
+    { role: 'NB', pos: 'CB' }, { role: 'DB', pos: 'CB' }, { role: 'S3', pos: 'S' },
+    { role: 'CB_L', pos: 'CB' }, { role: 'CB_R', pos: 'CB' }, { role: 'FS', pos: 'S' }, { role: 'SS', pos: 'S' },
+  ],
+}
+
+/** What a defender lines up against (absolute x, field yards). */
+export interface AlignCtx {
+  /** The ball's x. */
+  bx: number
+  /** The field's middle (safeties line up by field share, not by the ball). */
+  mid: number
+  /** The offense's strength: +1 more receivers right, −1 left. */
+  strong: 1 | -1
+  /** Eligible receivers' x on each side, outside-in. */
+  left: number[]
+  right: number[]
+  teLeft?: number
+  teRight?: number
+  twoHigh: boolean
+  /** The deep safeties' slide toward the ball. */
+  slide: number
+  cbDepthL: number
+  cbDepthR: number
+}
+
+/** Where a role lines up in a front: absolute x and depth past the ball (D107). */
+export function alignRole(front: Front, role: DefRole, c: AlignCtx): { x: number; depth: number } {
+  const { bx, strong } = c
+  const three = front === '34' || front === '335' || front === 'quarter'
+  const heavy = front === 'goal' || front === '46'
+  const dl = heavy ? 0.9 : 1.0
+  switch (role) {
+    case 'DE_L': return three ? { x: bx - 3.1, depth: 1.1 } : { x: c.teLeft !== undefined ? c.teLeft - 1.3 : bx - (heavy ? 5 : 6), depth: 1.1 }
+    case 'DE_R': return three ? { x: bx + 3.1, depth: 1.1 } : { x: c.teRight !== undefined ? c.teRight + 1.3 : bx + (heavy ? 5 : 6), depth: 1.1 }
+    case 'DT_L': return { x: bx - (heavy ? 2.4 : 1.5), depth: dl }
+    case 'DT_R': return { x: bx + (heavy ? 2.4 : 1.5), depth: dl }
+    case 'NT': return { x: bx, depth: dl }
+    case 'OLB_L': return { x: c.teLeft !== undefined ? c.teLeft - 1.6 : bx - 6.6, depth: 1.4 }
+    case 'OLB_R': return { x: c.teRight !== undefined ? c.teRight + 1.6 : bx + 6.6, depth: 1.4 }
+    case 'MIKE':
+      if (front === 'nickel' || front === 'bigNickel') return { x: bx - 2.2 * strong, depth: 4.6 }
+      if (front === '34') return { x: bx + 2.3 * strong, depth: 4.5 }
+      if (front === 'dime') return { x: bx, depth: 5.5 }
+      if (front === 'goal') return { x: bx, depth: 2.6 }
+      if (front === 'quarter') return { x: bx, depth: 7 }
+      if (front === '46') return { x: bx - 1.2 * strong, depth: 4.2 }
+      return { x: bx, depth: 4.6 }
+    case 'SAM':
+      if (front === '335') return { x: bx + strong * 3.4, depth: 4.6 }
+      if (front === 'goal') return { x: bx + strong * 3.8, depth: 2.6 }
+      return { x: bx + strong * 4.6, depth: 4.4 }
+    case 'WILL':
+      if (front === 'nickel' || front === 'bigNickel') return { x: bx - strong * 2.6 + strong * 5, depth: 4.6 }
+      if (front === '34') return { x: bx - 2.3 * strong, depth: 4.5 }
+      if (front === '335') return { x: bx - strong * 3.4, depth: 4.6 }
+      if (front === 'goal') return { x: bx - strong * 3.8, depth: 2.6 }
+      if (front === '46') return { x: bx - strong * 5.6, depth: 1.4 } // on the line, weak side
+      return { x: bx - strong * 4.6, depth: 4.6 }
+    case 'CB_L': return { x: (c.left[0] ?? bx - 17) - 0.8, depth: c.cbDepthL }
+    case 'CB_R': return { x: (c.right[0] ?? bx + 17) + 0.8, depth: c.cbDepthR }
+    case 'NB': {
+      const side = strong === 1 ? c.right : c.left
+      const r = side[1] ?? side[0]
+      return { x: r !== undefined ? r + strong * 0.5 : bx + strong * 9, depth: front === 'bigNickel' ? 6 : 5.5 }
+    }
+    case 'DB': {
+      const side = strong === 1 ? c.left : c.right
+      const r = side[1] ?? side[0]
+      return { x: r !== undefined ? r - strong * 0.5 : bx - strong * 9, depth: 6 }
+    }
+    case 'S3': return { x: c.mid + c.slide, depth: 20 }
+    case 'FS':
+      if (front === 'quarter') return { x: c.mid - 12 + c.slide, depth: 16 }
+      return { x: c.twoHigh ? c.mid - 9.5 + c.slide : c.mid + c.slide, depth: 13 }
+    case 'SS':
+      if (front === 'quarter') return { x: c.mid + 12 + c.slide, depth: 16 }
+      if (front === 'goal') return { x: bx, depth: 5 }
+      if (front === '46') return { x: bx + strong * 3.2, depth: 3.8 }
+      return { x: c.twoHigh ? c.mid + 9.5 + c.slide : bx + strong * 7, depth: c.twoHigh ? 13 : 8 }
+  }
 }
 
 /** What a defender does on a pass play. Zones name a landmark. */
@@ -174,6 +304,129 @@ export const DEF_CALLS: DefCall[] = [
     jobs: { ...DL, SAM: M, MIKE: R, WILL: M, CB_L: M, CB_R: M, FS: M, SS: M },
     blurb: 'Everyone tight to the line. Stop the run.',
   },
+  // ── D107: more fronts and the calls out of them ────────────────────────────────────────────────
+  // 3-4 (base): two ends and a nose, four linebackers, the outside ones on the edges.
+  {
+    id: 'c34cover3', name: '3-4 Cover 3', freq: 6, front: '34', press: false, tags: ['zone', 'oneHigh'],
+    jobs: { DE_L: R, NT: R, DE_R: R, OLB_R: R, OLB_L: Z('curlFlatL'), MIKE: Z('hookR'), WILL: Z('hookL'), SS: Z('curlFlatR'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle') },
+    blurb: 'The strong-side backer rushes, the weak one drops to the flat. Three deep, four under.',
+  },
+  {
+    id: 'c34cover1', name: '3-4 Cover 1', freq: 5, front: '34', press: true, tags: ['man', 'oneHigh'],
+    jobs: { DE_L: R, NT: R, DE_R: R, OLB_L: R, OLB_R: M, MIKE: M, WILL: Z('robber'), CB_L: M, CB_R: M, SS: M, FS: Z('deepMiddle') },
+    blurb: 'Four rush with the weak edge backer; man behind, a robber and one deep safety.',
+  },
+  {
+    id: 'c34quarters', name: '3-4 Quarters', freq: 4, front: '34', press: false, tags: ['zone', 'twoHigh'],
+    jobs: { DE_L: R, NT: R, DE_R: R, OLB_R: R, OLB_L: Z('curlFlatL'), MIKE: Z('hookR'), WILL: Z('hookL'), CB_L: Z('quarter1'), FS: Z('quarter2'), SS: Z('quarter3'), CB_R: Z('quarter4') },
+    blurb: 'Four deep quarters out of the 3-4; the safeties can fit the run.',
+  },
+  {
+    id: 'c34olbFire', name: '3-4 Edge Fire', freq: 3, front: '34', press: false, tags: ['zone', 'blitz', 'oneHigh'],
+    jobs: { DE_L: R, NT: R, DE_R: R, OLB_L: R, OLB_R: R, MIKE: Z('middleHook'), WILL: Z('curlFlatL'), SS: Z('curlFlatR'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle') },
+    blurb: 'Both edge backers come: five rush, three deep, three under.',
+  },
+  {
+    id: 'c34doubleA', name: '3-4 Double A Gap', freq: 2, front: '34', press: true, tags: ['man', 'blitz', 'oneHigh'],
+    jobs: { DE_L: R, NT: R, DE_R: R, MIKE: R, WILL: R, OLB_L: M, OLB_R: M, CB_L: M, CB_R: M, SS: M, FS: Z('deepMiddle') },
+    blurb: 'Both inside backers shoot the A gaps. Man everywhere with one safety deep.',
+  },
+  // Dime: six defensive backs for passing downs.
+  {
+    id: 'dimeCover3', name: 'Dime Cover 3', freq: 4, front: 'dime', press: false, tags: ['zone', 'oneHigh'],
+    jobs: { ...DL, MIKE: Z('hookL'), SS: Z('hookR'), NB: Z('curlFlatR'), DB: Z('curlFlatL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle') },
+    blurb: 'Cover 3 with six backs: faster underneath on passing downs.',
+  },
+  {
+    id: 'dimeQuarters', name: 'Dime Quarters', freq: 4, front: 'dime', press: false, tags: ['zone', 'twoHigh'],
+    jobs: { ...DL, MIKE: Z('middleHook'), NB: Z('curlFlatR'), DB: Z('curlFlatL'), CB_L: Z('quarter1'), FS: Z('quarter2'), SS: Z('quarter3'), CB_R: Z('quarter4') },
+    blurb: 'Four deep and three under. Keeps everything in front on 3rd & long.',
+  },
+  {
+    id: 'dime2Man', name: 'Dime 2-Man', freq: 3, front: 'dime', press: true, tags: ['man', 'twoHigh'],
+    jobs: { ...DL, MIKE: M, NB: M, DB: M, CB_L: M, CB_R: M, FS: Z('deepHalfL'), SS: Z('deepHalfR') },
+    blurb: 'Five in man, two safeties over the top. The sticks-defense.',
+  },
+  {
+    id: 'dimeBlitz', name: 'Dime Blitz', freq: 2, front: 'dime', press: true, tags: ['man', 'blitz', 'oneHigh'],
+    jobs: { ...DL, DB: R, MIKE: M, NB: M, CB_L: M, CB_R: M, SS: M, FS: Z('deepMiddle') },
+    blurb: 'The dime back blitzes off the weak edge; man with one deep.',
+  },
+  {
+    id: 'dimeSim', name: 'Dime Sim Pressure', freq: 2, front: 'dime', press: false, tags: ['zone', 'blitz', 'oneHigh'],
+    jobs: { DE_L: Z('hookL'), DT_L: R, DT_R: R, DE_R: R, NB: R, MIKE: Z('middleHook'), DB: Z('curlFlatL'), SS: Z('curlFlatR'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle') },
+    blurb: 'The nickel comes, an end drops: still four rush, from where the line doesn\'t expect.',
+  },
+  // Goal line 5-3: five down, three backers, one safety.
+  {
+    id: 'goalZero', name: 'Goal Line Zero', freq: 2, front: 'goal', press: true, tags: ['man', 'blitz', 'goalLine'],
+    jobs: { DE_L: R, DT_L: R, NT: R, DT_R: R, DE_R: R, MIKE: R, SAM: M, WILL: M, CB_L: M, CB_R: M, SS: M },
+    blurb: 'Six rush, man everywhere. Nobody gets in standing up.',
+  },
+  {
+    id: 'goalZone', name: 'Goal Line Zone', freq: 2, front: 'goal', press: false, tags: ['zone', 'goalLine'],
+    jobs: { DE_L: R, DT_L: R, NT: R, DT_R: R, DE_R: R, SAM: Z('flatR'), WILL: Z('flatL'), MIKE: Z('middleHook'), CB_L: Z('curlFlatL'), CB_R: Z('curlFlatR'), SS: Z('robber') },
+    blurb: 'Five rush; the backers take the flats, the corners and safety sit in the end zone windows.',
+  },
+  {
+    id: 'goalMan', name: 'Goal Line Man', freq: 2, front: 'goal', press: true, tags: ['man', 'goalLine'],
+    jobs: { DE_L: R, DT_L: R, NT: R, DT_R: R, DE_R: R, MIKE: { kind: 'spy' }, SAM: M, WILL: M, CB_L: M, CB_R: M, SS: M },
+    blurb: 'Five rush, man coverage, the middle backer spies the quarterback.',
+  },
+  // 46 Bear: center and guards covered, the weak backer on the line, the strong safety in the box.
+  {
+    id: 'bear46Blitz', name: '46 Bear Blitz', freq: 2, front: '46', press: true, tags: ['man', 'blitz', 'oneHigh'],
+    jobs: { DE_L: R, DT_L: R, NT: R, DT_R: R, DE_R: R, WILL: R, MIKE: M, SS: M, CB_L: M, CB_R: M, FS: Z('deepMiddle') },
+    blurb: 'Six rush from a loaded front; man behind it with one safety deep.',
+  },
+  {
+    id: 'bear46Cover3', name: '46 Bear Cover 3', freq: 2, front: '46', press: false, tags: ['zone', 'oneHigh'],
+    jobs: { DE_L: R, DT_L: R, NT: R, DT_R: R, DE_R: R, WILL: Z('curlFlatL'), MIKE: Z('middleHook'), SS: Z('curlFlatR'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle') },
+    blurb: 'Eight near the line against the run; three deep behind it.',
+  },
+  // 3-3-5 stack.
+  {
+    id: 'stackCover3', name: '3-3-5 Cover 3', freq: 3, front: '335', press: false, tags: ['zone', 'oneHigh'],
+    jobs: { DE_L: R, NT: R, DE_R: R, MIKE: R, SAM: Z('hookR'), WILL: Z('hookL'), NB: Z('curlFlatR'), SS: Z('curlFlatL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle') },
+    blurb: 'The middle backer comes out of the stack; Cover 3 behind.',
+  },
+  {
+    id: 'stackFire', name: '3-3-5 Stack Fire', freq: 2, front: '335', press: false, tags: ['zone', 'blitz', 'oneHigh'],
+    jobs: { DE_L: R, NT: R, DE_R: R, SAM: R, WILL: R, MIKE: Z('middleHook'), NB: Z('curlFlatR'), SS: Z('curlFlatL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle') },
+    blurb: 'Both outside backers fire from the stack: five rush, three deep, three under.',
+  },
+  {
+    id: 'stackCover1', name: '3-3-5 Cover 1', freq: 2, front: '335', press: true, tags: ['man', 'oneHigh'],
+    jobs: { DE_L: R, NT: R, DE_R: R, MIKE: R, SAM: M, WILL: Z('robber'), NB: M, CB_L: M, CB_R: M, SS: M, FS: Z('deepMiddle') },
+    blurb: 'Four rush, man across, a robber and one deep safety.',
+  },
+  // Big nickel: a third safety at nickel.
+  {
+    id: 'bigNickelCover3', name: 'Big Nickel Cover 3', freq: 4, front: 'bigNickel', press: false, tags: ['zone', 'oneHigh'],
+    jobs: { ...DL, MIKE: Z('hookL'), WILL: Z('hookR'), NB: Z('curlFlatR'), SS: Z('curlFlatL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle') },
+    blurb: 'Cover 3 with a safety at nickel: sturdier against the run than a corner there.',
+  },
+  {
+    id: 'bigNickelQuarters', name: 'Big Nickel Quarters', freq: 3, front: 'bigNickel', press: false, tags: ['zone', 'twoHigh'],
+    jobs: { ...DL, MIKE: Z('hookL'), WILL: Z('hookR'), NB: Z('curlFlatR'), CB_L: Z('quarter1'), FS: Z('quarter2'), SS: Z('quarter3'), CB_R: Z('quarter4') },
+    blurb: 'Quarters with three safeties on the field.',
+  },
+  {
+    id: 'bigNickelFire', name: 'Big Nickel Fire', freq: 2, front: 'bigNickel', press: false, tags: ['zone', 'blitz', 'oneHigh'],
+    jobs: { ...DL, NB: R, MIKE: Z('hookL'), WILL: Z('curlFlatR'), SS: Z('curlFlatL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle') },
+    blurb: 'The safety at nickel blitzes; three deep, three under.',
+  },
+  // Quarter (prevent): only to protect a lead late or on very long yardage.
+  {
+    id: 'prevent', name: 'Prevent', freq: 0.3, front: 'quarter', press: false, tags: ['zone', 'twoHigh', 'prevent'],
+    jobs: { DE_L: R, NT: R, DE_R: R, MIKE: Z('middleHook'), NB: Z('curlFlatR'), DB: Z('curlFlatL'), CB_L: Z('quarter1'), FS: Z('quarter2'), SS: Z('quarter3'), CB_R: Z('quarter4'), S3: Z('deepMiddle') },
+    blurb: 'Three rush, five deep. Give up the short stuff, never the long one.',
+  },
+  {
+    id: 'quarterCover3', name: 'Quarter Cover 3', freq: 0.3, front: 'quarter', press: false, tags: ['zone', 'oneHigh', 'prevent'],
+    jobs: { DE_L: R, NT: R, DE_R: R, MIKE: Z('hookL'), NB: Z('curlFlatR'), DB: Z('curlFlatL'), S3: Z('hookR'), SS: Z('robber'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle') },
+    blurb: 'Seven backs, three deep and four under, against the last-play shot.',
+  },
 ]
 
 const MIRROR_ZONE: Partial<Record<ZoneId, ZoneId>> = {
@@ -181,7 +434,7 @@ const MIRROR_ZONE: Partial<Record<ZoneId, ZoneId>> = {
   quarter1: 'quarter4', quarter4: 'quarter1', quarter2: 'quarter3', quarter3: 'quarter2',
   flatL: 'flatR', flatR: 'flatL', curlFlatL: 'curlFlatR', curlFlatR: 'curlFlatL', hookL: 'hookR', hookR: 'hookL',
 }
-const MIRROR_ROLE: Partial<Record<DefRole, DefRole>> = { CB_L: 'CB_R', CB_R: 'CB_L', DE_L: 'DE_R', DE_R: 'DE_L', DT_L: 'DT_R', DT_R: 'DT_L', FS: 'SS', SS: 'FS' }
+const MIRROR_ROLE: Partial<Record<DefRole, DefRole>> = { CB_L: 'CB_R', CB_R: 'CB_L', DE_L: 'DE_R', DE_R: 'DE_L', DT_L: 'DT_R', DT_R: 'DT_L', FS: 'SS', SS: 'FS', OLB_L: 'OLB_R', OLB_R: 'OLB_L' }
 
 /** A call's jobs for where the offense's strength is (1: right, −1: left). Only a `strongRight` call
  *  changes: left and right swap, for the zones and for the players who line up left and right. The

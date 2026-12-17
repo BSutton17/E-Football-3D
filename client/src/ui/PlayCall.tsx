@@ -2,7 +2,7 @@
 // is the QB (offense) or the Mike linebacker (defense). Three suggested calls with their play art fill the
 // screen, the coach's pick first; "All plays" opens the whole book. Everyone else gets the coach's call.
 import {
-  DEF_BY_ID, DEF_CALLS, FORMATIONS, PLAYBOOK, PLAY_BY_ID, attackDir, defKind, defenseArt, offenseArt, submitCall, callingSide,
+  DEF_BY_ID, DEF_CALLS, FORMATIONS, FRONT_NAME, PLAYBOOK, PLAY_BY_ID, attackDir, defKind, defenseArt, offenseArt, submitCall, callingSide,
   type GameState, type PlayArt,
 } from '@efb/sim'
 import { useEffect, useMemo, useState } from 'react'
@@ -34,7 +34,7 @@ function defCard(id: string): CardInfo | null {
   const d = DEF_BY_ID[id]
   if (!d) return null
   const k = defKind(d)
-  return { id, name: d.name, sub: d.front === 'nickel' ? 'Nickel' : '4-3', badge: k.toUpperCase(), badgeClass: 'k-' + k, blurb: d.blurb, art: defenseArt(id) }
+  return { id, name: d.name, sub: FRONT_NAME[d.front], badge: k.toUpperCase(), badgeClass: 'k-' + k, blurb: d.blurb, art: defenseArt(id) }
 }
 
 export function PlayCall({ state, onDone, submit }: { state: GameState; onDone: () => void; submit?: (side: 'offense' | 'defense', id: string, mirror: 1 | -1) => boolean }) {

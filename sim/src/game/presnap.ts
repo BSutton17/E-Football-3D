@@ -19,7 +19,7 @@ const WALK = 1.5
 const r = (rng: RngState, a: number, b: number) => a + random(rng) * (b - a)
 
 function isLb(tag: string) {
-  return tag === 'MIKE' || tag === 'SAM' || tag === 'WILL'
+  return tag === 'MIKE' || tag === 'SAM' || tag === 'WILL' || tag === 'OLB_L' || tag === 'OLB_R'
 }
 
 /**

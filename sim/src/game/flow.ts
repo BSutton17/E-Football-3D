@@ -79,8 +79,9 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     const b = s.periodBreak
     b.t -= dt
     b.age += dt
-    // Any human may skip halftime (online too).
-    const asked = s.humans.some((h) => h.pid >= 0 && (!!inputs[h.pid]?.hike || !!inputs[h.pid]?.click))
+    // Any human may skip halftime (online too), also one watching a kick from the sideline: his input
+    // then comes in under his own offensive player (D107 found this: no one could skip it then).
+    const asked = s.humans.some((h) => [h.pid, h.offId].some((id) => id >= 0 && (!!inputs[id]?.hike || !!inputs[id]?.click)))
     const skip = b.kind === 'halftime' && b.age > PERIOD_BREAK.skipAfter && asked
     if (b.t <= 0 || skip) s.periodBreak = null
     return

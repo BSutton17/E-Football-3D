@@ -245,3 +245,26 @@ them.
   - make the opponent use their timeouts.
 - **Two-point decisions:** a standard chart by score difference (for example, go for two when down 2, or
   down 5 after the TD…). E-Football-Two already makes these choices.
+
+
+## Defensive fronts and packages (D107)
+
+Fronts are named by down linemen and linebackers; packages by the defensive backs (nickel = 5th DB,
+dime = 6th, quarter = 7th). What the game uses, and when:
+- **4-3** (4 DL, 3 LB) and **3-4** (2 ends and a nose tackle, 4 LB with the outside two on the edges): the
+  base fronts, for 1st/2nd down and ordinary yardage.
+- **Nickel 4-2-5** and **Big Nickel** (a third safety at the nickel spot, sturdier against the run): the
+  modern every-down package against three receivers.
+- **Dime 4-1-6:** passing downs (3rd & long).
+- **Quarter 3-1-7 (prevent):** protect a lead late, or the last-play shot; it gives up the short gain.
+- **Goal line 5-3 / 6-2:** short yardage and the goal line, run prevention first.
+- **46 "Bear":** the center and both guards covered, the weak linebacker on the line and the strong
+  safety down in the box, one safety deep; a loaded front against the run.
+- **3-3-5 stack:** three down, three linebackers stacked behind them, five backs; pressure from
+  unexpected angles.
+
+Sources: [3–4 defense](https://www.wikipedia.com/wiki/3-4), [4–3 defense](https://www.Wikipedia.org/wiki/4-3),
+[46 defense](https://Www.wikipedia.org/wiki/46_defense),
+[Glossary of American football terms](https://Www.wikipedia.org/wiki/Hut!),
+[Dummies: types of football defenses](https://www.dummies.com/article/home-auto-hobbies/sports-recreation/fantasy-sports/fantasy-football/types-of-football-defenses-205786/),
+[Bleacher Report: the 4-3 and 3-4](https://bleacherreport.com/articles/1074050-nfl-defensive-schemes-the-basics-of-the-4-3-3-4-and-ryan-defenses).

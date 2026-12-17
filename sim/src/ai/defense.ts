@@ -172,11 +172,11 @@ function rush(s: GameState, d: Player, qb: Player | null | undefined): void {
   const t = sinceSnap(s)
   if (t < 0) return stand(d)
   // Edge rushers keep contain: stay outside the QB until they're level with him.
-  const edge = d.ai.tag === 'DE_L' || d.ai.tag === 'DE_R'
+  const edge = d.ai.tag === 'DE_L' || d.ai.tag === 'DE_R' || d.ai.tag === 'OLB_L' || d.ai.tag === 'OLB_R'
   let ax = qb.x
   const depth = (d.z - qb.z) * play.dir // >0: still in front of the QB
   if (edge && depth > 1.2) {
-    const side = d.ai.tag === 'DE_L' ? -1 : 1
+    const side = d.ai.tag === 'DE_L' || d.ai.tag === 'OLB_L' ? -1 : 1
     ax = qb.x + side * clamp(depth * 0.5, 0.8, 3)
   }
   // Blitzers pick the gap they lined up over until they're past the line.

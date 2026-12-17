@@ -8,7 +8,7 @@ import type { Pos } from '../ratings'
 import { random, range, type RngState } from '../rng'
 import type { GameState, HumanSetup, PlayCall, Player, TeamId, Unit } from '../types'
 import { humanFor, humanOfSeat, restoreControl, syncHumanIds } from './humans'
-import { DEF_BY_ID, FRONT_ROLES, ZONES, deepSlide, jobsFor, type DefRole, type ZoneId } from '../plays/defense'
+import { DEF_BY_ID, FRONT_ROLES, ZONES, alignRole, deepSlide, jobsFor, type DefRole, type ZoneId } from '../plays/defense'
 import { FORMATIONS, OL_SPOTS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
 import { NFL_BY_ID, applyNflTeam } from '../teams/apply'
@@ -134,7 +134,7 @@ export function humanPlayer(s: GameState, unit: Unit, seat = s.viewSeat): Player
 /** Where each human lines up, by how many humans of his position come before him. */
 const HUMAN_TAGS: Partial<Record<Pos, string[]>> = {
   QB: ['QB'], RB: ['RB'], FB: ['FB'], WR: ['X', 'Z', 'SL', 'S3'], TE: ['Y', 'Y2'],
-  LB: ['MIKE', 'WILL', 'SAM'], CB: ['CB_L', 'CB_R', 'NB'], S: ['FS', 'SS'], DE: ['DE_R', 'DE_L'], DT: ['DT_R', 'DT_L'],
+  LB: ['MIKE', 'WILL', 'SAM'], CB: ['CB_L', 'CB_R', 'NB'], S: ['FS', 'SS'], DE: ['DE_R', 'DE_L'], DT: ['DT_R', 'DT_L', 'NT'],
 }
 
 // ── Lining up a play ─────────────────────────────────────────────────────────────────────────────
@@ -268,7 +268,7 @@ export function setupPlay(s: GameState): void {
 
   // ── Defense personnel and alignment (from what it can see) ─────────────────
   const front = FRONT_ROLES[dcall.front]
-  const order: DefRole[] = ['DE_L', 'DT_L', 'DT_R', 'DE_R', 'MIKE', 'SAM', 'WILL', 'CB_L', 'CB_R', 'NB', 'FS', 'SS']
+  const order: DefRole[] = ['DE_L', 'DT_L', 'NT', 'DT_R', 'DE_R', 'OLB_L', 'OLB_R', 'MIKE', 'SAM', 'WILL', 'CB_L', 'CB_R', 'NB', 'DB', 'FS', 'SS', 'S3']
   const defNeeds: Need[] = order.filter((r) => front.some((f2) => f2.role === r)).map((r) => ({ pos: front.find((f2) => f2.role === r)!.pos, tag: r }))
   const defPicked = pickPlayers(s, def, 'D', defNeeds)
   const offense = s.players.filter((p) => p.onField && p.team === off)
@@ -296,20 +296,12 @@ export function setupPlay(s: GameState): void {
   for (const [n, p] of defPicked) {
     const tag = n.tag as DefRole
     p.ai.tag = tag
-    switch (tag) {
-      case 'DE_L': at(p, teLeft ? teLeft.x - 1.3 : bx - 6, 1.1); break
-      case 'DT_L': at(p, bx - 1.5, 1.0); break
-      case 'DT_R': at(p, bx + 1.5, 1.0); break
-      case 'DE_R': at(p, teRight ? teRight.x + 1.3 : bx + 6, 1.1); break
-      case 'MIKE': at(p, bx - (dcall.front === 'nickel' ? 2.2 * strong : 0), 4.6); break
-      case 'SAM': at(p, bx + strong * 4.6, 4.4); break
-      case 'WILL': at(p, bx - strong * (dcall.front === 'nickel' ? 2.6 : 4.6) + (dcall.front === 'nickel' ? strong * 5 : 0), 4.6); break
-      case 'CB_L': { const r = left[0]; at(p, (r ? r.x : bx - 17) - 0.8, cbDepth('CB_L')); break }
-      case 'CB_R': { const r = right[0]; at(p, (r ? r.x : bx + 17) + 0.8, cbDepth('CB_R')); break }
-      case 'NB': { const side = strong === 1 ? right : left; const r = side[1] ?? side[0]; at(p, r ? r.x + strong * 0.5 : bx + strong * 9, 5.5); break }
-      case 'FS': at(p, twoHigh ? FIELD.CENTER_X - 9.5 + slide : FIELD.CENTER_X + slide, 13); break
-      case 'SS': at(p, twoHigh ? FIELD.CENTER_X + 9.5 + slide : bx + strong * 7, twoHigh ? 13 : 8); break
-    }
+    // One table for every front (D107), shared with the play cards.
+    const spot = alignRole(dcall.front, tag, {
+      bx, mid: FIELD.CENTER_X, strong, left: left.map((q) => q.x), right: right.map((q) => q.x), teLeft: teLeft?.x, teRight: teRight?.x,
+      twoHigh, slide, cbDepthL: cbDepth('CB_L'), cbDepthR: cbDepth('CB_R'),
+    })
+    at(p, spot.x, spot.depth)
   }
 
   // ── Assignments ────────────────────────────────────────────────────────────
@@ -318,7 +310,7 @@ export function setupPlay(s: GameState): void {
   for (const p of defenders) {
     const job = jobs[p.ai.tag as DefRole] ?? { kind: 'rush' }
     if (job.kind === 'rush') {
-      p.ai.role = ['MIKE', 'SAM', 'WILL', 'NB', 'SS', 'FS'].includes(p.ai.tag) ? 'blitz' : 'rush'
+      p.ai.role = ['MIKE', 'SAM', 'WILL', 'NB', 'SS', 'FS', 'DB', 'S3'].includes(p.ai.tag) ? 'blitz' : 'rush'
       p.ai.label = p.ai.role === 'blitz' ? 'Blitz the QB' : 'Rush the QB'
     } else if (job.kind === 'zone') {
       const z = ZONES[job.zone]
