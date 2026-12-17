@@ -8,7 +8,7 @@ import type { Pos } from '../ratings'
 import { random, range, type RngState } from '../rng'
 import type { GameState, HumanSetup, PlayCall, Player, TeamId, Unit } from '../types'
 import { humanFor, humanOfSeat, restoreControl, syncHumanIds } from './humans'
-import { DEF_BY_ID, FRONT_ROLES, ZONES, alignRole, deepSlide, jobsFor, type DefRole, type ZoneId } from '../plays/defense'
+import { DEF_BY_ID, FRONT_ROLES, ZONES, alignRole, deepSlide, jobsFor, zoneSpot, type DefRole, type ZoneId } from '../plays/defense'
 import { FORMATIONS, OL_SPOTS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
 import { NFL_BY_ID, applyNflTeam } from '../teams/apply'
@@ -314,10 +314,11 @@ export function setupPlay(s: GameState): void {
       p.ai.label = p.ai.role === 'blitz' ? 'Blitz the QB' : 'Rush the QB'
     } else if (job.kind === 'zone') {
       const z = ZONES[job.zone]
+      const spot = zoneSpot(job)
       p.ai.role = 'zone'
       p.ai.zoneKind = job.zone
-      p.ai.zoneX = z.x + (z.deep ? slide : 0)
-      p.ai.zoneZ = losZ + dir * z.depth
+      p.ai.zoneX = FIELD.CENTER_X + spot.x + (spot.deep ? slide : 0)
+      p.ai.zoneZ = losZ + dir * spot.depth
       p.ai.label = `Zone: ${z.label}`
     } else if (job.kind === 'man') {
       p.ai.role = 'man'

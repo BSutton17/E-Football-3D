@@ -155,7 +155,9 @@ export function alignRole(front: Front, role: DefRole, c: AlignCtx): { x: number
 export type DefJob =
   | { kind: 'rush' }
   | { kind: 'man' }
-  | { kind: 'zone'; zone: ZoneId }
+  /** A zone: its landmark, or (edited in the playbook, D121) a spot of its own: x from the field's
+   *  middle (+ = the defense's right as drawn) and depth past the LOS. `zone` is then the nearest kind. */
+  | { kind: 'zone'; zone: ZoneId; x?: number; depth?: number }
   | { kind: 'spy' }
 
 export type ZoneId =
@@ -443,7 +445,9 @@ export function jobsFor(d: DefCall, strong: 1 | -1): Partial<Record<DefRole, Def
   if (!d.strongRight || strong === 1) return d.jobs
   const out: Partial<Record<DefRole, DefJob>> = {}
   for (const [role, job] of Object.entries(d.jobs) as [DefRole, DefJob][]) {
-    out[MIRROR_ROLE[role] ?? role] = job.kind === 'zone' ? Z(MIRROR_ZONE[job.zone] ?? job.zone) : job
+    out[MIRROR_ROLE[role] ?? role] = job.kind === 'zone'
+      ? { ...Z(MIRROR_ZONE[job.zone] ?? job.zone), ...(job.x !== undefined ? { x: -job.x, depth: job.depth } : {}) }
+      : job
   }
   return out
 }
@@ -458,4 +462,77 @@ export const DEF_BY_ID: Record<string, DefCall> = Object.fromEntries(DEF_CALLS.m
 /** The deep structure slides toward the ball as one body, ≤ 2 yd. */
 export function deepSlide(ballX: number): number {
   return Math.max(-2, Math.min(2, (ballX - FIELD.CENTER_X) * 0.25))
+}
+
+/** Where a zone job sits: x from the field's middle and depth past the LOS (its own spot if edited). */
+export function zoneSpot(job: { zone: ZoneId; x?: number; depth?: number }): { x: number; depth: number; deep: boolean } {
+  const z = ZONES[job.zone]
+  const depth = job.depth ?? z.depth
+  return { x: job.x ?? z.x - FIELD.CENTER_X, depth, deep: job.depth !== undefined ? depth >= 12 : z.deep }
+}
+
+/** The nearest named zone to a spot (x from the middle, depth): an edited zone takes its kind and label. */
+export function nearestZone(x: number, depth: number): ZoneId {
+  let best: ZoneId = 'middleHook'
+  let bd = Infinity
+  for (const [id, z] of Object.entries(ZONES) as [ZoneId, (typeof ZONES)[ZoneId]][]) {
+    if (id === 'tampaMiddle' || id === 'robber') continue
+    const d = Math.hypot(z.x - FIELD.CENTER_X - x, (z.depth - depth) * 1.3)
+    if (d < bd) {
+      bd = d
+      best = id
+    }
+  }
+  return best
+}
+
+// ── Playbook edits (D121) ─────────────────────────────────────────────────────────────────────────
+// The player can change any defender's job in any call (rush, man, spy, or a zone anywhere). The edits
+// replace those roles' jobs in DEF_CALLS itself, so the game, the coach and the play cards all use them.
+const ORIGINAL = Object.fromEntries(DEF_CALLS.map((d) => [d.id, { jobs: d.jobs, tags: d.tags }]))
+export type DefEdits = Record<string, Partial<Record<DefRole, DefJob>>>
+
+/** The call as written, before any edits. */
+export function originalJobs(id: string): Partial<Record<DefRole, DefJob>> {
+  return ORIGINAL[id]?.jobs ?? {}
+}
+
+/** Apply the player's edits (all of them; a call not in `edits` goes back to as written). */
+export function customizeDefense(edits: DefEdits): void {
+  for (const d of DEF_CALLS) {
+    const o = ORIGINAL[d.id]
+    const e = edits[d.id]
+    if (!e || !Object.keys(e).length) {
+      d.jobs = o.jobs
+      d.tags = o.tags
+      continue
+    }
+    d.jobs = { ...o.jobs, ...e }
+    d.tags = retag(d, o.tags)
+  }
+}
+
+/** The badges after an edit: man or zone by what most cover men do, blitz past four rushers, one or two
+ *  high by the deep zones. Prevent and goal line stay. */
+function retag(d: DefCall, was: DefCall['tags']): DefCall['tags'] {
+  const roles = FRONT_ROLES[d.front].map((f) => f.role)
+  let rush = 0
+  let man = 0
+  let zone = 0
+  let deep = 0
+  for (const r of roles) {
+    const j = d.jobs[r] ?? { kind: 'rush' }
+    if (j.kind === 'rush') rush++
+    else if (j.kind === 'man') man++
+    else if (j.kind === 'zone') {
+      zone++
+      if (zoneSpot(j).deep) deep++
+    }
+  }
+  const tags: DefCall['tags'] = [man > zone ? 'man' : 'zone']
+  if (rush > 4) tags.push('blitz')
+  if (deep >= 2) tags.push('twoHigh')
+  else if (deep === 1) tags.push('oneHigh')
+  for (const t of ['prevent', 'goalLine'] as const) if (was.includes(t)) tags.push(t)
+  return tags
 }

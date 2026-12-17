@@ -3792,3 +3792,25 @@ or is only on where the GPU can take it:
   It costs the 3D scene nothing.
 - Rejected: post-processing (bloom, SSAO, color grading passes). Each is a full-screen pass, too much
   for the phone target.
+
+## D121 — Defensive playbook editor in the main menu (2026-12-17)
+
+The user asked to "edit the zones of any defensive play" from the main menu.
+
+- **Main menu → Playbook** opens a screen with every defensive call (grouped by front), the call drawn on
+  a field, and a panel for the selected defender. Tap a defender to give him **Rush/Blitz, Man, Spy QB or
+  Zone**; for a zone, pick one of the 18 named zones or **drag its bubble anywhere** (x within 25 yd of
+  the middle, 1–24 yd deep, half-yard steps).
+- **A dragged zone is a custom spot**: the job keeps the nearest named zone (so its color and "deep or
+  not" still mean something) plus an exact `x`/`depth`. The sim drops the defender to that exact spot;
+  calls are still mirrored to the strength of the offense, so a spot on the left is on the weak side.
+- **Edits change the call itself** (`customizeDefense` in the sim rewrites `DEF_CALLS` in place and
+  re-derives the man/zone/blitz tag and the number of deep safeties). So the AI and the human play-call
+  cards both use them, and the play-call card shows the new drawing.
+- **Saved in localStorage** (`efb.defEdits.v1`) on this device. "Reset play" and "Reset all" go back to
+  the book as written; a job set back to the original is dropped from the edits.
+- **Online games ignore the edits.** The server runs the book as written, and both players must see the
+  same calls, so the client turns edits off on the online screens and back on when you leave them.
+  Rejected: sending edits to the server (two players' books would differ, and it needs server checks).
+- Rejected: editing routes of offensive plays too (not asked for), editing alignments (the fronts' spots
+  are shared by many calls and the run fits depend on them).

@@ -5,7 +5,7 @@
 // into a view: the offense sees downfield up with its own right on the right; the defense sees the same
 // picture turned 180°, so a card always matches what the player sees through his own eyes.
 import { FIELD } from '../constants'
-import { DEF_BY_ID, FRONT_ROLES, ZONES, alignRole, deepSlide, type DefRole, type ZoneId } from './defense'
+import { DEF_BY_ID, FRONT_ROLES, ZONES, alignRole, deepSlide, zoneSpot, type DefRole, type ZoneId } from './defense'
 import { FORMATIONS, OL_SPOTS } from './formations'
 import { PLAY_BY_ID } from './playbook'
 import { ROUTE_DEF } from './routes'
@@ -149,9 +149,9 @@ export function defenseArt(defId: string): PlayArt {
     const job = d.jobs[r] ?? { kind: 'rush' as const }
     if (job.kind === 'rush') art.lines.push({ owner: r, kind: 'rush', pts: [p, { x: p.x * 0.35, y: -3.2 }] })
     else if (job.kind === 'zone') {
-      const z = ZONES[job.zone as ZoneId]
+      const z = zoneSpot(job)
       const cat = zoneCat(job.zone)
-      const zx = z.x - FIELD.CENTER_X + (z.deep ? deepSlide(FIELD.CENTER_X) : 0)
+      const zx = z.x + (z.deep ? deepSlide(FIELD.CENTER_X) : 0)
       art.zones.push({ owner: r, x: zx, y: z.depth, rx: cat === 'deep' ? 7 : 5, ry: cat === 'deep' ? 4.5 : 3, cat })
       art.lines.push({ owner: r, kind: 'zone', pts: [p, { x: zx, y: z.depth }] })
     } else man.push(r)

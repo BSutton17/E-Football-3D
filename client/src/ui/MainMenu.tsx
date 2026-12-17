@@ -16,9 +16,12 @@ const POS_NAME: Record<string, string> = {
   LB: 'Linebacker', CB: 'Cornerback', S: 'Safety', DE: 'Defensive end',
 }
 
-export function MainMenu({ onPlay, onSettings, setup }: {
+export type MenuExtra = 'stadiums' | 'playbook' | 'dances'
+
+export function MainMenu({ onPlay, onSettings, onExtra, setup }: {
   onPlay: (c: MenuChoice) => void
   onSettings: () => void
+  onExtra: (x: MenuExtra) => void
   setup: GameSetup
 }) {
   const touch = useTouch()
@@ -52,6 +55,9 @@ export function MainMenu({ onPlay, onSettings, setup }: {
             <button className="btn" onClick={() => onPlay({ kind: 'online' })}>Play Online</button>
             <button className="btn" onClick={() => onPlay({ kind: 'free' })}>Free Roam</button>
             <button className="btn" onClick={onSettings}>Settings</button>
+            <div className="menu-extras">
+              <button className="btn small" onClick={() => onExtra('playbook')}>Playbook</button>
+            </div>
           </div>
           {touch && !standalone && <p className="hint">Tip: add this page to your Home Screen to play fullscreen.</p>}
         </div>

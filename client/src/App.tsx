@@ -1,22 +1,24 @@
 import type { Pos } from '@efb/sim'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { NetRunner } from './net/NetRunner'
 import { clearSession, disconnect } from './net/connection'
 import { GameScreen } from './ui/GameScreen'
 import { OnlineLobby } from './ui/OnlineLobby'
 import { MainMenu } from './ui/MainMenu'
+import { DefenseEditor } from './ui/DefenseEditor'
+import { applyDefEdits } from './game/defEdits'
 import { PlayScreen } from './ui/PlayScreen'
 import { PositionPicker, savedSetup, type GameSetup } from './ui/PositionPicker'
 import { RotateScreen } from './ui/RotateScreen'
 import { UnfoldScreen } from './ui/UnfoldScreen'
 import { SettingsScreen } from './ui/SettingsScreen'
 
-type Screen = 'menu' | 'settings' | 'free' | 'pick' | 'game' | 'online' | 'netgame'
+type Screen = 'menu' | 'settings' | 'free' | 'pick' | 'game' | 'online' | 'netgame' | 'stadiums' | 'playbook' | 'dances'
 
 export function App() {
   const params = new URLSearchParams(location.search)
   const start = params.get('start')
-  const [screen, setScreen] = useState<Screen>(() => (start === 'free' ? 'free' : start === 'game' ? 'game' : start === 'pick' ? 'pick' : start === 'online' ? 'online' : 'menu'))
+  const [screen, setScreen] = useState<Screen>(() => (start === 'free' ? 'free' : start === 'game' ? 'game' : start === 'pick' ? 'pick' : start === 'online' ? 'online' : start === 'playbook' || start === 'stadiums' || start === 'dances' ? start : 'menu'))
   const [net, setNet] = useState<NetRunner | null>(null)
   const [setup, setSetup] = useState<GameSetup>(() => {
     const saved = savedSetup()
@@ -31,6 +33,9 @@ export function App() {
       ...(params.get('home') && params.get('uni') ? { uni: { ...saved.uni, [params.get('home')!]: params.get('uni')! } } : {}),
     }
   })
+  // D121: offline games use the player's playbook edits; online games use the book as written.
+  const online = screen === 'online' || screen === 'netgame'
+  useMemo(() => applyDefEdits(!online), [online])
   return (
     <>
       {screen === 'menu' && (
@@ -41,8 +46,10 @@ export function App() {
             setScreen(c.kind === 'game' ? 'pick' : c.kind === 'now' ? 'game' : c.kind === 'online' ? 'online' : 'free')
           }}
           onSettings={() => setScreen('settings')}
+          onExtra={(x) => setScreen(x)}
         />
       )}
+      {screen === 'playbook' && <DefenseEditor onBack={() => setScreen('menu')} />}
       {screen === 'settings' && <SettingsScreen onBack={() => setScreen('menu')} />}
       {screen === 'free' && <PlayScreen onQuit={() => setScreen('menu')} />}
       {screen === 'pick' && (

@@ -11,6 +11,22 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17 — Defensive playbook editor (D121)
+
+- **Built:** Main menu → **Playbook**. Every defensive call, drawn on a field. Tap a defender to set his
+  job (rush/blitz, man, spy, zone); for a zone pick a named zone or drag the bubble anywhere. Saved in
+  this browser; used by offline games (AI and your own calls) and shown on the in-game play cards. Online
+  games use the book as written. Sim: `customizeDefense`, `zoneSpot`, `nearestZone` in
+  `sim/src/plays/defense.ts`; client: `client/src/ui/DefenseEditor.tsx`, `client/src/game/defEdits.ts`.
+- **Checked:** typecheck clean; vitest 297 pass (new `sim/test/def-edits.test.ts`: a moved zone is where
+  the defender drops in a real play, tags update and reset, card art follows); build OK. Screenshots at
+  1280×720 and 844×390 (`scripts/drive-d121.mjs`): opened Cover 3, dragged the left OLB's curl-flat zone
+  (panel then showed "Custom spot 5 yd deep, 11.5 yd left"), switched him to rush (badge became BLITZ),
+  and localStorage held the edit. Looked at the pictures.
+- **Not checked:** dragging with a real finger on a phone (pointer events are used, so it should work);
+  an edited call played through a whole game by hand.
+- **Next:** stadium viewer, then dance studio.
+
 ## 2026-12-17: D120, graphics pass (before and after pictures)
 
 **What changed (details and costs in D120):**
