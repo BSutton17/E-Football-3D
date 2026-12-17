@@ -3943,3 +3943,25 @@ reference videos (`docs/Dances/*.mp4`) and said the engines could be redone. So:
   - skinned meshes or a mocap library: no art or accounts (VISION.md), and the instanced parts are cheap
     on phones.
   The skeleton is built to take the other animations later, one at a time.
+
+## D128 — Dances come from the videos (motion tracking), not hand-keyed (2026-12-17)
+
+- **Choice.** Every dance is now motion data tracked from its reference video:
+  - MediaPipe Pose (heavy model) is run offline;
+  - the tracks are baked onto the D127 skeleton as 47-channel, 30 fps tracks;
+  - the tracks are lazily loaded.
+
+  The skeleton gained elbow and knee pole channels so the tracked joint bends survive. Tracked dances use
+  stiffer springs (ω 55) so the motion isn't smoothed away. The hand-keyed clips stay as the fallback
+  until the chunk loads. Savage's video shows two dancers, so it was cropped to one; the Worm was cropped
+  too. The details are in `docs/research/DANCE-ANIMATION.md`.
+- **Rejected:**
+  - more hand-keying: the user judged that none of the hand-keyed dances looked like the originals;
+  - skinned glTF characters and a mocap library: they need art or accounts (VISION.md);
+  - tracking at runtime in the browser: the model is heavy and the result would be the same every time
+    anyway.
+- **Cost.**
+  - The 547 kB chunk is fetched only when a dance first plays (in the studio or at a celebration).
+  - Tracking noise is visible on upside-down frames of the Worm.
+- **To re-bake** after changing cuts or the retargeting, run
+  `npx tsx scripts/mocap/bake.ts <dir of tracked json>`.

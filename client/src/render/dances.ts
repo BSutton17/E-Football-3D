@@ -507,8 +507,74 @@ export function danceLength(d: number): number {
 /** Crossfade into the next clip of the sequence over this long (s). */
 const XF = 0.2
 
+// ---------------------------------------------------------------------------------------------------
+// D128: the dances as tracked from the videos (scripts/mocap → danceTracks.ts). They load in the
+// background (their own chunk); until then, and for any dance without a track, the clips above play.
+
+let tracks: (Float32Array | null)[] = []
+let trackFps = 30
+let trackNc = NC
+function decode(b64: string): Float32Array | null {
+  if (!b64) return null
+  const bin = atob(b64)
+  const q = new Int16Array(bin.length >> 1)
+  for (let i = 0; i < q.length; i++) {
+    const v = bin.charCodeAt(i * 2) | (bin.charCodeAt(i * 2 + 1) << 8)
+    q[i] = v > 32767 ? v - 65536 : v
+  }
+  const f = new Float32Array(q.length)
+  for (let i = 0; i < q.length; i++) f[i] = q[i] / 1000
+  return f
+}
+/** Resolves when the tracked dances are in. */
+export const tracksReady: Promise<void> = import('./danceTracks')
+  .then((m) => {
+    trackFps = m.TRACK_FPS
+    trackNc = m.TRACK_NC
+    tracks = m.TRACKS.map(decode)
+  })
+  .catch(() => {})
+
+/** Is this dance played from its video track (true) or from hand-made clips? */
+export function danceTracked(d: number): boolean {
+  return !!tracks[d] && trackNc === NC
+}
+
+const fa = new Float32Array(NC)
+const fb = new Float32Array(NC)
+function trackFrame(tr: Float32Array, time: number, out: Float32Array) {
+  const n = tr.length / NC
+  const x = Math.max(0, Math.min(n - 1, time * trackFps))
+  const i = Math.min(n - 2, Math.floor(x))
+  const u = x - i
+  for (let c = 0; c < NC; c++) out[c] = tr[i * NC + c] + (tr[(i + 1) * NC + c] - tr[i * NC + c]) * u
+}
+/** Loop crossfade (s): the end of a track runs into its own start. */
+const LOOP_XF = 0.4
+function sampleTrack(tr: Float32Array, t: number, out: Float32Array) {
+  const D = tr.length / NC / trackFps
+  if (t < D - LOOP_XF) {
+    trackFrame(tr, Math.max(0, t), out)
+    return
+  }
+  const per = D - LOOP_XF * 2
+  const s = ((((t - LOOP_XF) % per) + per) % per) + LOOP_XF // in [XF, D − XF) after the first pass
+  const s2 = s < LOOP_XF * 2 ? s + per : s // the stretch that ends the track overlaps the start
+  if (s2 >= D - LOOP_XF) {
+    trackFrame(tr, s2, fa)
+    trackFrame(tr, s2 - per, fb)
+    const w = (s2 - (D - LOOP_XF)) / LOOP_XF
+    blendPose(fa, fb, w * w * (3 - 2 * w), out)
+  } else trackFrame(tr, s2, out)
+}
+
 /** The dance's pose at time t (s). */
 export function sampleDance(d: number, t: number, out: Float32Array): Float32Array {
+  const tr = trackNc === NC ? tracks[d] : null
+  if (tr) {
+    sampleTrack(tr, t, out)
+    return out
+  }
   const dn = COMPILED[d]
   if (!dn) {
     out.set(STAND)

@@ -11,6 +11,38 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: Dances tracked from the videos (D128)
+
+**Built:**
+- All 18 reference videos were tracked with MediaPipe Pose (offline, in a Python venv) and baked onto
+  the D127 skeleton with `scripts/mocap/bake.ts`.
+- The tracks are generated into `client/src/render/danceTracks.ts` and lazily loaded as their own chunk.
+- The skeleton has elbow and knee pole channels.
+- Tracked dances play on stiffer springs.
+- The hand-keyed clips are the fallback while the chunk loads.
+
+**Checked:**
+- For every one of the 18 dances, I made a side-by-side sheet (the video frame above, the game frame
+  below, at 8 moments) and looked at it.
+- These match well: Floss, Griddy, Billy Bounce, Take the L, Smooth Moves, Orange Justice, Twist, Best
+  Mates, Hit It, Smeeze, Out West, Groove Jam, Scenario, Jabba Switchway and Savage. Savage was
+  re-tracked on the left dancer only; the first attempt jumped between the two dancers in the video.
+- These roughly match:
+  - Fresh: the knee bounce and arm swings are there but softer;
+  - Stay Afloat: the back-bend is there but differs in detail;
+  - the Worm: the handstand and roll are there but noisy.
+- The type check, vitest and `npm run build` all pass. I took a phone screenshot (844×390) of the studio
+  playing tracked Floss.
+- The Orange Justice test now checks that one foot is always on the grass and neither sinks into it. The
+  tracked dance has real kicks, so a foot that never leaves the grass no longer holds.
+
+**Not checked:** an in-game celebration after a touchdown with the tracked chunk. The studio uses the
+same dance code path, but I didn't screenshot a celebration.
+
+**Known issues:**
+- The dance chunk is 547 kB.
+- The Worm's upside-down frames jitter.
+
 ## 2026-12-17 — Research: other ways to get the dances in (docs/research/DANCE-ANIMATION.md)
 
 - **Why:** the user says the D127 hand-made dances don't look like the originals.

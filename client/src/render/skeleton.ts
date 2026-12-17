@@ -42,8 +42,12 @@ export const C = {
    * a = toe turned out; p = toe down (+) or up (−). */
   lfx: 23, lfy: 24, lfz: 25, lk: 26, lfa: 27, lfp: 28,
   rfx: 29, rfy: 30, rfz: 31, rk: 32, rfa: 33, rfp: 34,
+  /** D128: where each elbow (chest frame) and knee (body frame) points, as a direction (x outward). When
+   * set (not zero) it overrides the angles above: tracked motion knows exactly where the joints went. */
+  lpx: 35, lpy: 36, lpz: 37, rpx: 38, rpy: 39, rpz: 40,
+  lqx: 41, lqy: 42, lqz: 43, rqx: 44, rqy: 45, rqz: 46,
 } as const
-export const NC = 35
+export const NC = 47
 
 /** Channels that are whole-turn angles (a flip ends at −2π, the same as 0). */
 const WRAP = [C.bPitch, C.bRoll, C.bYaw]
@@ -74,6 +78,12 @@ export function mirror(src: Float32Array, out = new Float32Array(NC)): Float32Ar
   for (let k = 0; k < 6; k++) {
     out[C.lfx + k] = src[C.rfx + k]
     out[C.rfx + k] = src[C.lfx + k]
+  }
+  for (let k = 0; k < 3; k++) {
+    out[C.lpx + k] = src[C.rpx + k]
+    out[C.rpx + k] = src[C.lpx + k]
+    out[C.lqx + k] = src[C.rqx + k]
+    out[C.rqx + k] = src[C.lqx + k]
   }
   for (const c of NEG) out[c] = -src[c]
   return out
@@ -123,7 +133,8 @@ export class PoseSprings {
     this.vel.fill(0, i * NC, i * NC + NC)
     this.live[i] = 1
   }
-  step(i: number, target: Float32Array, dt: number) {
+  /** tight: near-exact following (tracked motion already has its own follow-through). */
+  step(i: number, target: Float32Array, dt: number, tight = false) {
     const o = i * NC
     const pos = this.pos
     const vel = this.vel
@@ -133,8 +144,8 @@ export class PoseSprings {
     const h = dt / n
     for (let s = 0; s < n; s++) {
       for (let c = 0; c < NC; c++) {
-        const w = OMEGA[c]
-        const a = w * w * (target[c] - pos[o + c]) - 2 * ZETA[c] * w * vel[o + c]
+        const w = tight ? 55 : OMEGA[c]
+        const a = w * w * (target[c] - pos[o + c]) - 2 * (tight ? 1 : ZETA[c]) * w * vel[o + c]
         vel[o + c] += a * h
         pos[o + c] += vel[o + c] * h
       }
@@ -263,8 +274,12 @@ export function buildRig(p: Float32Array, sw: number, world: THREE.Matrix4, out:
     const f = k === 0 ? C.lfx : C.rfx
     vS.set(side * SK.HIP_W * sw, -0.02, 0).applyMatrix4(pelvisL2)
     vT.set(side * p[f], SK.FOOT_H + p[f + 1], p[f + 2])
-    const ka = p[C.pYaw] * 0.5 + side * p[f + 3]
-    vP.set(Math.sin(ka), 0.05, Math.cos(ka))
+    const q = k === 0 ? C.lqx : C.rqx
+    if (p[q] * p[q] + p[q + 1] * p[q + 1] + p[q + 2] * p[q + 2] > 1e-4) vP.set(side * p[q], p[q + 1], p[q + 2])
+    else {
+      const ka = p[C.pYaw] * 0.5 + side * p[f + 3]
+      vP.set(Math.sin(ka), 0.05, Math.cos(ka))
+    }
     twoBone(vS, vT, SK.THIGH, SK.SHIN, vP, vM, vE)
     segment(out.thigh[k], vS, vM, vP)
     out.thigh[k].premultiply(out.body)
@@ -278,8 +293,12 @@ export function buildRig(p: Float32Array, sw: number, world: THREE.Matrix4, out:
     const h = k === 0 ? C.lhx : C.rhx
     vS.set(side * SK.SHOULDER_W * sw, SK.TORSO - 0.1, 0)
     vT.set(side * p[h], p[h + 1], p[h + 2])
-    const e = p[h + 3]
-    vP.set(side * Math.sin(e), -0.35, -Math.cos(e))
+    const q = k === 0 ? C.lpx : C.rpx
+    if (p[q] * p[q] + p[q + 1] * p[q + 1] + p[q + 2] * p[q + 2] > 1e-4) vP.set(side * p[q], p[q + 1], p[q + 2])
+    else {
+      const e = p[h + 3]
+      vP.set(side * Math.sin(e), -0.35, -Math.cos(e))
+    }
     twoBone(vS, vT, SK.UPPER, SK.FORE, vP, vM, vE)
     // The inside of the elbow faces away from where the elbow points.
     vP.negate()

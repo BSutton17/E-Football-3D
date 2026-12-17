@@ -18,7 +18,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { GameRunner } from '../game/runner'
 import { TEAM_COLORS } from './teamColors'
 import { C as SC, NC, PoseSprings, STAND, buildRig, groundContact, newRig } from './skeleton'
-import { danceWalks, sampleDance, walkLegs } from './dances'
+import { danceTracked, danceWalks, sampleDance, walkLegs } from './dances'
 
 // Room for both full rosters (D99: 53 a team). Only players on the field take instances.
 const MAX = 112
@@ -1164,7 +1164,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
         }
         groundContact(danceTgt, sw)
         if (!springs.live[i]) springs.set(i, capOk[i] ? capPose.subarray(i * NC, i * NC + NC) : STAND)
-        springs.step(i, danceTgt, dt)
+        springs.step(i, danceTgt, dt, danceTracked(dn))
         const pose = springs.view(i)
         groundContact(pose, sw)
         root.makeTranslation(pos.x, pos.y, pos.z).multiply(r.makeRotationY(yawDraw)).multiply(sc.makeScale(sy, sy, sy))

@@ -1,11 +1,16 @@
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
-import { DANCE_COUNT, sampleDance } from './dances'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { DANCE_COUNT, danceTracked, sampleDance, tracksReady } from './dances'
 import { C, NC, PoseSprings, SK, buildRig, groundContact, nearAngle, newRig } from './skeleton'
 
 const at = (m: THREE.Matrix4, y = 0) => new THREE.Vector3(0, y, 0).applyMatrix4(m)
 
 describe('skeleton (D127)', () => {
+  beforeAll(() => tracksReady)
+  it('the tracked dances load (D128)', () => {
+    expect(danceTracked(0)).toBe(true)
+  })
+
   it('every dance, all the way through: limbs keep their lengths and stay joined', () => {
     const rig = newRig()
     const pose = new Float32Array(NC)
@@ -28,21 +33,21 @@ describe('skeleton (D127)', () => {
     }
   })
 
-  it('a planted foot stays put while the hips bounce', () => {
+  it('one foot is always on the grass and neither sinks into it (tracked Orange Justice)', () => {
     const rig = newRig()
     const pose = new Float32Array(NC)
     const world = new THREE.Matrix4()
-    // Orange Justice: the feet never leave the grass while the hips go up and down.
     const seen: number[] = []
-    for (let t = 0; t < 2; t += 0.05) {
+    for (let t = 0; t < 6; t += 0.05) {
       sampleDance(5, t, pose)
       groundContact(pose, 1)
       buildRig(pose, 1, world, rig)
-      const a = at(rig.shin[0], -SK.SHIN)
-      expect(a.y).toBeCloseTo(SK.FOOT_H, 2)
+      const l = at(rig.shin[0], -SK.SHIN).y, r = at(rig.shin[1], -SK.SHIN).y
+      expect(Math.min(l, r)).toBeGreaterThan(SK.FOOT_H - 0.02)
+      expect(Math.min(l, r)).toBeLessThan(SK.FOOT_H + 0.06)
       seen.push(pose[C.H])
     }
-    expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(0.05)
+    expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(0.03)
   })
 
   it('springs settle on the target and survive a slow frame', () => {

@@ -60,6 +60,56 @@ hips, chest and head are turned. So only the hand-made keyframes get replaced; t
   against the video catch most of this.
 - Fingers aren't used (our players have mitts), so the L and the goggles come from the wrist and elbow.
 
+## What was built (D128)
+
+All 18 videos were tracked with MediaPipe Pose Landmarker (heavy) and baked into skeleton tracks.
+
+| Dance | frames found | notes |
+|---|---|---|
+| Best Mates | 391/400 | |
+| Billy Bounce | 704/704 | |
+| Floss | 450/450 | |
+| Fresh | 439/439 | |
+| Griddy | 292/292 | |
+| Groove Jam | 1200/1200 | |
+| Hit It | 799/809 | |
+| Jabba Switchway | 410/411 | |
+| Orange Justice | 1100/1102 | |
+| Out West | 834/834 | |
+| Savage | 359/360 | two dancers side by side: cropped to the left one |
+| Scenario | 780/782 | |
+| Smeeze | 927/928 | |
+| Smooth Moves | 286/286 | |
+| Stay Afloat | 655/670 | |
+| Take the L | 450/450 | |
+| Twist | 446/446 | |
+| The Worm | 355/461 | cropped; upside-down frames are noisier |
+
+The pipeline:
+
+1. `scripts/mocap/extract.py VIDEO OUT.json MODEL [MAX_S] [CROP]` writes 33 world landmarks and 33 image
+   landmarks per frame.
+2. `scripts/mocap/cuts.json` picks each dance's start and length (8–9 s).
+3. `npx tsx scripts/mocap/bake.ts TRACKDIR` retargets the landmarks onto our skeleton's 47 channels at
+   30 fps. It writes `client/src/render/danceTracks.ts`, which loads lazily as its own chunk (547 kB,
+   327 kB gzipped).
+4. `scripts/mocap/compare.py` makes side-by-side sheets (video above, game below), which is how each
+   dance was checked.
+
+The retargeting:
+
+- **Limbs.** Hands and feet are taken relative to the shoulder and hip and scaled to our limb lengths.
+- **Elbows and knees.** They follow the tracked joints through pole vectors.
+- **Trunk.** A known MediaPipe forward bias in the trunk is removed (0.14 rad).
+- **Hands near the face.** They are re-aimed relative to the head, so goggles land on the helmet.
+- **Height and drift.** Height comes from the lowest point of the body, so the Worm lies on the grass.
+  Sideways drift comes from the image.
+- **Feet.** Planted feet are locked.
+- **Looping.** The end crossfades into the start over 0.4 s.
+- **Smoothing.** Tracked dances use stiffer springs, so the motion isn't blurred.
+
+The hand-keyed D127 clips remain as the fallback while the chunk loads.
+
 ## Sources
 
 - MediaPipe Pose Landmarker (web): https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/web_js
