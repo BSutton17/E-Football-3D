@@ -109,3 +109,23 @@ export function timeoutCaller(s: GameState, base: number): TeamId | null {
   } else if (q === 2 && yardLine >= 45) who = off // a drive to score before the half
   return who !== null && s.timeouts[who] > 0 ? who : null
 }
+
+/**
+ * D115: the coach's onside-kick decision (NFL-RULES.md §7). He kicks deep if, after a stop, there is
+ * still time to score all the points he needs; if not, he goes onside, the only way to save the time a
+ * defensive stop costs. Declared onside kicks are recovered ~6–10% of the time in the NFL (2024–25), so
+ * kicking deep is right whenever the clock allows it. Only when trailing in the 4th quarter (or overtime).
+ * `runoff` is the between-plays runoff (s) of a normal snap.
+ */
+export const ONSIDE_PLAN = { playT: 6, driveT: 75, maxBehind: 24, warning: 60 }
+export function onsideDecision(s: GameState, team: TeamId, runoff: number): boolean {
+  const behind = -margin(s, team)
+  if (s.sit.quarter < 4 || behind <= 0 || behind > ONSIDE_PLAN.maxBehind) return false
+  const scores = Math.ceil(behind / 8)
+  // The other team's possession after a deep kick: three plays and a punt, milking the clock between
+  // them unless our timeouts (or the 1-minute warning, a free one) stop it.
+  const warn = s.sit.clock > ONSIDE_PLAN.warning ? 1 : 0
+  const gaps = 3 - Math.min(3, s.timeouts[team] + warn)
+  const stopCost = 4 * ONSIDE_PLAN.playT + gaps * runoff * CLOCK.milk
+  return s.sit.clock < scores * (stopCost + ONSIDE_PLAN.driveT)
+}

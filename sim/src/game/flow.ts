@@ -26,7 +26,7 @@ import { hashGauss } from '../rng'
 import { askDecision, humanDecides } from './decisions'
 import { tagOf } from '../teams/apply'
 import { afterWhistle } from './afterplay'
-import { CLOCK, canKneelOut, endOfHalfKick, runoffFor, saveTimeForKick, timeoutCaller } from './clockplan'
+import { CLOCK, canKneelOut, onsideDecision, endOfHalfKick, runoffFor, saveTimeForKick, timeoutCaller } from './clockplan'
 
 const DEAD_TIME = 2.6
 const HUDDLE_AUTO = 30
@@ -467,10 +467,9 @@ function goForTwo(s: GameState, team: TeamId): boolean {
   return late && [-2, -5, -9, -10, -12, 1, 5].includes(d)
 }
 
-/** Onside: trailing late by one or two scores. */
+/** Onside (D115): the coach goes for it when kicking deep wouldn't leave him time to come back. */
 function onsideNow(s: GameState, team: TeamId): boolean {
-  const d = s.sit.score[team] - s.sit.score[1 - team]
-  return s.sit.quarter >= 4 && s.sit.clock < lateSecs(s, 150) && d < 0 && d >= -16
+  return onsideDecision(s, team, RUNOFF)
 }
 
 /** A real-NFL time (s) scaled to this game's quarter length (a 2:00 warning is 0:40 in 5-min quarters). */

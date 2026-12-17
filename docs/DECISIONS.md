@@ -3594,3 +3594,43 @@ from ×1.5 to ×1.15, so they don't take over his calls.
 
 **Checked:** each one, run 20 times by the computer offense (`motion.test.ts`, which now loops over every
 motion play in the book), averages between 4 and 15 yards. None is broken or a cheat code.
+
+## D115: Onside kicks: a real hop kick, and the coach's clock model for when to try one
+
+The user asked: "Implemented onside kicks. Let the coach choose when to go for an onside kick if trailing
+in the fourth quarter and do research."
+
+**What was there:** onside kicks existed (D-earlier: "trailing by 1–16 late in the 4th"). The kick was a
+soft lob that landed on the receiving hands team, and the kicking team had to stand still until it
+landed. Measured: **0 of 200 recovered.**
+
+**Research** (NFL-RULES.md §7, with sources):
+- Declared onside kicks under the dynamic kickoff are recovered about 6% (2024) and 9.6% (2025) of the
+  time.
+- Surprise is gone, so kicking deep is right whenever the clock allows a comeback after a stop.
+
+**The kick (kicks.ts, `ONSIDE`):**
+- A hop kick: driven into the turf 3–4.5 yd out, it pops up 2.5–4.5 yd high and comes down 10–15 yd away.
+- Both teams go at the kick: it's the traditional onside alignment, not the dynamic kickoff's hold.
+- The receiving team's two nearest men go for the ball (the hands team); the rest block.
+- The kicking team chases it and may catch or scoop it only past 10 yards.
+- A bouncing ball can squirt away from the man trying to scoop it (`muff`, less likely with good hands).
+- **Measured: 12.75% recovered** (51 of 400 kicks over two sets of 200 seeds). That's a little above the
+  NFL's recent 6–10%, so trailing late still has some life.
+- Rejected:
+  - A pop of 7–9.5 yd/s (6.5% recovered): too close to hopeless for a game.
+  - 8.5–11 yd/s (23.5%): far above the NFL.
+
+**The coach (clockplan.ts, `onsideDecision`):**
+- Only when trailing (by at most 3 scores) in the 4th quarter or overtime.
+- He needs `ceil(behind / 8)` scores. Kicking deep, each score first needs a defensive stop: three plays
+  and a punt, with the clock run down between them unless his timeouts stop it. The 1-minute warning
+  counts as one free timeout.
+- He kicks deep if `clock ≥ scores × (stop + 75 s drive)`; otherwise he goes onside.
+- Examples:
+  - down 7 with 3 timeouts: onside under ~1:39;
+  - down 7 with no timeouts: onside under ~2:16;
+  - down 14 with 3 timeouts: onside under ~3:18.
+
+**Rejected:** a human onside choice. The user asked for the coach's decision; a menu for the human
+kicking team could come later.

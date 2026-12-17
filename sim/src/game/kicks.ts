@@ -220,7 +220,7 @@ export function setupKick(s: GameState, kind: KickKind, kicking: TeamId): void {
     if (h && p) setControl(s, h, p.id)
   }
   syncHumanIds(s)
-  for (const me of s.players) if (me.human && me.onField) me.ai.label = me.ai.tag === 'RET' ? 'Returner: catch it and go (Enter = fair catch on a punt)' : me.ai.tag.startsWith('GUN') ? 'Gunner: get down the field and make the tackle' : (kind === 'kickoff' || kind === 'onside' ? 'Hold until the ball lands or is caught, then ' : '') + (kind === 'kickoff' || kind === 'onside' ? 'cover your lane and make the tackle' : 'Cover the kick: stay in your lane, make the tackle')
+  for (const me of s.players) if (me.human && me.onField) me.ai.label = kind === 'onside' ? (me.team === recv ? 'Hands team: the onside kick is coming, get on the ball' : 'Onside kick: go get the ball once it has gone 10 yards') : me.ai.tag === 'RET' ? 'Returner: catch it and go (Enter = fair catch on a punt)' : me.ai.tag.startsWith('GUN') ? 'Gunner: get down the field and make the tackle' : (kind === 'kickoff' ? 'Hold until the ball lands or is caught, then ' : '') + (kind === 'kickoff' ? 'cover your lane and make the tackle' : 'Cover the kick: stay in your lane, make the tackle')
 }
 
 // ── The kick play, tick by tick ────────────────────────────────────────────────────────────────────
@@ -271,8 +271,11 @@ function kick(s: GameState, k: Player): void {
     target = { x: aimX, y: 6.5, z: endLine }
     T = dist / (21 + pw * 4)
   } else if (play.special === 'onside') {
-    target = { x: from.x + gauss(rng) * 4, y: 0, z: from.z + dir * range(rng, 10.5, 13) }
-    T = 0.9
+    // A hop kick (D115): driven into the turf a few yards out so it pops up high and comes down past
+    // the 10, where both teams fight for it. Off to one side, away from the middle of the hands team.
+    target = { x: from.x + (chance(rng, 0.5) ? 1 : -1) * range(rng, 2, 6), y: 0, z: from.z + dir * range(rng, ONSIDE.hitMin, ONSIDE.hitMax) }
+    T = 0.3
+    play.hops = 0
   } else {
     // Kickoff (D51, the user's numbers): 20% into the end zone, 1% outside the landing zone (short of
     // the 20 or out of bounds), and of the rest most between the goal line and the 10 rather than
@@ -340,6 +343,10 @@ function kick(s: GameState, k: Player): void {
   }
 }
 
+/** The onside hop kick (D115): where it first hits the turf (yd past the ball), the pop it takes, and
+ *  the chance a man trying to scoop the bouncing ball muffs it (less with good hands). */
+export const ONSIDE = { hitMin: 3, hitMax: 4.5, popMin: 7.5, popMax: 10, carryMin: 4, carryMax: 5.5, muff: 0.15, muffFast: 2.5 }
+
 /**
  * The dynamic kickoff's rule: nobody but the kicker and the returners may move until the ball hits the
  * ground or a player (a catch included). The human obeys it too (D60).
@@ -351,6 +358,8 @@ export function kickoffHold(s: GameState): boolean {
   if (sp !== 'kickoff' && sp !== 'onside') return false
   const b = s.ball
   const kicked = play.kickT >= 0
+  // The onside alignment (D115): everyone goes at the kick.
+  if (sp === 'onside') return !kicked
   const landed = b.state === 'loose' || (kicked && b.state === 'dead')
   return !landed && b.touchedBy < 0 && !carrierOf(s)
 }
@@ -417,6 +426,14 @@ function brain(s: GameState, p: Player, dt: number): void {
     const near = hypot2(arr.x - p.x, arr.z - p.z)
     const gx = arr.x + lane * clamp(near / 25, 0, 1)
     // Stop short of a returner who is about to catch it (don't interfere with the catch).
+    if (sp === 'onside') {
+      // Onside (D115): go and get it. Past 10 yards it's anyone's ball, in the air or on the ground.
+      if (b.state === 'air' && (play.hops ?? 0) >= 1 && (arr.z - play.losZ) * dir >= 10) {
+        p.catchIntent = 'catch'
+        p.handsUp = arr.t < 0.6
+      }
+      return steerTo(p, arr.x, arr.z, true, 4)
+    }
     const ret = s.players.find((q) => q.onField && q.team !== p.team && q.ai.tag === 'RET')
     const stopShort = b.state === 'air' && ret && hypot2(ret.x - arr.x, ret.z - arr.z) < 2.5 ? 2.0 : 0
     return steerTo(p, gx - Math.sign(gx - p.x) * 0, arr.z - dir * stopShort, true, 4)
@@ -428,6 +445,20 @@ function brain(s: GameState, p: Player, dt: number): void {
       return steerTo(p, b.x + (p.x - b.x) * 0.2, play.losZ - dir * (HOLD_DEPTH - 0.5), true, 1)
     }
     return stand(p)
+  }
+  if (sp === 'onside' && kicked) {
+    // The hands team (D115): the two nearest go for the ball; the others block whoever is coming.
+    const fielders = onsideFielders(s)
+    if (fielders.includes(p)) {
+      if (b.state === 'loose') return steerTo(p, b.x, b.z, true, 8)
+      const arr = b.state === 'air' ? predictArrival(b, CATCH_HEIGHT) : null
+      if (!arr) return stand(p)
+      p.tracking = true
+      p.catchIntent = 'catch'
+      p.handsUp = arr.t < 0.6
+      return steerTo(p, arr.x, arr.z, true, 4)
+    }
+    return blockForReturn(s, p, fielders[0] ?? p)
   }
   if (p.ai.tag === 'RET' || (p.ai.tag === 'RET2' && returnerFor(s) === p)) return returner(s, p)
   if (!kicked && sp === 'punt') {
@@ -448,6 +479,17 @@ function brain(s: GameState, p: Player, dt: number): void {
   const r = returnerFor(s)
   if (r && kicked) return blockForReturn(s, p, r)
   return stand(p)
+}
+
+/** Onside (D115): the two receiving players nearest where the ball will be. */
+function onsideFielders(s: GameState): Player[] {
+  const b = s.ball
+  const arr = b.state === 'air' ? predictArrival(b, CATCH_HEIGHT) ?? b : b
+  const team = receivingTeam(s)
+  return s.players
+    .filter((q) => q.onField && q.team === team && !q.human && q.downT <= 0)
+    .sort((a, c) => hypot2(a.x - arr.x, a.z - arr.z) - hypot2(c.x - arr.x, c.z - arr.z))
+    .slice(0, 2)
 }
 
 /** The receiving player going for the ball: the deep returner, or whoever is nearest a loose ball. */
@@ -712,6 +754,11 @@ function updateKickBall(s: GameState, dt: number): void {
     const c = findContact(b, p0, cands, sp === 'punt' ? (p) => (p.human && p.touchHands ? PUNT_TOUCH_REACH : 0) : undefined)
     if (c) {
       const out = resolveContact(b, c, onField, s.rng)
+      if (out === 'caught' && sp === 'onside' && c.p.team === kicking) {
+        b.state = 'held'
+        b.carrier = c.p.id
+        return endKick(s, 'kickingRecovers', `Caught by ${nameTag(c.p)}!`)
+      }
       if (out === 'caught') {
         b.state = 'held'
         b.carrier = c.p.id
@@ -733,11 +780,21 @@ function updateKickBall(s: GameState, dt: number): void {
       if (sp === 'punt' && recvYl <= 0) return endKick(s, 'touchback', 'Touchback')
       if (sp === 'kickoff' && recvYl > 20 && b.touchedBy < 0) return endKick(s, 'short', 'Kick short of the landing zone')
       if (play.kickOutcome === 'blocked') return endKick(s, 'blocked', 'Blocked punt')
+      if (sp === 'onside' && (play.hops ?? 0) === 0) {
+        // The hop: it kicks up off the turf, high and end over end.
+        play.hops = 1
+        b.vy = range(s.rng, ONSIDE.popMin, ONSIDE.popMax)
+        b.vz = dir * range(s.rng, ONSIDE.carryMin, ONSIDE.carryMax)
+        b.vx = b.vx * 0.3 + gauss(s.rng) * 1.2
+        emit(s, 'bounce', -1, -1)
+        return
+      }
+      if (sp === 'onside') play.hops = (play.hops ?? 0) + 1
       // Bounce and roll.
       b.state = 'loose'
       b.vy = 0
-      b.vx = b.vx * 0.4 + gauss(s.rng) * 1.2
-      b.vz = b.vz * (sp === 'punt' ? 0.45 : 0.35)
+      b.vx = b.vx * 0.4 + gauss(s.rng) * (sp === 'onside' ? 2.2 : 1.2)
+      b.vz = b.vz * (sp === 'punt' ? 0.45 : sp === 'onside' ? 0.5 : 0.35)
       emit(s, 'bounce', -1, -1)
     }
     return
@@ -759,8 +816,18 @@ function updateKickBall(s: GameState, dt: number): void {
     // Who gets it?
     const muffed = b.touchedBy >= 0 && s.players[b.touchedBy].team !== kicking
     const tenYards = (b.z - play.losZ) * dir >= 10
+    const scoopOk = sp !== 'onside' || s.time - (play.muffT ?? -9) > 0.35
     for (const p of s.players) {
-      if (!p.onField || p.downT > 0 || hypot2(p.x - b.x, p.z - b.z) > 0.9) continue
+      if (!scoopOk || !p.onField || p.downT > 0 || hypot2(p.x - b.x, p.z - b.z) > 0.9) continue
+      if (sp === 'onside' && (p.team !== kicking || tenYards) && v > ONSIDE.muffFast && chance(s.rng, ONSIDE.muff * (1.25 - p.r.catching / 100))) {
+        // A bouncing onside kick is hard to field: it squirts away and it's anyone's ball.
+        play.muffT = s.time
+        b.touchedBy = p.id
+        b.vx = gauss(s.rng) * 3
+        b.vz = b.vz * 0.5 + gauss(s.rng) * 2.5
+        emit(s, 'deflect', p.id, -1, 'muffed')
+        return
+      }
       if (p.team === kicking) {
         if (sp === 'punt' && !muffed) return endKick(s, 'downed', `Downed by ${nameTag(p)}`)
         if ((sp === 'punt' && muffed) || (sp === 'onside' && tenYards)) return endKick(s, 'kickingRecovers', `Recovered by ${nameTag(p)}!`)

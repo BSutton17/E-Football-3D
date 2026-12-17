@@ -220,6 +220,18 @@ Sources:
   - The ball must travel **10 yards** before the kicking team may touch it.
   - **2024–2025:** only allowed when trailing in the 4th quarter.
   - **2026: allowed at any time.** **(verified)**
+- **Onside recovery rates (researched 2026-12-17):**
+  - 2000–2017: about 19.5% of onside kicks recovered. 2018–2023, after the 2018 kickoff changes: 8.7%.
+  - Dynamic kickoff (must be declared, no surprise): about 6% in 2024 and about 9.6% in 2025 (5 of 52).
+  - Back when surprise was possible, surprise onside kicks worked ~60% of the time and expected ones
+    under 20%. The declaration rule took that away.
+  - Teams were 0-for-104 on *expected* onside kicks in games they needed one over two seasons (selection
+    bias: only desperate teams try them).
+  - No public model gives a simple rule for when to try one. The game's coach uses a clock model (D115).
+  - Sources: [NFL.com, returns surge, onside a concern](https://www.nfl.com/news/nfl-sees-surge-in-returns-with-new-dynamic-kickoff-onside-kicks-remain-concern),
+    [CBS: double the onside success rate](https://www.cbssports.com/nfl/news/nfl-plans-to-boost-onside-kick-success-rate-after-all-time-low-excitement),
+    [PFT: 0-104 when needing one](https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/nfl-teams-are-0-104-when-needing-an-onside-kick-in-last-two-years),
+    [Wikipedia: Onside kick](https://en.wikipedia.org/wiki/Onside_kick).
 - **Safety kick:** from the kicking team's **20**. It can be a punt or a place kick. **(unverified for
   dynamic alignment)**
 

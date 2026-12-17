@@ -329,6 +329,9 @@ export interface PlayState {
   fairCatch: boolean
   /** Return blocking assignments made (D109): each blocker has his man for the return. */
   retAssigned?: boolean
+  /** Onside kick (D115): times the ball has hit the ground, and when a scoop was last muffed (s). */
+  hops?: number
+  muffT?: number
   /** Penalty flags thrown during the play. */
   flags: Flag[]
   /** Already flagged for delay of game at this line-up (the next snap comes automatically). */

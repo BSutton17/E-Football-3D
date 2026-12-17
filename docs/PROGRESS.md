@@ -11,6 +11,35 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D115, onside kicks that can be recovered; the coach decides with a clock model
+
+**What changed:**
+- The onside kick is now a real hop kick: it hits the turf, pops up high and comes down past 10 yd.
+- Both teams go at the kick; the receiving team's two nearest men go for the ball and the rest block.
+- The kicking team can only recover past 10 yards, and a bouncing ball can be muffed.
+- The coach goes onside only when kicking deep wouldn't leave time for a stop plus a scoring drive for
+  every score he needs (timeouts and the 1-minute warning included).
+- Research on real recovery rates, with sources, is in NFL-RULES.md §7. Details in D115.
+
+**How it was checked:**
+- Measured before the change: 0 of 200 onside kicks recovered. After: 51 of 400 (12.75%).
+- typecheck: 0 errors.
+- vitest: 59 files, 288 tests pass. New `onside.test.ts`:
+  - 120 kicks: between 5 and 30 recovered, none before 10 yards;
+  - the coach's decision in six game situations.
+- build: OK.
+- Screenshots (`scripts/drive-d115.mjs`: the dev sets the 4th quarter, 0:50 left, down 7, no timeouts,
+  before the kickoff), desktop and phone, looked at:
+  - the onside alignment, and the scoreboard reading "Onside kick";
+  - the ball in the air off its hop, both teams converging;
+  - the result: the receiving team caught it.
+  - The new "Hands team" label wasn't in these shots: I added it after taking them.
+
+**Not done:**
+- The human can't choose an onside kick himself; only the coach does.
+- The muff on a scoop almost never decides it. In the measurements, the kicking team's recoveries all
+  came from getting to the loose ball first.
+
 ## 2026-12-17: D114, nine more pre-snap motion plays
 
 **What changed:**
