@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { DT, hypot2, neutralInput, newGame, offenseArt, step, submitCall, type GameState } from '../src/index'
 import { MOTION } from '../src/game/motion'
+import { PLAYBOOK } from '../src/plays/playbook'
 import { runPlays } from './lab'
 
 function until(s: GameState, c: () => boolean, inp: () => Record<number, ReturnType<typeof neutralInput>> = () => ({}), max = 60 * 120) {
@@ -116,7 +117,7 @@ describe('pre-snap motion', () => {
   })
 
   it('computer offenses run the motion plays and they end like football plays', () => {
-    for (const off of ['jetFlat', 'jetZone', 'motionFlood', 'hbMotionWheel', 'jetSweep', 'jetSweepSingle']) {
+    for (const off of PLAYBOOK.filter((p) => p.motion).map((p) => p.id)) {
       const { rows } = runPlays(11, 20, { forceOff: off })
       expect(rows.length, off).toBe(20)
       const avg = rows.reduce((a, r) => a + r.yards, 0) / rows.length

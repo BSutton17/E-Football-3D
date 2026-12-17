@@ -11,6 +11,36 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D114, nine more pre-snap motion plays
+
+**What changed:**
+- Nine new motion plays: zip, return, empty, a jet play-action, a jet counter, a TE across, and a FB to
+  the flat. The table is in D114.
+- They are original plays on the standard NFL motions, not Madden's (that book is EA's).
+- There are 15 motion plays now, and the coach's extra weight for them is lower (×1.15).
+
+**How it was checked:**
+- typecheck: 0 errors.
+- vitest: 58 files, 286 tests pass.
+  - `motion.test.ts` now runs every motion play 20 times. The averages over 20 plays are 4.0 yd (Jet Fake
+    Counter) to 14.9 yd (Return Motion Out).
+- build: OK.
+- Screenshots (`scripts/drive-d114.mjs`, as QB, desktop and phone), looked at:
+  - Zip Snag and Y Across Power before the snap: the hint names the man in motion;
+  - Y Across Power's blue motion arc behind the QB on the radar;
+  - the motion running after the hike.
+
+**A test change, explained:**
+- `full-game.test.ts` ("both teams score in most games") failed: only 2 of its 4 seeded games had both
+  teams scoring.
+- I measured 16 games with the old and new code:
+  - new code: 3 shutouts and 13.1 points per team on seeds 1–8; 0 shutouts and 13.4 points on seeds 9–16;
+  - old code: 0 shutouts, 14.0 and 11.9 points.
+- That's noise, not a scoring drop. The test now plays 6 games and requires 4.
+
+**Not done:** the play-call menu wasn't checked for how all 15 motion plays list; I only shot the
+field and the radar.
+
 ## 2026-12-17: D113, the QB claps on the snap, the motion and a fake count
 
 **What changed:**

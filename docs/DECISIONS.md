@@ -3567,3 +3567,30 @@ stream unless it fires.
 **Rejected:**
 - Delaying the snap for a clap first (above).
 - Fake counts in all-computer games (1.6 s presnap): nobody is reading, and they would only add fouls.
+
+## D114: Nine more pre-snap motion plays
+
+The user asked: "Use the official madden playbooks to add more plays with pre snap motions."
+
+**Not copied from Madden.** Madden's playbooks are a commercial product: their play names, art and
+layouts are EA's. Instead I wrote original plays on the motions every NFL offense uses, the same ideas
+Madden's books are built from. Each one uses the D96 motion system (the hike starts the motion and the
+snap comes when he gets there; jet motions are still flying at the snap).
+
+| Play | Formation | Motion | Concept |
+|---|---|---|---|
+| Zip Snag | Gun Trips | Z zips in to a bunch | corner / snag / flat triangle |
+| Return Motion Out | Gun Doubles | slot in, then back out | out, with slants inside |
+| Zip Mesh | Gun Trips | X zips in tight | mesh crossers |
+| Empty Motion Stick | Gun Spread | RB out wide (empty) | stick and flat |
+| Jet PA Post | Singleback | Z jet | run fake, post / deep cross |
+| Jet Fake Counter | Gun Doubles | Z jet | counter the other way |
+| Y Across Power | Singleback | TE across behind the QB | power to the TE's new side, the guard pulls |
+| FB Motion PA Flat | I-Form | FB out to the right | run fake left, corner over the flat |
+| Slot Return Wheel | Gun Spread | slot in, then back out | wheel behind a slant |
+
+That makes 15 motion plays. With that many in the pool, the coach's extra weight for a motion play drops
+from ×1.5 to ×1.15, so they don't take over his calls.
+
+**Checked:** each one, run 20 times by the computer offense (`motion.test.ts`, which now loops over every
+motion play in the book), averages between 4 and 15 yards. None is broken or a cheat code.

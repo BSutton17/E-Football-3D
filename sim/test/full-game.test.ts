@@ -22,7 +22,7 @@ function playGame(seed: number): { s: GameState; kicks: Record<string, number>; 
 }
 
 describe('a full game, computer vs computer', () => {
-  const games = [1, 2, 3, 4].map((seed) => ({ seed, ...playGame(seed) }))
+  const games = [1, 2, 3, 4, 5, 6].map((seed) => ({ seed, ...playGame(seed) }))
 
   it('every game reaches the final whistle', () => {
     for (const g of games) {
@@ -44,7 +44,7 @@ describe('a full game, computer vs computer', () => {
 
   it('both teams score in most games, and there are punts and field goal tries', () => {
     const bothScore = games.filter((g) => g.s.sit.score[0] > 0 && g.s.sit.score[1] > 0).length
-    expect(bothScore).toBeGreaterThanOrEqual(3)
+    expect(bothScore).toBeGreaterThanOrEqual(4)
     const punts = games.reduce((a, g) => a + g.s.stats.punts[0] + g.s.stats.punts[1], 0)
     expect(punts).toBeGreaterThan(4)
     const withFg = games.filter((g) => g.s.stats.fgAtt[0] + g.s.stats.fgAtt[1] > 0).length

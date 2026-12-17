@@ -196,6 +196,72 @@ export const PLAYBOOK: OffPlay[] = [
     reads: ['Y', 'RB', 'SL', 'Z', 'X'], drop: 3,
     blurb: 'The back motions out wide and runs a wheel up the sideline. A linebacker chasing him out there is a mismatch.', tags: ['deep', 'beatsMan'],
   },
+  // More motion (D114, the user: "add more plays with pre snap motions"). Original plays on the motions
+  // every NFL offense uses: zip (a receiver closes his split), return (in, then back out), across (a
+  // tight end changes sides), empty (the back leaves the backfield), a jet fake, a fullback to the flat.
+  {
+    id: 'zipSnag', name: 'Zip Snag', formation: 'gunTrips', kind: 'pass',
+    motion: { role: 'Z', pts: [[9.5, 1.6]] },
+    routes: { Z: 'corner', SR: 'hitch', Y: 'flat', X: 'post', RB: 'check_down' },
+    reads: ['SR', 'Y', 'Z', 'X', 'RB'], drop: 3,
+    blurb: 'Z zips in to make a tight bunch: corner, snag and flat in a triangle. Bunched receivers rub man coverage.', tags: ['beatsMan', 'quick'],
+  },
+  {
+    id: 'returnOut', name: 'Return Motion Out', formation: 'gunDoubles', kind: 'pass',
+    motion: { role: 'SR', pts: [[4.5, 1.8], [10, 1.2]] },
+    routes: { SR: 'out', Z: 'slant', SL: 'slant', X: 'hitch', RB: 'check_down' },
+    reads: ['SR', 'Z', 'SL', 'X', 'RB'], drop: 2,
+    blurb: 'The slot motions in, then turns back to where he started and runs the out. A man defender who chased him in is late getting back.', tags: ['quick', 'beatsMan'],
+  },
+  {
+    id: 'zipMesh', name: 'Zip Mesh', formation: 'gunTrips', kind: 'pass',
+    motion: { role: 'X', pts: [[-8, 1.5]] },
+    routes: { X: 'drag', Y: 'drag', SR: 'curl', Z: 'corner', RB: 'check_down' },
+    reads: ['X', 'Y', 'SR', 'Z', 'RB'], drop: 3,
+    blurb: 'X zips in tight so the two shallow crossers meet sooner. Beats man.', tags: ['beatsMan', 'quick'],
+  },
+  {
+    id: 'emptyStick', name: 'Empty Motion Stick', formation: 'gunSpread', kind: 'pass',
+    motion: { role: 'RB', pts: [[-5, 4], [-14, 1.4]] },
+    routes: { Y: 'hitch', RB: 'flat', SL: 'slant', X: 'go', Z: 'go' },
+    reads: ['Y', 'RB', 'SL', 'Z', 'X'], drop: 1,
+    blurb: 'The back motions out to empty the backfield: a linebacker who follows him means man. Stick and flat underneath.', tags: ['quick', 'short'],
+  },
+  {
+    id: 'jetPaPost', name: 'Jet PA Post', formation: 'singleback', kind: 'pa',
+    motion: { role: 'Z', pts: [[-3, 2.2]], jet: true },
+    routes: { Z: 'flat', X: 'post', Y: 'deep_cross', SR: 'go', RB: 'block' },
+    reads: ['X', 'Y', 'SR', 'Z'], drop: 6, run: { carrier: 'RB', scheme: 'insideZone', hole: 2.4 },
+    blurb: 'Jet motion one way, a run fake the other: the linebackers freeze and the post opens behind them.', tags: ['deep'],
+  },
+  {
+    id: 'jetCounter', name: 'Jet Fake Counter', formation: 'gunDoubles', kind: 'run',
+    motion: { role: 'Z', pts: [[-2, 3.2]], jet: true },
+    routes: { X: 'block', SL: 'block', SR: 'block', Z: 'flat' },
+    reads: [], drop: 0, run: { carrier: 'RB', scheme: 'counter', hole: 3.4, pullers: [1] },
+    blurb: 'The jet pulls the defense left; the back follows the pulling guard back to the right.', tags: [],
+  },
+  {
+    id: 'yAcrossPower', name: 'Y Across Power', formation: 'singleback', kind: 'run',
+    motion: { role: 'Y', pts: [[3, 2.2], [-3, 2.2], [-6.6, 1.0]] },
+    routes: { X: 'block', SR: 'block', Z: 'block', Y: 'block' },
+    reads: [], drop: 0, run: { carrier: 'RB', scheme: 'power', hole: -3.6, pullers: [3], lead: 'Y' },
+    blurb: 'The tight end motions across to the left; the right guard pulls and the run follows them both.', tags: ['short'],
+  },
+  {
+    id: 'fbFlatBoot', name: 'FB Motion PA Flat', formation: 'iForm', kind: 'pa',
+    motion: { role: 'FB', pts: [[4.5, 4.2]] },
+    routes: { FB: 'flat', Y: 'corner', Z: 'dig', X: 'post', RB: 'block' },
+    reads: ['Y', 'FB', 'Z', 'X'], drop: 5, run: { carrier: 'RB', scheme: 'insideZone', hole: -2.4 },
+    blurb: 'The fullback motions to the right; fake the run left and find the corner over the fullback in the flat.', tags: [],
+  },
+  {
+    id: 'orbitWheel', name: 'Slot Return Wheel', formation: 'gunSpread', kind: 'pass',
+    motion: { role: 'SL', pts: [[-4, 2.4], [-9, 1.4]] },
+    routes: { SL: 'wheel', X: 'slant', Y: 'seam', Z: 'dig', RB: 'check_down' },
+    reads: ['Y', 'SL', 'X', 'Z', 'RB'], drop: 3,
+    blurb: 'The slot comes in toward the ball, then back out and up the sideline on a wheel behind the slant.', tags: ['deep', 'beatsMan'],
+  },
   // ── Screens that work (research §4) ────────────────────────────────────────────────────────────
   {
     id: 'rbScreen', name: 'HB Screen', formation: 'gunDoubles', kind: 'screen', routes: { X: 'go', SL: 'block', SR: 'go', Z: 'go', RB: 'slip' },
