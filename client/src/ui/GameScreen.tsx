@@ -250,8 +250,8 @@ function buttonsFor(s: GameState, p: Player | null): TouchButton[] {
   }
   // A teammate is returning it: block for him (tap BLOCK with a man in front of you, D50).
   if (kick && ball.state === 'held' && ball.carrier >= 0 && s.players[ball.carrier]?.team === p.team) return [{ id: 'action', label: 'BLOCK', cls: 'b-action' }, sprint]
-  // Free look toggle (D44) for route runners and cover men.
-  const look: TouchButton = { id: 'freeLook', label: 'LOOK', cls: 'b-look' }
+  // Free look toggle (D44) for route runners and cover men; on a phone it's the ball cam (D124).
+  const look: TouchButton = { id: 'freeLook', label: 'BALL CAM', cls: 'b-look' }
   // Hand fighting at the line (D61): jam / shove the man in front, or rip free when held up.
   const fight = p.jamT > 0 ? 'RIP' : jamTarget(s, p) ? (offense ? 'SHOVE' : 'JAM') : ''
   if (offense) {
@@ -491,6 +491,8 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   input.assistSteerRoute = settings.assistSteerRoute
   runner.replaysOn = settings.replays
   const freeLooking = routing && input.freeLookOn
+  // The ball cam acts the frame the button is tapped (assist.ts reads freeLookOn itself).
+  input.ballCam = touch && routing
   // The human QB before the snap: a single hike waits a moment in case it's a double-tap hard count.
   input.hikeGate = s.phase === 'presnap' && !!me && me.ai.tag === 'QB' && me.team === s.sit.possession && !s.play?.special
   const kb = settings.keybinds
@@ -579,7 +581,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
       {!touch && me && s.phase === 'live' && (me.jamT > 0 || jamTarget(s, me)) && (
         <div className="jam-pill">{me.jamT > 0 ? 'Click: rip free' : me.team === off ? 'Click: shove him off' : 'Click: jam'}</div>
       )}
-      {freeLooking && <div className="freelook-pill">FREE LOOK{touch ? '' : ` · ${codeLabel(kb.freeLook[0])} to turn off`}</div>}
+      {freeLooking && <div className="freelook-pill">{touch ? 'BALL CAM' : `FREE LOOK · ${codeLabel(kb.freeLook[0])} to turn off`}</div>}
       {settings.powerBar && me && me.ai.tag === 'QB' && me.team === off && !special && PLAY_BY_ID[s.play?.call.offense ?? '']?.kind !== 'run' && (s.phase === 'presnap' || (s.phase === 'live' && !s.play?.passThrown)) && (
         <PowerBar touch={touch} upKey={codeLabel(kb.powerUp[0])} downKey={codeLabel(kb.powerDown[0])} />
       )}

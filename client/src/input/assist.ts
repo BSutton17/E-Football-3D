@@ -52,10 +52,22 @@ function isKick(s: GameState): boolean {
   return sp === 'punt' || sp === 'kickoff' || sp === 'onside'
 }
 
+/** D124: the ball cam turns this fast (1/s): it's on the ball within a tenth of a second. */
+const BALL_CAM_RATE = 30
+
 /** Run once a frame (CameraRig) before the view is drawn. */
 export function assistView(s: GameState, dt: number): void {
   input.assistMoveYaw = null
   input.assistNote = ''
+  // D124, the user: on a phone, BALL CAM (the free-look button) keeps the view on the ball, in the
+  // QB's hands or in the air, at once and the whole time. The stick still runs relative to the heading
+  // you had when you turned it on. It wins over the other look assists and over dragging the view.
+  const cam = input.ballCam && input.freeLookOn && s.phase === 'live' && s.humanId >= 0
+  if (cam) {
+    const me = s.players[s.humanId]
+    const b = s.ball
+    if (me?.onField) turnToward(b.x, b.y, b.z, me, BALL_CAM_RATE, dt)
+  }
   if (!input.assist || !input.enabled || s.phase !== 'live' || s.humanId < 0) return
   const me = s.players[s.humanId]
   if (!me || !me.onField) return
@@ -73,7 +85,7 @@ export function assistView(s: GameState, dt: number): void {
       input.assistMoveYaw = Math.atan2(arr.x - me.x, arr.z - me.z)
       input.assistNote = kick ? 'Kick in the air: push the stick to get under it' : 'Ball in the air: push the stick to run under it'
     }
-    if (!kick && input.assistLook && !handsOff) turnToward(ball.x, ball.y, ball.z, me, BALL_RATE, dt)
+    if (!cam && !kick && input.assistLook && !handsOff) turnToward(ball.x, ball.y, ball.z, me, BALL_RATE, dt)
     return
   }
   if (hasBall) {
@@ -87,12 +99,12 @@ export function assistView(s: GameState, dt: number): void {
     return
   }
   // Before the catch (D112): a route runner steers the view with the stick, as a carrier does.
-  if (input.assistSteerRoute && !isKick(s) && me.team === s.sit.possession && me.ai.tag !== 'QB' && ball.state === 'held' && Math.abs(input.stickX) > 0.2 && !handsOff) {
+  if (!cam && input.assistSteerRoute && !isKick(s) && me.team === s.sit.possession && me.ai.tag !== 'QB' && ball.state === 'held' && Math.abs(input.stickX) > 0.2 && !handsOff) {
     input.yaw -= input.stickX * STEER_RATE * dt
     return
   }
   // On defense: follow the ball carrier once he's a runner (not the QB in the pocket).
-  if (input.assistLook && !isKick(s) && ball.state === 'held' && me.team !== s.sit.possession && !handsOff) {
+  if (!cam && input.assistLook && !isKick(s) && ball.state === 'held' && me.team !== s.sit.possession && !handsOff) {
     const c = s.players[ball.carrier]
     const play = s.play
     if (!c || !play) return

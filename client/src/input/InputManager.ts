@@ -61,6 +61,9 @@ export class InputManager {
    *  turned it on (`freeLookYaw`), and the mouse only turns your head (D44). */
   freeLookOn = false
   freeLookYaw = 0
+  /** D124: phones' free look is a ball cam: set while it may act (touch, on a route or in coverage);
+   *  with free look on, the view locks onto the ball (assist.ts). */
+  ballCam = false
   /** Phones: SPRINT is a toggle (switched on at every snap), not a button to hold (D38). */
   touchSprint = false
   /** Touch controls are showing (D102): the sim gives a phone's punt returner a bigger catch radius. */

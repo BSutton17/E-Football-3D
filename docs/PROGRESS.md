@@ -11,6 +11,19 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17 — Phone BALL CAM (D124)
+
+- **Built:** on a phone the LOOK button is now BALL CAM: the view locks onto the ball (QB's hands, then
+  the pass in the air) and the stick still runs your route. `client/src/input/assist.ts`, `GameScreen.tsx`.
+- **Checked:** typecheck clean; vitest pass (new test: the cam is on the ball in the QB's hands within 6
+  frames with assists off and a fresh manual drag, and stays on a pass every frame of its flight); build
+  OK. In the browser at 844×390 with touch (`scripts/drive-d124.mjs`): a WR on a quick out tapped BALL
+  CAM; 120 ms later his look was 0.008 rad off the ball, and stayed within 0.03 rad. Looked at the
+  screenshot: the view turned back to the QB, pill "BALL CAM" on top. The first version took about a
+  quarter of a second, waiting for a React render; it now reads the toggle directly.
+- **Not checked:** on a real phone; desktop is unchanged (free look) and wasn't re-shot.
+- **Next:** the dances (waiting on the user's reference videos).
+
 ## 2026-12-17 — Dance studio (D123); the menu's three new screens are done
 
 - **Built:** Main menu → **Dances**. Every one of the 18 dances on your team's player, in your stadium,

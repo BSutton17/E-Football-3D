@@ -3846,3 +3846,19 @@ The user asked to "see every dance" from the main menu.
 - Rejected: a separate preview model or a video of each dance (two copies to keep in step).
 - The main menu's three new screens sit in one row of small buttons under Settings, so the main
   buttons keep their size on a phone.
+
+## D124 — Phones: LOOK becomes BALL CAM (2026-12-17)
+
+The user: "On mobile, instead of look, it should be ball cam and it immediately tracks where the ball
+is, whether it is still in the QB's hands or in the air."
+
+- The phone's LOOK button (free look, D44) is now **BALL CAM**. Tap it while running a route or in
+  coverage: the view swings to the ball at once (it's on the ball within about 0.1 s) and stays on it
+  every frame: in the QB's hands, on the throw, through the air. The stick keeps running you on the
+  heading you had when you tapped it (free look), so you can run a go route while watching the QB.
+- It **overrides** the other phone look assists and the player dragging the view: a camera that
+  "immediately tracks" shouldn't be pulled off by a stray thumb. Tap again to get your own view back.
+  It works whether or not "Phone assists" is on in Settings.
+- It ends when free look ends (a teammate catches it, or you do, or on defense the carrier is a runner
+  past the QB); then the usual assists (follow the carrier) take over.
+- Computers keep the old free look (the mouse is quicker than a phone thumb, and it was asked for phones).

@@ -167,4 +167,37 @@ describe('phone assists', () => {
     input.stickX = 0
     input.assistSteerRoute = true
   })
+
+  // D124: the phone's ball cam locks onto the ball at once, in the QB's hands, even with the assists off
+  // and the player dragging the view.
+  it('ball cam: snaps the view to the ball in the QB\'s hands within a few frames, whatever else is on', () => {
+    input.assist = false
+    input.lastManualLook = performance.now()
+    input.ballCam = true
+    input.freeLookOn = true
+    try {
+      const qb = s.players.find((p) => p.onField && p.team === s.sit.possession && p.ai.tag === 'QB')!
+      s.ball.state = 'held'
+      s.ball.carrier = qb.id
+      s.ball.x = qb.x
+      s.ball.y = 1.3
+      s.ball.z = qb.z
+      expect(looksAt(me, s.ball.x, s.ball.y, s.ball.z, 0.55)).toBe(false)
+      frames(s, 6, me)
+      expect(looksAt(me, s.ball.x, s.ball.y, s.ball.z, 0.55)).toBe(true)
+      // Then thrown: it stays on the ball in the air.
+      passTo(s, me, 3)
+      for (let i = 0; i < 40; i++) {
+        s.ball.x += s.ball.vx / 60
+        s.ball.z += s.ball.vz / 60
+        s.ball.y += s.ball.vy / 60
+        s.ball.vy -= GRAVITY / 60
+        frames(s, 1, me)
+        expect(looksAt(me, s.ball.x, s.ball.y, s.ball.z, 0.55)).toBe(true)
+      }
+    } finally {
+      input.ballCam = false
+      input.freeLookOn = false
+    }
+  })
 })
