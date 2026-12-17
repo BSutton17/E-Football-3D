@@ -11,6 +11,20 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D110, receiver numbers in the radar (as QB)
+
+**What changed:** as the QB, until the ball is out, each receiver's circle on the radar (the mini map)
+is drawn as a yellow disc with his throw number. It's the same label as the icon over his head: the
+key on a computer, 1–5 on a phone. A back or TE kept in to block shows grey.
+
+**Checked:**
+- Typecheck: clean.
+- Vitest: 281 pass. No sim change.
+- Build: OK.
+- Browser: `scripts/drive-d110.mjs`, as the QB on Slant-Flat.
+  - Pre-snap at desktop size; the radar opened big on a phone; and just after the hike.
+  - The numbers sit in the right circles and match the 3D icons.
+
 ## 2026-12-17: D109, kick and punt returns
 
 **What changed:**
@@ -33,11 +47,14 @@ This is the first thing the user reads when they come back, so be specific and h
   - Six seed-based tests shifted with the random stream. Each was checked against the old code and
     given more seeds or a looser bound; details are in D109.
 - `npm run build`: OK.
-- Browser: `scripts/drive-d109.mjs` forces a computer punt with the human (LB) as the returner. It
-  shoots the punt in the air and the return, at desktop and phone size:
-  - On the phone the returner caught it, and the blockers are engaging the coverage right in front
-    of him.
-  - On desktop the idle returner let it drop, and it was downed.
+- Browser: `scripts/drive-d109.mjs` forces a punt.
+  - **Correction (D110):** my first D109 shots were taken on a stale build. `scripts/shoot.mjs` serves
+    the last `npm run build`, so they showed the old kick code. All shots below were redone after a
+    rebuild.
+  - With the human as the returner (idle) at desktop and phone size, he let the punt drop both times,
+    and it was downed.
+  - With `HUMAN_PUNTS=1` (the human covers, the computer returns) at desktop and phone size, the
+    returner caught it and the return ran into blocks in front of him.
 
 **Not done:** an AI cover team that keeps lanes or contain (tried; it made returns longer, see D109).
 

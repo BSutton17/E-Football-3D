@@ -24,7 +24,7 @@ function shortKey(code: string): string {
 }
 
 /** What each receiver's icon says (D69): the key bound to that slot on a computer, else the slot number. */
-function iconLabels(): string[] {
+export function iconLabels(): string[] {
   if (isTouchDevice()) return ['1', '2', '3', '4', '5']
   const kb = getSettings().keybinds
   return (['pass1', 'pass2', 'pass3', 'pass4', 'pass5'] as const).map((a, i) => {

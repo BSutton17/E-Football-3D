@@ -10,6 +10,7 @@ import { FIELD, absZ, liveArt, DEF_BY_ID, PLAY_BY_ID, ZONE_COLORS, type ArtLine,
 import { useEffect, useRef, useState } from 'react'
 import type { GameRunner } from '../game/runner'
 import { TEAM_COLORS } from '../render/teamColors'
+import { iconLabels } from '../render/PlayAids'
 import { getSettings } from '../settings'
 
 const W = 300
@@ -163,11 +164,34 @@ function draw(g: CanvasRenderingContext2D, s: GameState) {
     g.globalAlpha = 1
   }
 
+  // As the QB (until the ball is out): each receiver's throw number in his circle, the same number or
+  // key as the icon over his head (D110), so a glance at the map says which button throws to whom.
+  const qbView = !!me && me.ai.tag === 'QB' && me.team === s.sit.possession && !play.special && !play.passThrown && !play.handedOff
+  const labels = qbView ? iconLabels() : []
+  const numberOf = new Map<number, number>()
+  if (qbView) play.receivers.forEach((id, i) => numberOf.set(id, i))
   for (const p of s.players) {
     if (!p.onField) continue
     const x = X(p.x)
     const y = Y(p.z)
     if (y < -4 || y > H + 4) continue
+    const n = numberOf.get(p.id)
+    if (n !== undefined && labels[n]) {
+      const kept = !!play.keptIn?.[p.id]
+      g.fillStyle = kept ? '#9aa4ab' : '#f2c81d'
+      g.strokeStyle = 'rgba(0,0,0,0.7)'
+      g.lineWidth = 1.2
+      g.beginPath()
+      g.arc(x, y, 7, 0, Math.PI * 2)
+      g.fill()
+      g.stroke()
+      g.fillStyle = '#111111'
+      g.font = `bold ${labels[n].length > 1 ? 7 : 10}px system-ui, sans-serif`
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.fillText(labels[n], x, y + 0.5)
+      continue
+    }
     g.fillStyle = p.team === 0 ? TEAM_COLORS[0].jersey : TEAM_COLORS[1].helmet
     g.strokeStyle = 'rgba(0,0,0,0.55)'
     g.lineWidth = 1

@@ -3486,3 +3486,17 @@ So the return side is now a little better than real life on punts, which is what
   - The call-for-the-ball and punt-returner tests pass again as they were.
 - **New test:** `sim/test/returns.test.ts`, with 60 kickoffs and 60 punts. The kickoff test fails on the
   old code (12.7 yd a return).
+
+## D110: The QB's receiver numbers in the radar
+
+The user asked: "As QB, on the mini map in the top right, the numbers should also be in the player
+circles of the respective players."
+
+**The change:** the radar draws each receiver as a yellow disc holding his throw label, from the same
+`iconLabels()` as the 3D icons over the receivers (`PlayAids.tsx`, now exported): the key on a
+computer, 1–5 on a phone. A man kept in to block is grey, like his 3D icon. The discs show from the
+pre-snap until the throw or handoff, the same window as the icons.
+
+**Rejected:** jersey numbers in every circle. At the radar's size, 22 two-digit numbers are
+unreadable, and the throw number is the one that matters to a QB. "The numbers" in the request reads
+as the throw numbers he sees over the receivers.
