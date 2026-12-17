@@ -26,7 +26,7 @@ import { hashGauss } from '../rng'
 import { askDecision, humanDecides } from './decisions'
 import { tagOf } from '../teams/apply'
 import { afterWhistle } from './afterplay'
-import { celebrateMove, startCelebration, stepCelebration } from './celebrate'
+import { celebrateMove, CELEBRATIONS, startCelebration, stepCelebration } from './celebrate'
 import { CLOCK, canKneelOut, clockMode, onsideDecision, endOfHalfKick, runoffFor, saveTimeForKick, timeoutCaller } from './clockplan'
 
 const DEAD_TIME = 2.6
@@ -707,7 +707,7 @@ export function finishPlay(s: GameState): void {
     s.stats.tds[team]++
     score(s, team, RULES.TD_POINTS, 'Touchdown!', carrier?.id ?? -1)
     emit(s, 'td', carrier?.id ?? -1, -1, 'Touchdown!')
-    if (carrier) startCelebration(s, carrier.id, 'td')
+    if (carrier && CELEBRATIONS.on) startCelebration(s, carrier.id, 'td')
     s.sit.possession = team
     s.pending = { kind: 'try', team }
     return endOfPlayClock(s)
@@ -727,7 +727,7 @@ export function finishPlay(s: GameState): void {
     flip(s, yl)
     s.sit.ballX = clamp(play.endX, FIELD.HASH_LEFT, FIELD.HASH_RIGHT)
     emit(s, 'turnover', carrier?.id ?? -1, -1, 'Interception')
-    if (carrier) startCelebration(s, carrier.id, 'int')
+    if (carrier && CELEBRATIONS.on) startCelebration(s, carrier.id, 'int')
     return endOfPlayClock(s)
   }
 
@@ -792,7 +792,7 @@ function finishKick(s: GameState): void {
     s.stats.tds[carrier.team]++
     score(s, carrier.team, RULES.TD_POINTS, 'Return touchdown!', carrier.id)
     emit(s, 'td', carrier.id, -1, 'Touchdown!')
-    startCelebration(s, carrier.id, 'td')
+    if (CELEBRATIONS.on) startCelebration(s, carrier.id, 'td')
     s.sit.possession = carrier.team
     s.pending = { kind: 'try', team: carrier.team }
     return endOfPlayClock(s)

@@ -1,7 +1,7 @@
 // D119: celebrations. After a touchdown or an interception the hero picks a dance (a human: 5 s, the
 // computer: 1–3 s), teammates jog over (no teleporting) and join in, and the dead ball waits for it.
-import { describe, expect, it } from 'vitest'
-import { CELEBRATE, DANCES, DT, danceOf, neutralInput, newGame, startCelebration, step, type GameState, type PlayerInput } from '../src/index'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { CELEBRATE, CELEBRATIONS, DANCES, DT, danceOf, neutralInput, newGame, startCelebration, step, type GameState, type PlayerInput } from '../src/index'
 
 function runUntil(s: GameState, c: () => boolean, inp: () => Record<number, PlayerInput> = () => ({}), max = 60 * 60 * 40) {
   for (let n = 0; n < max; n++) {
@@ -11,7 +11,19 @@ function runUntil(s: GameState, c: () => boolean, inp: () => Record<number, Play
   return c()
 }
 
+describe('celebrations switched off (D133)', () => {
+  it('a touchdown starts no celebration while they are off', () => {
+    expect(CELEBRATIONS.on).toBe(false)
+    const s = newGame({ seed: 3, human: null, quarterSeconds: 900 })
+    expect(runUntil(s, () => s.stats.tds[0] + s.stats.tds[1] > 0 || !!s.celebration)).toBe(true)
+    for (let n = 0; n < 60 * 5; n++) step(s, {}, DT)
+    expect(s.celebration).toBeFalsy()
+  }, 120000)
+})
+
 describe('celebrations (D119)', () => {
+  beforeAll(() => { CELEBRATIONS.on = true })
+  afterAll(() => { CELEBRATIONS.on = false })
   it('a computer touchdown: a dance after 1–3 s, a crew jogs over, then the game goes on', () => {
     const s = newGame({ seed: 3, human: null, quarterSeconds: 900 })
     expect(runUntil(s, () => !!s.celebration)).toBe(true)

@@ -14,6 +14,9 @@ export const DANCES = [
   'Scenario',
 ] as const
 
+/** D133: celebrations (the dances) are switched off for now at the user's request; the code stays for later. */
+export const CELEBRATIONS = { on: false }
+
 export const CELEBRATE = {
   /** A human hero's time to pick (s). */
   humanPick: 5,

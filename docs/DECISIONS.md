@@ -4105,3 +4105,25 @@ during the worm it's completely bugged and just flails around."
   - Re-tracking every video at several angles like the Worm: it costs much more and does nothing for
     occlusion, because a hidden arm stays hidden at every turn of the picture.
   - A second model (e.g. a 3D-lifting network): it needs downloads and setup for a modest gain.
+
+## D133 — Dances switched off for now; Playbook and Dances taken off the main menu (2026-12-17)
+
+- **The request (the user):** "Disable dancing for now and remove the dancing and playbook button from
+  the main menu."
+- **Done:**
+  - A switch, `CELEBRATIONS.on` (in `sim/src/game/celebrate.ts`), is now `false`. Touchdowns and
+    interceptions no longer start a celebration, so there's no dance pick, no crew and no wait; play goes
+    on as before D119.
+  - The main menu's Playbook and Dances buttons are gone; Stadiums stays.
+- **Kept, not deleted:**
+  - the celebration code;
+  - the dance tracks and skeleton;
+  - the Dance Studio and the defensive playbook editor screens (still reachable with the dev links
+    `?start=dances` and `?start=playbook`).
+
+  Turning them back on means setting the switch to `true` and putting back the two buttons.
+- **Tests:**
+  - The D119 celebration tests turn the switch on for themselves, so the code stays covered.
+  - A new test checks that a whole computer game reaches a touchdown with no celebration while the
+    switch is off.
+- **Rejected:** deleting the dance code, because the user said "for now".

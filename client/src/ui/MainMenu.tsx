@@ -57,8 +57,6 @@ export function MainMenu({ onPlay, onSettings, onExtra, setup }: {
             <button className="btn" onClick={onSettings}>Settings</button>
             <div className="menu-extras">
               <button className="btn small" onClick={() => onExtra('stadiums')}>Stadiums</button>
-              <button className="btn small" onClick={() => onExtra('playbook')}>Playbook</button>
-              <button className="btn small" onClick={() => onExtra('dances')}>Dances</button>
             </div>
           </div>
           {touch && !standalone && <p className="hint">Tip: add this page to your Home Screen to play fullscreen.</p>}

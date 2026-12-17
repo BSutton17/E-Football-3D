@@ -11,6 +11,23 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: Dances off for now; Playbook and Dances buttons removed (D133)
+
+**Built:**
+- Celebrations (the dances) are switched off: `CELEBRATIONS.on = false` in `sim/src/game/celebrate.ts`.
+  After a touchdown or an interception the game goes straight on.
+- The main menu no longer shows Playbook or Dances; Stadiums is still there.
+- The code and screens are kept for later (dev links `?start=dances` and `?start=playbook` still open
+  them).
+
+**Checked:**
+- `npm run typecheck` clean; `npx vitest run` 320 tests pass, including a new one: a full computer game
+  scores a touchdown and no celebration starts. `npm run build` OK.
+- Main menu screenshots at desktop 1280×720 and phone 844×390, looked at: New Game, Play Online, Free
+  Roam, Settings, Stadiums.
+
+**Not checked:** I didn't play a touchdown by hand in the browser; the new test covers it in the engine.
+
 ## 2026-12-17: Dances: limbs that go behind the body (D132)
 
 **The problem (your report).** In the videos, arms and legs pass behind the body, where the camera can't
