@@ -1,6 +1,7 @@
 // Runs the sim in the browser (offline mode): fixed 60 Hz steps with an accumulator, and keeps the
 // previous positions so the renderer can interpolate between the last two sim states.
 import { DT, callTimeout, step, submitCall, submitDecision, viewHuman, type GameState, type PlayerInput } from '@efb/sim'
+import { ReplayDeck, applyFrame } from './replay'
 
 const MAX_STEPS_PER_FRAME = 8
 
@@ -25,6 +26,11 @@ export class GameRunner {
   stepRate = 0
   private rateClock = 0
   getInput: () => PlayerInput | undefined = () => undefined
+  /** Instant replays of big plays (D118): the recorder, and whether they're on (a setting). */
+  readonly replay = new ReplayDeck()
+  replaysOn = true
+  /** The real game while a replay shows a copy of it. */
+  private real: GameState | null = null
 
   constructor(state: GameState) {
     this.state = state
@@ -33,6 +39,8 @@ export class GameRunner {
   }
 
   replace(state: GameState) {
+    this.replay.clear()
+    this.real = null
     this.state = state
     this.prev = new Float64Array(state.players.length * 3)
     this.acc = 0
@@ -90,6 +98,10 @@ export class GameRunner {
       this.rateClock = 0
     }
     if (this.paused) return
+    if (this.real) {
+      this.stepReplay(frameDt)
+      return
+    }
     this.acc += Math.min(frameDt, 0.25)
     let n = 0
     while (this.acc >= DT && n < MAX_STEPS_PER_FRAME) {
@@ -99,12 +111,58 @@ export class GameRunner {
       // Watching from the sideline: the input goes in under the human's own player (to skip halftime).
       const id = s.humanId >= 0 ? s.humanId : (viewHuman(s)?.offId ?? -1)
       step(s, id >= 0 && inp ? { [id]: inp } : {}, DT)
+      if (!this.online) this.replay.record(s)
       this.acc -= DT
       n++
       this.stepsThisSecond++
     }
     if (n === MAX_STEPS_PER_FRAME) this.acc = 0
     this.alpha = this.acc / DT
+    if (!this.online && this.replay.ready(this.state)) {
+      if (this.replaysOn) this.startReplay()
+      else this.replay.pending = ''
+    }
+  }
+
+  /** A replay is on screen. */
+  get replaying(): boolean {
+    return !!this.real
+  }
+
+  /** The replay's title (e.g. "Touchdown"), or ''. */
+  get replayTitle(): string {
+    return this.replay.playing?.title ?? ''
+  }
+
+  private startReplay() {
+    this.replay.start(this.state)
+    if (!this.replay.playing) return
+    this.real = this.state
+    this.state = this.replay.playing.view
+    this.stepReplay(0)
+  }
+
+  private stepReplay(frameDt: number) {
+    const more = this.replay.advance(Math.min(frameDt, 0.1))
+    const fr = more ? this.replay.around() : null
+    if (!fr) return this.endReplay()
+    // The state shows frame b; the interpolation runs from frame a.
+    const view = this.state
+    applyFrame(view, fr.a)
+    this.snapshot()
+    applyFrame(view, fr.b)
+    this.alpha = fr.u
+  }
+
+  /** End the replay (or skip it): back to the real game, where it was. */
+  endReplay() {
+    if (!this.real) return
+    this.replay.stop()
+    this.state = this.real
+    this.real = null
+    this.acc = 0
+    this.alpha = 0
+    this.snapshot()
   }
 
   /** Interpolated position of player i (index in state.players). */

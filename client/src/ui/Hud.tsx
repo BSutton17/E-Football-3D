@@ -97,3 +97,41 @@ export function BallIndicator({ runner, touch }: { runner: GameRunner; touch: bo
     </div>
   )
 }
+
+/**
+ * D118: the instant replay's banner, letterbox bars, and the skip (tap or click anywhere, or Enter /
+ * Space / Escape).
+ */
+export function ReplayOverlay({ runner }: { runner: GameRunner }) {
+  useTicker(12)
+  const on = runner.replaying
+  useEffect(() => {
+    if (!on) return
+    const key = (e: KeyboardEvent) => {
+      if (e.code === 'Enter' || e.code === 'Space' || e.code === 'Escape' || e.code === 'NumpadEnter') {
+        e.preventDefault()
+        e.stopPropagation()
+        runner.endReplay()
+      }
+    }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [on, runner])
+  if (!on) return null
+  const skip = (e: { preventDefault: () => void; stopPropagation: () => void }) => {
+    e.preventDefault()
+    e.stopPropagation()
+    runner.endReplay()
+  }
+  return (
+    <div className="replay" onPointerDown={skip}>
+      <div className="replay-bar top" />
+      <div className="replay-bar bottom" />
+      <div className="replay-tag">
+        <span className="replay-dot" />
+        REPLAY<span className="replay-title">{runner.replayTitle}</span>
+      </div>
+      <div className="replay-skip">Tap, click or Enter to skip</div>
+    </div>
+  )
+}

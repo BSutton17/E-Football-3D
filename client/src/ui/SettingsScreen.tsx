@@ -178,6 +178,8 @@ function Gameplay() {
             value={s.assistSteerRoute} onChange={(v) => updateSettings({ assistSteerRoute: v })} />
         </>
       )}
+      <Toggle label="Instant replays" help="After a touchdown, an interception, a run of 20+ yards or a pass of 40+ yards, the play is shown again from a TV camera. Tap, click or press Enter to skip one."
+        value={s.replays} onChange={(v) => updateSettings({ replays: v })} />
       <Toggle label="Free look on at the snap" help={`Free look (${codeLabel(s.keybinds.freeLook[0])}, or LOOK on a phone): your hips turn to where you run while the view stays where you look. Off: press ${codeLabel(s.keybinds.freeLook[0])} during the play to turn it on.`}
         value={s.freeLookAtSnap} onChange={(v) => updateSettings({ freeLookAtSnap: v })} />
       <Toggle label="Show coverage on the field" help="On defense: every zone and every man assignment drawn on the grass."

@@ -3683,3 +3683,31 @@ again. The 3D canvas measures itself only on a resize.
   Safari bug.** That needs the user's phone.
 
 **Rejected:** reloading the page on return. It would lose the game.
+
+## D118: Instant replays of big plays
+
+The user asked: "There should be instant replays available of big plays (touchdowns, interceptions, run
+plays of 20+, pass plays of 40+)."
+
+**What counts:** a touchdown (scrimmage or return; "Pick six" if intercepted), an interception, a run of
+20+ yards, a completed pass of 40+ yards (`bigPlay` in `client/src/game/replay.ts`).
+
+**How it works (offline games):**
+- **Recording:** the runner records each live sim step, plus 1.2 s after the whistle. Only what the
+  renderer draws is kept: the on-field players' positions, facing, motion and pose fields and gestures,
+  and the ball. A full state copy is 85 KB a step (68 players with the benches), about 50 MB for a long
+  play, so it isn't recorded whole.
+- **Playback:** 1.3 s into the dead ball (the result is on screen first), the sim stops. A copy of the
+  game state is shown frame by frame, interpolated, at normal speed, with the last 1.6 s before the
+  whistle in slow motion (0.45×). Then the real game carries on exactly where it was; replays never
+  touch the real state. The longest replay is the last 13 s of a play.
+- **Look:** a TV camera on the press-box sideline, a little behind the ball, with a 48° lens. Letterbox
+  bars, a "● REPLAY · TOUCHDOWN" tag, and the human's own player visible. The HUD is hidden.
+- **Skip:** tap or click anywhere, or press Enter, Space or Esc.
+- **Setting:** Settings → Gameplay → "Instant replays" (on by default).
+
+**Online:** no replays. The server runs the game and wouldn't wait for one player's replay. They could
+come later as a server-side pause like D92's.
+
+**Rejected:** a replay from the player's own eyes. First person is the game itself; a replay is for
+seeing the whole play.

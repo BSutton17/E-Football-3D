@@ -100,6 +100,8 @@ export interface Settings {
   assistSteer: boolean
   /** D112: before the catch, pushing the stick sideways also turns the view (route runners). */
   assistSteerRoute: boolean
+  /** D118: instant replays of big plays (touchdowns, interceptions, 20+ yard runs, 40+ yard passes). */
+  replays: boolean
   quarterMinutes: number
   /** On-screen touch controls: auto (phones and tablets without a mouse), always, or never. */
   touchControls: 'auto' | 'on' | 'off'
@@ -144,6 +146,7 @@ export const DEFAULT_SETTINGS: Settings = {
   assistCatchSpot: true,
   assistSteer: true,
   assistSteerRoute: true,
+  replays: true,
   quarterMinutes: 5,
   touchControls: 'auto',
   freeLookAtSnap: false,

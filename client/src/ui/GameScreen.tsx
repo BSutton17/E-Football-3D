@@ -10,7 +10,7 @@ import { Scene } from '../render/Scene'
 import { paintTeams, TEAM_COLORS, textOn } from '../render/teamColors'
 import { logoUrl } from '../render/logos'
 import { codeLabel, getSettings, useTouch, updateSettings, useSettings } from '../settings'
-import { BallIndicator, DevOverlay, StaminaBar, useTicker } from './Hud'
+import { BallIndicator, DevOverlay, ReplayOverlay, StaminaBar, useTicker } from './Hud'
 import { loadCustom } from './CharacterCreator'
 import { PlayCall } from './PlayCall'
 import { Radar } from './Radar'
@@ -489,6 +489,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   input.assistCatchSpot = settings.assistCatchSpot
   input.assistSteer = settings.assistSteer
   input.assistSteerRoute = settings.assistSteerRoute
+  runner.replaysOn = settings.replays
   const freeLooking = routing && input.freeLookOn
   // The human QB before the snap: a single hike waits a moment in case it's a double-tap hard count.
   input.hikeGate = s.phase === 'presnap' && !!me && me.ai.tag === 'QB' && me.team === s.sit.possession && !s.play?.special
@@ -508,7 +509,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   const mine = viewer ? s.players.find((p) => p.human && p.seat === viewer.seat && p.unit === (viewer.team === off ? 'O' : 'D')) : undefined
 
   return (
-    <div className="play">
+    <div className={"play" + (runner.replaying ? " replaying" : "")}>
       <Scene runner={runner} onCanvas={setCanvas} />
       {me && <div className="crosshair" />}
       <div className="scorebug">
@@ -601,6 +602,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
       {held.slot > 0 && <div className="callout small">{held.lob ? 'Lob' : 'Bullet'} to {held.slot}</div>}
       <StaminaBar runner={runner} />
       <BallIndicator runner={runner} touch={touch} />
+      <ReplayOverlay runner={runner} />
       <DevOverlay runner={runner} showFps={settings.showFps} />
       {!touch && wantLock && !locked && (
         <div className="click-to-play">{s.phase === 'live' ? 'Click to aim' : 'Click to play'}</div>

@@ -857,3 +857,19 @@ kbd { display: inline-block; min-width: 1.4em; padding: 0 4px; border-radius: 4p
   .radar { width: 180px; height: 144px; top: 58px; }
   .callout.touch { max-width: calc(100vw - 420px); }
 }
+
+/* ── Instant replay (D118) ───────────────────────────────────────────── */
+.replay { position: fixed; inset: 0; z-index: 40; cursor: pointer; touch-action: none; }
+.replay-bar { position: absolute; left: 0; right: 0; height: 7%; background: #000; }
+.replay-bar.top { top: 0; }
+.replay-bar.bottom { bottom: 0; }
+.replay-tag { position: absolute; top: calc(7% + 12px); left: 18px; display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px; border-radius: 6px; background: rgba(0, 0, 0, 0.72); font-weight: 900; letter-spacing: 2px;
+  font-size: 16px; border-left: 4px solid var(--accent); }
+.replay-title { margin-left: 6px; letter-spacing: 0.5px; font-weight: 800; color: var(--accent); text-transform: uppercase; }
+.replay-dot { width: 10px; height: 10px; border-radius: 50%; background: #e23b2e; animation: replay-blink 1s infinite; }
+@keyframes replay-blink { 50% { opacity: 0.2; } }
+.replay-skip { position: absolute; bottom: calc(7% + 10px); left: 50%; transform: translateX(-50%); font-size: 13px;
+  opacity: 0.75; background: rgba(0, 0, 0, 0.5); padding: 4px 12px; border-radius: 12px; white-space: nowrap; }
+/* While a replay is on, only the 3D view and the replay's own overlay show. */
+.play.replaying > *:not(:first-child):not(.replay) { display: none !important; }

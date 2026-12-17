@@ -11,6 +11,32 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D118, instant replays of big plays
+
+**What changed:**
+- After a touchdown, an interception, a 20+ yard run or a 40+ yard pass, the game pauses and replays the
+  play from a TV camera on the sideline, ending in slow motion. Then the game carries on where it was.
+- Tap, click or Enter skips it. There's a setting to turn replays off.
+- Offline games only. Details in D118.
+
+**How it was checked:**
+- typecheck: 0 errors.
+- vitest: 62 files, 290 tests pass. New `client/src/game/replay.test.ts`:
+  - computer-vs-computer games record big plays and name them;
+  - playback writes the recorded positions into the copy and leaves the real game untouched;
+  - the yardage rules.
+- build: OK.
+- Browser (`scripts/drive-d118.mjs`): the first ordinary play was marked a big play in dev, so its real
+  recorded frames were replayed without waiting for a touchdown. Screenshots looked at:
+  - desktop and phone, two moments of the replay: letterbox, tag, broadcast angle, no HUD (the first try
+    showed the HUD through; fixed by hiding it during a replay);
+  - after Enter: back in the game, the dead ball where it was.
+
+**Not done:**
+- No replays online.
+- No crowd or commentary sound; the game has no audio.
+- The replay title for a kick return touchdown says just "Touchdown".
+
 ## 2026-12-17: D117, coming back to the game keeps it full size (iPhone Duo)
 
 **What changed:**

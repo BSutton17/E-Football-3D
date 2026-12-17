@@ -17,6 +17,7 @@ const SIDE_VIEW = new URLSearchParams(location.search).get('cam') === 'side'
 // 10) to check stadiums against photos (D53); ?cam=follow tracks the ball from the side (D57).
 const WIDE_VIEW = new URLSearchParams(location.search).get('cam')
 const GAP_X = 18 // a few rows up the sideline stands
+const REPLAY_FOV = 48
 const look = new THREE.Vector3()
 
 export function CameraRig({ runner }: { runner: GameRunner }) {
@@ -26,6 +27,8 @@ export function CameraRig({ runner }: { runner: GameRunner }) {
   const shake = useRef(0)
   const rumble = useRef(0)
   const downSince = useRef(-1)
+  /** The first frame of a replay cuts straight to the TV camera (no glide from the player's eyes). */
+  const replayCut = useRef(true)
 
   useFrame((_, dt) => {
     const s = runner.state
@@ -77,6 +80,32 @@ export function CameraRig({ runner }: { runner: GameRunner }) {
       camera.lookAt(look)
       return
     }
+    if (runner.replaying && s.play) {
+      // Instant replay (D118): a TV camera up the sideline, a little behind the ball, following it.
+      // A tighter lens than the first-person view, like a broadcast.
+      if (Math.abs(camera.fov - REPLAY_FOV) > 0.05) {
+        camera.fov = REPLAY_FOV
+        camera.updateProjectionMatrix()
+      }
+      const dir = s.play.dir
+      const bp = runner.ballPos(tmp)
+      const cx = -14 // the press-box side
+      const cz = bp.z - dir * 9
+      const k = replayCut.current ? 1 : Math.min(1, dt * 3)
+      replayCut.current = false
+      camera.position.x += (cx - camera.position.x) * k
+      camera.position.y += (9 - camera.position.y) * k
+      camera.position.z += (cz - camera.position.z) * k
+      look.set(bp.x * 0.7 + 26.67 * 0.3, 0.8, bp.z + dir * 2)
+      camera.lookAt(look)
+      return
+    }
+    if (!replayCut.current) {
+      // Just out of a replay: back to the player's own lens.
+      camera.fov = fov.current
+      camera.updateProjectionMatrix()
+    }
+    replayCut.current = true
     if (idx < 0) {
       // Watching (on the sideline, or between screens): a TV camera behind the offense, high up.
       if (s.mode !== 'game') return

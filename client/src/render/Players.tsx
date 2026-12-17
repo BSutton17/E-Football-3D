@@ -979,7 +979,9 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
     const now = clock.current
     const s = runner.state
     const ps = s.players
-    const key = ps.map((p) => p.team + (p.onField ? 'y' : 'n')).join('') + hideId
+    // In a replay (D118) everyone is seen, the human's own player too.
+    const hidden = runner.replaying ? -1 : hideId
+    const key = ps.map((p) => p.team + (p.onField ? 'y' : 'n')).join('') + hidden
     const recolor = key !== colorsApplied.current
     colorsApplied.current = key
     const c = new THREE.Color()
@@ -1002,7 +1004,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
 
     for (let i = 0; i < ps.length && i < MAX; i++) {
       const p = ps[i]
-      const show = p.onField && p.id !== hideId
+      const show = p.onField && p.id !== hidden
       const pos = runner.playerPos(i, tmpPos)
       // Target pose.
       setStand()
