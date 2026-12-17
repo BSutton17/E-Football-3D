@@ -905,3 +905,9 @@ kbd { display: inline-block; min-width: 1.4em; padding: 0 4px; border-radius: 4p
   .celebrate-choice { padding: 9px 10px; font-size: 13px; gap: 6px; }
   .celebrate-head, .celebrate-banner { font-size: 13px; padding: 5px 12px; }
 }
+
+/* ── Graphics pass (D120) ─────────────────────────────────────────────── */
+/* A soft lens vignette over the 3D view (not the HUD): draws the eye to the middle, like a broadcast
+   camera. Pure CSS, so it costs the GPU nothing extra in the 3D scene. */
+.play > div:first-child::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, 0) 62%, rgba(0, 0, 0, 0.22) 100%); }

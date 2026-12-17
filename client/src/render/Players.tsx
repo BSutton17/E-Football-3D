@@ -11,8 +11,8 @@
 import { CELEBRATE, FIELD, JAM, PLAY_BY_ID, SNAP_CLAP, danceOf, spinAngle, type DownLook, type GameState, type Player, type Pos } from '@efb/sim'
 
 const FIELD_W = FIELD.WIDTH
-import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { GameRunner } from '../game/runner'
@@ -1181,6 +1181,15 @@ const t = new THREE.Matrix4()
 const sc = new THREE.Matrix4()
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
 
+/** Shiny parts (D120): Phong highlights from the sun; everything else is Lambert (matte, cheaper). */
+const SHEEN: Record<string, THREE.MeshPhongMaterialParameters> = {
+  helmet: { shininess: 90, specular: new THREE.Color('#8a8a8a') },
+  mask: { shininess: 50, specular: new THREE.Color('#9a9a9a') },
+  pelvis: { shininess: 14, specular: new THREE.Color('#2a2a2a') },
+  thigh: { shininess: 14, specular: new THREE.Color('#2a2a2a') },
+  shoe: { shininess: 30, specular: new THREE.Color('#3a3a3a') },
+}
+
 export function Players({ runner, hideId }: { runner: GameRunner; hideId: number }) {
   const refs = useRef<Record<string, THREE.InstancedMesh | null>>({})
   const numsRef = useRef<THREE.InstancedMesh | null>(null)
@@ -1198,13 +1207,20 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
     geo.setAttribute('digit', digit)
     return { geo, digit, mat: numberMaterial() }
   }, [])
+  const gl = useThree((st) => st.gl)
+  useEffect(() => {
+    // With real shadows (D120) the blob under each player is only a soft contact shade.
+    shadow.mat.opacity = gl.shadowMap.enabled ? 0.5 : 1
+  }, [gl, shadow])
   const colorsApplied = useRef('')
   const clock = useRef(0)
   const psKey = useRef(-1)
   const psStart = useRef(0)
   const mats = useMemo(() => {
     const out: Record<string, THREE.Material> = {}
-    for (const k of Object.keys(PARTS)) out[k] = new THREE.MeshLambertMaterial()
+    // Graphics pass (D120): painted helmets shine, face masks have a metal glint, pants a satin sheen;
+    // jerseys, skin and socks stay matte.
+    for (const k of Object.keys(PARTS)) out[k] = SHEEN[k] ? new THREE.MeshPhongMaterial(SHEEN[k]) : new THREE.MeshLambertMaterial()
     return out
   }, [])
 
@@ -1470,6 +1486,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
           }}
           args={[part.geo, mats[k], MAX * part.per]}
           frustumCulled={false}
+          castShadow
         />
       ))}
       <instancedMesh ref={shadowRef} args={[shadow.geo, shadow.mat, MAX]} frustumCulled={false} renderOrder={1} />

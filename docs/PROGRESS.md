@@ -11,6 +11,36 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D120, graphics pass (before and after pictures)
+
+**What changed (details and costs in D120):**
+- Real sun shadows from the players and the ball on computers (and on a phone set to Sharp).
+- A warmer, stronger sun.
+- Glossy helmets and face masks, satin pants.
+- Grass with grain up close; a deeper green with stronger mowing stripes; lines that take shadow.
+- A soft vignette over the 3D view.
+
+**Before and after pictures:** `docs/graphics/`, each with before on the left and after on the right:
+- `fp-desktop.jpg` and `fp-phone.jpg`: first person before the snap;
+- `side-desktop.jpg`: the line of scrimmage from the side;
+- `stands-desktop.jpg`: from a lower-bowl seat;
+- `dance-desktop.jpg`: a celebration up close, where the shadows show best.
+
+They come from different plays of the same game setup, so the players aren't in identical spots.
+
+**How it was checked:**
+- typecheck: 0 errors.
+- vitest: 63 files, 294 tests pass (the sim didn't change).
+- build: OK.
+- Screenshots on desktop and phone looked at after each change: the shadows first came out too faint
+  (the sky light was too strong), then the jerseys and grass were washed out (the sun was too strong),
+  then it was settled.
+- Checked in the browser through the dev hook `__three`: the shadow map is on, with 14 shadow casters.
+
+**Not checked:** the frame rate on a real phone or computer GPU. The headless browser draws with a
+software renderer, so its frame rate means nothing. Phones on Auto get no shadows; the other changes
+cost one extra texture read on the field and Phong shading on four player parts.
+
 ## 2026-12-17: D119, celebrations after touchdowns and interceptions
 
 **What changed:**

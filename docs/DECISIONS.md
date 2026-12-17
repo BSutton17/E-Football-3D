@@ -3761,3 +3761,34 @@ seeded game plays the same with or without one (the seeded game tests depend on 
 - Freezing everyone during the dance: the user said players can still move.
 - Teleporting teammates into place: the user said no.
 - A dance picked by the human for a computer hero: the user said the computer picks.
+
+## D120: Graphics pass (2026-12-17)
+
+The user asked: "improve the graphics as much as you can and provide before and after pictures." The
+pictures are in `docs/graphics/` (each one is before on the left, after on the right; made with
+`scripts/drive-gfx.mjs`).
+
+The target is still a mid-range phone (CLAUDE.md), so everything here either costs nothing on a phone
+or is only on where the GPU can take it:
+
+- **Real sun shadows, on computers** (and on a phone set to Sharp). Players and the ball cast them onto
+  the field. One 2048² shadow map covers a 64 m square that follows where the camera looks, snapped to
+  whole texels so it doesn't shimmer. Further away, and on phones, the soft blob under each player stays
+  (at half strength where real shadows are on, as contact shading). The cost is one extra depth pass of
+  the players (~14 draw calls).
+  - Rejected: a shadow map over the whole field. At 120 m × 53 m it was too blurry to read.
+  - Rejected: shadows from the stadium. A large extra cost for shade on the stands only.
+- **Light:** a warm sun (`#fff1dc`), stronger (2.0, was 1.6) against a weaker, cooler sky light (0.9,
+  was 1.35). The players get light and shade sides and the shadows read. Free.
+- **Helmets shine:** Phong highlights on helmets, a metal glint on face masks, a satin sheen on pants and
+  shoes. Jerseys, skin and socks stay matte Lambert. Same draw calls; a little more shading work on those
+  parts.
+- **Grass grain:** a small tiled texture of blades and clumps (256², repeated every 1.4 yd) multiplies
+  the field's colors, so the turf at your feet has grain instead of a blur. It averages to 1, so from far
+  away nothing changes. One extra texture read on the field; no extra draw call.
+- **Field colors:** a deeper, less neon green with slightly stronger mowing stripes. Painted lines now
+  take light and shadow too: they were unlit and glowed through shadows.
+- **Vignette:** a soft CSS darkening at the edges of the 3D view (not the HUD), like a broadcast lens.
+  It costs the 3D scene nothing.
+- Rejected: post-processing (bloom, SSAO, color grading passes). Each is a full-screen pass, too much
+  for the phone target.

@@ -20,10 +20,12 @@ function makeFieldTexture(maxAniso: number, hi: boolean): THREE.CanvasTexture {
   c.height = H
   const g = c.getContext('2d')!
   // Grass with mowed stripes every 5 yards between the goal lines.
-  g.fillStyle = '#2e7d32'
+  // Graphics pass (D120): a deeper, less neon green under the brighter sun, and the mowing stripes a
+  // little stronger, as they look on a broadcast.
+  g.fillStyle = '#2b6f2b'
   g.fillRect(0, 0, W, H)
   for (let yd = 10; yd < 110; yd += 5) {
-    g.fillStyle = ((yd / 5) | 0) % 2 === 0 ? '#2f8034' : '#2a742e'
+    g.fillStyle = ((yd / 5) | 0) % 2 === 0 ? '#317f31' : '#256225'
     g.fillRect(0, yd * PPY, W, 5 * PPY)
   }
   // Subtle grass noise so the ground reads as texture at eye level.
@@ -327,6 +329,66 @@ function makePylons(): THREE.BufferGeometry {
   return mergeGeos(parts)
 }
 
+/**
+ * Grass up close (graphics pass, D120): a small tiled texture of blades and clumps multiplies the field's
+ * own colors, so the turf at your feet has grain instead of a smooth blur. It averages to 1 (mipmaps),
+ * so from far away the field's colors are unchanged. One extra texture read; no extra draw call.
+ */
+let detailTex: THREE.CanvasTexture | null = null
+function grassDetailTexture(): THREE.CanvasTexture {
+  if (detailTex) return detailTex
+  const N = 256
+  const c = document.createElement('canvas')
+  c.width = c.height = N
+  const g = c.getContext('2d')!
+  g.fillStyle = 'rgb(128,128,128)'
+  g.fillRect(0, 0, N, N)
+  const rnd = mulberry(11)
+  // Soft clumps (lighter and darker patches), then blades: short strokes, mostly along the field.
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * N
+    const y = rnd() * N
+    const r = 10 + rnd() * 26
+    const v = rnd() < 0.5 ? 112 : 146
+    for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) {
+      const rg = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r)
+      rg.addColorStop(0, `rgba(${v},${v},${v},0.35)`)
+      rg.addColorStop(1, `rgba(${v},${v},${v},0)`)
+      g.fillStyle = rg
+      g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2)
+    }
+  }
+  for (let i = 0; i < 5200; i++) {
+    const x = rnd() * N
+    const y = rnd() * N
+    const l = 2 + rnd() * 5
+    const a = (rnd() - 0.5) * 0.9
+    const v = rnd() < 0.5 ? 86 + rnd() * 30 : 160 + rnd() * 40
+    g.strokeStyle = `rgba(${v | 0},${v | 0},${v | 0},0.55)`
+    g.lineWidth = 0.8 + rnd() * 0.8
+    g.beginPath()
+    g.moveTo(x, y)
+    g.lineTo(x + Math.sin(a) * l, y - Math.cos(a) * l)
+    g.stroke()
+  }
+  detailTex = new THREE.CanvasTexture(c)
+  detailTex.wrapS = detailTex.wrapT = THREE.RepeatWrapping
+  detailTex.generateMipmaps = true
+  detailTex.minFilter = THREE.LinearMipmapLinearFilter
+  detailTex.anisotropy = 8
+  return detailTex
+}
+/** One tile of grain every ~1.4 yd. */
+const DETAIL_REPEAT = [FIELD.WIDTH / 1.4, FIELD.LENGTH / 1.4]
+function grassDetail(sh: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }) {
+  sh.uniforms.grassDetail = { value: grassDetailTexture() }
+  sh.fragmentShader = 'uniform sampler2D grassDetail;\n' + sh.fragmentShader.replace(
+    '#include <map_fragment>',
+    `#include <map_fragment>
+    diffuseColor.rgb *= 0.5 + texture2D(grassDetail, vMapUv * vec2(${DETAIL_REPEAT[0].toFixed(2)}, ${DETAIL_REPEAT[1].toFixed(2)})).rgb;`,
+  )
+}
+
 export function Field({ maxAniso, hi = false }: { maxAniso: number; hi?: boolean }) {
   const tex = useMemo(() => makeFieldTexture(maxAniso, hi), [maxAniso, hi])
   // The home team's real logo at midfield (D103), once it has loaded.
@@ -347,16 +409,16 @@ export function Field({ maxAniso, hi = false }: { maxAniso: number; hi?: boolean
   return (
     <group>
       {/* Apron around the field, out to the stands. */}
-      <mesh rotation-x={-Math.PI / 2} position={[FIELD.WIDTH / 2, -0.02, FIELD.LENGTH / 2]}>
+      <mesh rotation-x={-Math.PI / 2} position={[FIELD.WIDTH / 2, -0.02, FIELD.LENGTH / 2]} receiveShadow>
         <planeGeometry args={[FIELD.WIDTH + 40, FIELD.LENGTH + 40]} />
         <meshLambertMaterial color="#255f29" />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[FIELD.WIDTH / 2, 0, FIELD.LENGTH / 2]}>
+      <mesh rotation-x={-Math.PI / 2} position={[FIELD.WIDTH / 2, 0, FIELD.LENGTH / 2]} receiveShadow>
         <planeGeometry args={[FIELD.WIDTH, FIELD.LENGTH]} />
-        <meshLambertMaterial map={tex} />
+        <meshLambertMaterial map={tex} onBeforeCompile={grassDetail} />
       </mesh>
-      <mesh geometry={lines}>
-        <meshBasicMaterial color="#f4f4f0" />
+      <mesh geometry={lines} receiveShadow>
+        <meshLambertMaterial color="#f4f4f0" emissive="#3a3a3a" />
       </mesh>
       <mesh geometry={post} position={[FIELD.WIDTH / 2, 0, 0]}>
         <meshLambertMaterial color="#f2c81d" />

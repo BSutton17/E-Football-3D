@@ -157,7 +157,7 @@ export function Ball({ runner }: { runner: GameRunner }) {
 
   return (
     <group>
-      <mesh ref={ball} geometry={parts.geo} material={parts.mat} />
+      <mesh ref={ball} geometry={parts.geo} material={parts.mat} castShadow />
       <mesh ref={shadow} geometry={parts.shadowGeo} material={parts.shadowMat} renderOrder={1} />
       <mesh ref={ring} geometry={parts.ringGeo} material={parts.ringMat} renderOrder={2} />
       <mesh ref={kickRing} geometry={parts.kickGeo} material={parts.kickMat} renderOrder={2} visible={false}>
