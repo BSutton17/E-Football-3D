@@ -11,6 +11,34 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: Dances: limbs that go behind the body (D132)
+
+**The problem (your report).** In the videos, arms and legs pass behind the body, where the camera can't
+see them, and the tracker guesses.
+
+**Built:** the bake (`scripts/mocap/bake.ts`) now:
+- re-places points the tracker marks as hidden, using where they were in the nearby frames where they
+  were seen;
+- puts a hidden hand or foot that sits inside the body's outline behind the body, not in front of it;
+- mends frames read as their own mirror image (10 each in the Worm and in Stay Afloat).
+
+All 18 tracks are re-baked. Details are in DECISIONS D132.
+
+**Checked:**
+- `npm run typecheck` clean; `npx vitest run` 67 files, 319 tests pass; `npm run build` OK.
+- Desktop side-by-side sheets against the videos, which I looked at. Floss, Hit It, Stay Afloat, Savage,
+  Smeeze, Jabba Switchway, the Worm and Fresh all read right. The Floss's arms now swing behind the back.
+- Phone (844×390): Floss, 8 frames, looked at.
+- Not shot this time: the other 10 dances (Griddy, Billy Bounce, Take the L, Smooth Moves, Orange
+  Justice, Twist, Groove Jam, Best Mates, Out West, Scenario). Their tracks changed too, but less: fewer
+  points were moved (pushed behind: 0 to 116 each).
+
+**Still imperfect:**
+- Smeeze swings its hips about ±45° side to side. Ours follows the tracker's hip line, so at times he is
+  turned more than the dancer looks in the video. That was already so in D131; D132 didn't change it.
+- A limb hidden for a long time (more than about half a second) still relies on the tracker's guess
+  where nothing nearby was seen.
+
 ## 2026-12-17: Dance fixes: helmet, arms, the Worm (D131)
 
 **Fixed:**

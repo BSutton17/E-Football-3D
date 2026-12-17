@@ -4071,3 +4071,37 @@ during the worm it's completely bugged and just flails around."
   - going back to the hand-keyed Worm: the user had rejected the hand-made dances;
   - smoothing the Worm hard enough to hide the flips: it blurs the dance and still spins.
 
+
+## D132 — Tracked dances: limbs hidden behind the body, and frames read as their own mirror image (2026-12-17)
+
+- **The problem (the user's report).** In the videos, arms and legs often pass behind the dancer's body.
+  The camera can't see them, so the tracker guesses where they are: it marks a low "visibility" and
+  usually puts the hidden hand in front of the chest or snaps it to a wrong place. With one camera it can
+  also read a whole frame as its own mirror image in depth.
+- **What the bake does now** (`scripts/mocap/bake.ts`, before smoothing):
+  1. **Hidden points are re-placed from the frames where they were seen.**
+     - The bake keeps the tracker's visibility for every point.
+     - A point below 0.85 visibility is blended, relative to its parent joint (elbow to shoulder, wrist to
+       elbow, knee to hip...), toward a visibility-weighted average of the frames around it (Gaussian,
+       σ 6 frames ≈ 0.2 s, weight = confidence²).
+     - At 0.45 or below it takes the average fully. Parents go first, so a fixed elbow carries its wrist.
+  2. **Hidden inside the body's outline = behind the body.**
+     - If a hidden point lies inside the torso's outline in the picture (shoulders and hips, grown 10%),
+       it can only be hidden because the body is in front of it.
+     - Its depth is set at least 8 cm behind the torso's rearmost point. (The D131 rule then keeps hands
+       out of our torso box on the back side.)
+  3. **Mirror-image frames.**
+     - The way the hips and trunk say he faces is compared with the way his toes and nose point. If both
+       disagree by a lot, the frame is mended by either flipping its depth or swapping left and right
+       (the image points too), whichever lands nearer the frame before.
+     - Both have to disagree, because a back-bend points the nose backward on its own.
+- **Effect:**
+  - 10 mirror frames mended each in the Worm and in Stay Afloat; 0 elsewhere.
+  - Hidden points pushed behind the body in every dance but Best Mates. The most: Hit It 725 points,
+    Fresh 456, Floss 222.
+- **Rejected:**
+  - Dropping hidden points and letting IK invent them: that loses real motion. The Floss's arms really
+    do go behind the back.
+  - Re-tracking every video at several angles like the Worm: it costs much more and does nothing for
+    occlusion, because a hidden arm stays hidden at every turn of the picture.
+  - A second model (e.g. a 3D-lifting network): it needs downloads and setup for a modest gain.

@@ -125,6 +125,16 @@ The hand-keyed D127 clips remain as the fallback while the chunk loads.
   shoulders is unreliable.
 - Hands are kept outside our torso.
 
+## Limbs hidden behind the body (D132)
+
+One camera can't see an arm behind the back; the tracker marks it with low visibility and guesses. The
+bake now:
+- re-places low-visibility points (relative to their parent joint) from the nearby frames where they
+  were seen;
+- puts hidden points that sit inside the torso's outline in the picture behind the torso;
+- mends frames read as their own mirror image: the hips and trunk say one facing while the toes and nose
+  say the other, so the bake flips the depth or swaps left and right.
+
 ## Sources
 
 - MediaPipe Pose Landmarker (web): https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/web_js

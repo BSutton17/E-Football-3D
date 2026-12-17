@@ -93,6 +93,122 @@ function fill<T>(a: (T | null)[], lerp: (x: T, y: T, u: number) => T): T[] {
   })
 }
 
+/**
+ * D132: limbs the camera can't see. One camera sees the dancer from the front: an arm or a leg that goes
+ * behind his body is hidden, and the tracker only guesses it (often in front of him, or anywhere). Its
+ * visibility says so. Two fixes, before any smoothing:
+ *   1. Trust by visibility. Each limb point is taken relative to its parent joint (wrist from elbow,
+ *      elbow from shoulder, …); where it's hidden, that offset comes from the nearby frames where it was
+ *      seen (a visibility-weighted average), all the more the more hidden it is.
+ *   2. Behind means behind. A hidden point that sits inside the torso's outline in the picture is behind
+ *      the body (the camera would see it otherwise): its depth goes behind the torso.
+ */
+const CHAIN: [number, number][] = [
+  [13, 11], [14, 12], [15, 13], [16, 14], [17, 15], [18, 16], [19, 15], [20, 16], [21, 15], [22, 16],
+  [25, 23], [26, 24], [27, 25], [28, 26], [29, 27], [30, 28], [31, 27], [32, 28],
+]
+export const HIDDEN = { seen: 0.85, lost: 0.45, sigma: 6, behind: 0.08 }
+function hidden(world: number[][][], img: number[][][]): { pulled: number; pushed: number } {
+  const n = world.length
+  const conf = (x: number) => Math.max(0, Math.min(1, (x - HIDDEN.lost) / (HIDDEN.seen - HIDDEN.lost)))
+  const r = Math.ceil(HIDDEN.sigma * 3)
+  const g = Array.from({ length: 2 * r + 1 }, (_, k) => Math.exp(-((k - r) ** 2) / (2 * HIDDEN.sigma ** 2)))
+  let pulled = 0
+  let pushed = 0
+  // 1. Parent first (the chain is in order), so a fixed elbow carries its wrist.
+  for (const [j, par] of CHAIN) {
+    const rel = world.map((f) => [0, 1, 2].map((k) => f[j][k] - f[par][k]))
+    const c = world.map((f) => conf(f[j][3] ?? 1))
+    for (let i = 0; i < n; i++) {
+      if (c[i] >= 1) continue
+      let ws = 0
+      const acc = [0, 0, 0]
+      for (let k = -r; k <= r; k++) {
+        const q = i + k
+        if (q < 0 || q >= n) continue
+        const w = g[k + r] * c[q] * c[q]
+        ws += w
+        for (let d = 0; d < 3; d++) acc[d] += rel[q][d] * w
+      }
+      if (ws < 1e-3) continue // nothing seen nearby: keep the guess (step 2 may still place it)
+      for (let d = 0; d < 3; d++) rel[i][d] = rel[i][d] * c[i] + (acc[d] / ws) * (1 - c[i])
+      pulled++
+    }
+    world.forEach((f, i) => {
+      for (let d = 0; d < 3; d++) f[j][d] = f[par][d] + rel[i][d]
+    })
+  }
+  // 2. Inside the torso's outline in the picture and hidden: behind the torso (our z is toward the camera).
+  for (let i = 0; i < n; i++) {
+    const f = world[i]
+    const quad = [11, 12, 24, 23].map((j) => img[i][j])
+    const cx = quad.reduce((a, p) => a + p[0], 0) / 4
+    const cy = quad.reduce((a, p) => a + p[1], 0) / 4
+    const big = quad.map(([x, y]) => [cx + (x - cx) * 1.1, cy + (y - cy) * 1.1])
+    const back = Math.min(...[11, 12, 23, 24].map((j) => f[j][2])) - HIDDEN.behind
+    for (const [j] of CHAIN) {
+      if ((f[j][3] ?? 1) >= HIDDEN.seen || !inQuad(img[i][j], big)) continue
+      if (f[j][2] > back) {
+        f[j][2] = back
+        pushed++
+      }
+    }
+  }
+  return { pulled, pushed }
+}
+
+/**
+ * D132: a frame read as its own mirror image. From one camera a body can't be told from its mirror image
+ * in depth; the tracker sometimes picks the wrong one for a frame or two (or swaps his left and right).
+ * Either way the pose turns "wrong-handed": the way the hips and trunk say he faces disagrees with the
+ * way his toes and nose point. Such a frame is mended by mirroring its depth or by swapping left and
+ * right, whichever lands nearer the frame before.
+ */
+const LR: [number, number][] = [[1, 4], [2, 5], [3, 6], [7, 8], [9, 10]]
+for (let a = 11; a < 33; a += 2) LR.push([a, a + 1])
+function handed(f: number[][]): number {
+  const x = v(...(f[23].slice(0, 3) as [number, number, number])).sub(v(...(f[24].slice(0, 3) as [number, number, number])))
+  const mid = (a: number, b: number) => v((f[a][0] + f[b][0]) / 2, (f[a][1] + f[b][1]) / 2, (f[a][2] + f[b][2]) / 2)
+  const up = mid(11, 12).sub(mid(23, 24))
+  const fwd = new THREE.Vector3().crossVectors(x, up).normalize()
+  const d = (a: number, b: number) => v(f[a][0] - f[b][0], f[a][1] - f[b][1], f[a][2] - f[b][2])
+  // Both have to disagree: a head thrown back (a back-bend) points the nose behind him on its own.
+  const toes = d(31, 29).add(d(32, 30)).normalize()
+  const nose = v(f[0][0], f[0][1], f[0][2]).sub(mid(7, 8)).normalize()
+  return Math.max(fwd.dot(toes), fwd.dot(nose))
+}
+function handedness(world: number[][][], img: number[][][]): number {
+  let fixed = 0
+  const gap = (a: number[][], b: number[][]) => CHAIN.reduce((s, [j]) => s + Math.hypot(a[j][0] - b[j][0], a[j][1] - b[j][1], a[j][2] - b[j][2]), 0)
+  for (let i = 0; i < world.length; i++) {
+    const f = world[i]
+    if (handed(f) > -0.3) continue
+    const zf = f.map((p) => [p[0], p[1], -p[2], p[3]])
+    const sw = f.map((p) => [...p])
+    for (const [a, b] of LR) [sw[a], sw[b]] = [f[b], f[a]]
+    const prev = world[Math.max(0, i - 1)]
+    const useSwap = i > 0 && gap(sw, prev) < gap(zf, prev)
+    world[i] = useSwap ? sw : zf
+    if (useSwap) {
+      const im = img[i].map((p) => [...p])
+      for (const [a, b] of LR) [im[a], im[b]] = [img[i][b], img[i][a]]
+      img[i] = im
+    }
+    fixed++
+  }
+  return fixed
+}
+
+function inQuad(p: number[], q: number[][]): boolean {
+  let inside = false
+  for (let a = 0, b = q.length - 1; a < q.length; b = a++) {
+    const [xa, ya] = q[a]
+    const [xb, yb] = q[b]
+    if (ya > p[1] !== yb > p[1] && p[0] < ((xb - xa) * (p[1] - ya)) / (yb - ya) + xa) inside = !inside
+  }
+  return inside
+}
+
 function bake(file: string, start: number, len: number, sigma = 1.1): Float32Array {
   const raw: Raw = JSON.parse(readFileSync(`${dir}/${file}.json`, 'utf8'))
   const [W, H] = raw.size
@@ -106,7 +222,7 @@ function bake(file: string, start: number, len: number, sigma = 1.1): Float32Arr
       if (!f.w) return null
       const vis = (f.w[L.lHip][3] + f.w[L.rHip][3] + f.w[L.lSh][3] + f.w[L.rSh][3]) / 4
       if (vis < 0.4) return null
-      return f.w.map((p) => [p[0], -p[1], -p[2]])
+      return f.w.map((p) => [p[0], -p[1], -p[2], p[3]]) // (the 4th: the tracker's visibility)
     }),
     (a, b, u) => a.map((p, j) => p.map((x, k) => x + (b[j][k] - x) * u)),
   )
@@ -114,6 +230,9 @@ function bake(file: string, start: number, len: number, sigma = 1.1): Float32Arr
     Array.from({ length: n }, (_, i) => src(start + i / OUT_FPS).n ?? null),
     (a, b, u) => a.map((p, j) => p.map((x, k) => x + (b[j][k] - x) * u)),
   )
+  const flips = handedness(world, img)
+  const hid = hidden(world, img)
+  console.log('  ', file, 'mirror frames fixed', flips, 'hidden points re-placed', hid.pulled, 'pushed behind', hid.pushed)
   // Smooth every coordinate (fast dances like the Floss keep their snap at σ = 1 frame).
   const sig = sigma
   for (let j = 0; j < 33; j++)
