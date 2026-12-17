@@ -11,6 +11,45 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D119, celebrations after touchdowns and interceptions
+
+**What changed:**
+- After a touchdown or an interception, the hero picks one of four dances (from the user's 18). A human
+  gets 5 s (tap, click or 1–4); the computer picks after 1–3 s.
+- Everyone's camera then circles the hero in third person while he dances for 7 s.
+- One to three teammates jog over and join in; a human teammate can press Join (J).
+- Anyone can still move. The hero can skip with Space. The replay comes after the celebration.
+- Details in D119.
+
+**How it was checked:**
+- typecheck: 0 errors.
+- vitest: 63 files, 294 tests pass. New `sim/test/celebrate.test.ts`:
+  - a computer touchdown: a dance after 1–3 s, a crew that moves there a step at a time (never more
+    than 0.2 m a tick) and joins, then the game carries on;
+  - a human hero's pick with the dance input, the random pick after 5 s, the skip;
+  - a human walking about during it, and a human teammate joining.
+- The first full run broke `game-lab` seed 2: the celebration rolled the game's dice. It now has its own
+  (seeded from the game's without rolling them), and the test passes again.
+- build: OK.
+- Browser (`scripts/drive-d119.mjs`, dev hook `__celebrate`), desktop and phone. Screenshots looked at:
+  - the pick panel;
+  - the third-person dance, with the crew arriving and dancing in time;
+  - a computer hero with the human pressing J to join;
+  - the game carrying on after.
+- Fixes from the screenshots:
+  - the crew didn't move until the pick (a timer bug);
+  - the crew came from too far, so they arrived late;
+  - a CSS class clash (`.pick`) drew a box behind the panel;
+  - the banner covered the scoreboard;
+  - the crosshair showed.
+- `scripts/drive-d119-gallery.mjs` shot every dance. A contact sheet of all 18 was looked at: all of
+  them draw, and each is distinct in motion.
+
+**Not done:**
+- The dances are rough sketches of the real emotes: the rig has no wrists, fingers or hip turn.
+- No music or sound.
+- A human who joins while far away takes a few seconds to get there.
+
 ## 2026-12-17: D118, instant replays of big plays
 
 **What changed:**

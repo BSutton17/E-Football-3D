@@ -18,6 +18,7 @@ const SIDE_VIEW = new URLSearchParams(location.search).get('cam') === 'side'
 const WIDE_VIEW = new URLSearchParams(location.search).get('cam')
 const GAP_X = 18 // a few rows up the sideline stands
 const REPLAY_FOV = 48
+const CELEBRATE_FOV = 50
 const look = new THREE.Vector3()
 
 export function CameraRig({ runner }: { runner: GameRunner }) {
@@ -100,8 +101,29 @@ export function CameraRig({ runner }: { runner: GameRunner }) {
       camera.lookAt(look)
       return
     }
+    const cel = s.celebration
+    if (cel && cel.dance >= 0 && s.players[cel.star]) {
+      // A celebration (D119): everyone watches the hero from a camera circling him slowly, in front.
+      if (Math.abs(camera.fov - CELEBRATE_FOV) > 0.05) {
+        camera.fov = CELEBRATE_FOV
+        camera.updateProjectionMatrix()
+      }
+      const star = s.players[cel.star]
+      const sp = runner.playerPos(cel.star, tmp)
+      const a = star.yaw + 0.55 - cel.t * 0.22
+      const cx = sp.x + Math.sin(a) * 5.6
+      const cz = sp.z + Math.cos(a) * 5.6
+      const k = replayCut.current ? 1 : Math.min(1, dt * 4)
+      replayCut.current = false
+      camera.position.x += (cx - camera.position.x) * k
+      camera.position.y += (2.3 - camera.position.y) * k
+      camera.position.z += (cz - camera.position.z) * k
+      look.set(sp.x, 0.95, sp.z)
+      camera.lookAt(look)
+      return
+    }
     if (!replayCut.current) {
-      // Just out of a replay: back to the player's own lens.
+      // Just out of a replay or a celebration: back to the player's own lens.
       camera.fov = fov.current
       camera.updateProjectionMatrix()
     }

@@ -134,9 +134,10 @@ export class ReplayDeck {
     }
   }
 
-  /** Time to start the replay? (the dead ball has run a moment, so the result is on screen first) */
+  /** Time to start the replay? (the dead ball has run a moment, so the result is on screen first; after a
+   *  celebration, once it's over, D119) */
   ready(s: GameState): boolean {
-    return !!this.pending && !this.playing && s.phase === 'dead' && s.phaseT >= REPLAY.after && this.tailLeft <= 0
+    return !!this.pending && !this.playing && s.phase === 'dead' && !s.celebration && s.phaseT >= REPLAY.after && this.tailLeft <= 0
   }
 
   start(s: GameState): void {

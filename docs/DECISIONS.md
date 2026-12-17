@@ -3711,3 +3711,53 @@ come later as a server-side pause like D92's.
 
 **Rejected:** a replay from the player's own eyes. First person is the game itself; a replay is for
 seeing the whole play.
+
+## D119: Celebrations after touchdowns and interceptions (2026-12-17)
+
+The user asked: "After a touchdown or interception the game should enter celebration mode. If a player is
+the cause of this, they should get 5 seconds to select one of four dances. It should then send everyone
+into third person on the player as they emote. Teammates can also join in on the dance. If a teammate
+joins in they shouldn't just teleport, you should see them jogging over and joining in. If an AI is the
+cause, after 1-3 seconds random. Have them enter it by randomly selecting a dance. ... Players can still
+move during", with a list of 18 Fortnite dances.
+
+**Who is the hero:** the ball carrier at the whistle of a touchdown (scrimmage, return, pick six), or of
+an interception. Not a two-point try. Not a play a penalty wiped out (the celebration starts after the
+penalty is enforced).
+
+**The pick:** four of the 18 dances, drawn at random. A human hero gets 5 s to pick: tap a button, click
+it, or press 1–4. With no pick, one of the four is chosen at random when time runs out. A computer hero
+picks one of his four after 1–3 s (random). A hero who went down in the end zone gets up first.
+
+**The dance:** 7 s, the same dance for everyone in it, in time with each other. Everyone's camera
+(online too: it's in the shared state) goes to a third-person camera circling slowly in front of the hero
+with a 50° lens. The human's own body is drawn, and the crosshair and the assignment chip are hidden. A
+banner shows "TOUCHDOWN · #2 DJ Moore · Griddy".
+
+**Teammates:** one to three computer teammates within 20 m run over (6 m/s, each setting off 0.25–1.6 s
+after the whistle) to spots beside and behind the hero, and start dancing when they get there (if the
+dance has started). They run from the whistle, not from the pick, so they're there for most of it. A
+human teammate presses Join (button, J or 1) and is jogged over the same way, or walks there himself.
+
+**Moving:** any human can walk or run around during the celebration. A dancer who moves keeps dancing
+from the waist up while his legs run.
+
+**Skipping:** after 1 s of dancing, the hero (a human) can skip with Space or the Skip button. When the
+hero is the computer's, any human can skip.
+
+**The dead ball waits** for the celebration, then 1.2 s more. The instant replay (D118) comes after the
+celebration, not during it.
+
+**The dances** are drawn in code from the same pose targets as everything else (Players.tsx
+`dancePose`), each a few seconds' loop of the move's signature: the Floss's swinging straight arms, the
+Griddy's heel skips and goggles, the Worm's wave along the ground, the Sneeze's wind-up and fold, and so
+on. They are simplified: the rig has no wrists or fingers and no hip turn apart from the shoulders'.
+"Best moves" in the user's list was taken to mean the emote "Best Mates".
+
+**Determinism:** the celebration rolls its own dice, seeded from the game's without advancing them, so a
+seeded game plays the same with or without one (the seeded game tests depend on that).
+
+**Rejected:**
+- Freezing everyone during the dance: the user said players can still move.
+- Teleporting teammates into place: the user said no.
+- A dance picked by the human for a computer hero: the user said the computer picks.

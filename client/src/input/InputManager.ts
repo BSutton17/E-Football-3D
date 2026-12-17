@@ -38,6 +38,8 @@ export class InputManager {
   private passOut = 0
   private passLob = false
   private keepOut = 0
+  /** A celebration pick or join (D119): 1..4 for one tick. */
+  private danceOut = 0
   private lastPassUp = [0, 0, 0, 0, 0]
   private clickEdge = false
   private dblEdge = false
@@ -303,6 +305,11 @@ export class InputManager {
     }
   }
 
+  /** Pick a dance (the hero) or join one (a teammate) during a celebration (D119). */
+  pickDance(n: number) {
+    this.danceOut = n
+  }
+
   /** Which pass button is being held right now (for the "lob" indicator), 0 none. */
   heldPass(): { slot: number; lob: boolean } {
     for (let i = 0; i < 5; i++) {
@@ -330,6 +337,7 @@ export class InputManager {
       this.juke = this.spin = 0
       this.passOut = 0
       this.keepOut = 0
+      this.danceOut = 0
       this.clickEdge = this.dblEdge = false
       return inp
     }
@@ -372,6 +380,7 @@ export class InputManager {
     inp.passTarget = this.passOut
     inp.passLob = this.passLob
     inp.keepIn = this.keepOut
+    inp.dance = this.danceOut
     inp.autoHands = getSettings().autoHands
     inp.touch = this.touch
     inp.click = this.clickEdge
@@ -383,6 +392,7 @@ export class InputManager {
     this.spin = 0
     this.passOut = 0
     this.keepOut = 0
+    this.danceOut = 0
     this.clickEdge = this.dblEdge = false
     return inp
   }

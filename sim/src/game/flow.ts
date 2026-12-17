@@ -26,9 +26,12 @@ import { hashGauss } from '../rng'
 import { askDecision, humanDecides } from './decisions'
 import { tagOf } from '../teams/apply'
 import { afterWhistle } from './afterplay'
+import { celebrateMove, startCelebration, stepCelebration } from './celebrate'
 import { CLOCK, canKneelOut, onsideDecision, endOfHalfKick, runoffFor, saveTimeForKick, timeoutCaller } from './clockplan'
 
 const DEAD_TIME = 2.6
+/** The dead ball's last moment after a celebration (s). */
+const AFTER_DANCE = 1.2
 const HUDDLE_AUTO = 30
 const PRESNAP_CPU = 1.6
 const PRESNAP_HUMAN_MAX = 25
@@ -86,6 +89,11 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     const skip = b.kind === 'halftime' && b.age > PERIOD_BREAK.skipAfter && asked
     if (b.t <= 0 || skip) s.periodBreak = null
     return
+  }
+  // A celebration (D119): the dead ball waits for the dance, then a moment more (the replay comes then).
+  if (s.phase === 'dead' && s.celebration) {
+    if (stepCelebration(s, inputs, dt)) return
+    s.timer = Math.max(s.timer, AFTER_DANCE)
   }
   s.timer -= dt
   if (s.phase === 'dead') {
@@ -239,6 +247,8 @@ function idle(s: GameState, dt: number, inputs: Inputs): void {
     else if (moving) {
       locomote(p, mx, mz, sprint, dt, p.human)
       if (!p.human) faceVelocity(p, dt)
+    } else if (s.celebration && s.phase === 'dead' && celebrateMove(s, p, inputs, dt)) {
+      // The hero, his crew, and any human walking about (D119).
     } else if (afterPlay && !p.human) afterWhistle(s, p, since, dt)
     else if (!(p.team === lifeTeam && !p.human)) locomote(p, mx, mz, sprint, dt)
     integrate(p, dt, true)
@@ -360,6 +370,7 @@ function keepShownClock(s: GameState): void {
 }
 
 function startHuddle(s: GameState): void {
+  s.celebration = null
   s.phase = 'huddle'
   s.phaseT = 0
   if (s.pending) return startSpecial(s)
@@ -644,6 +655,7 @@ export function finishPlay(s: GameState): void {
     s.stats.tds[team]++
     score(s, team, RULES.TD_POINTS, 'Touchdown!', carrier?.id ?? -1)
     emit(s, 'td', carrier?.id ?? -1, -1, 'Touchdown!')
+    if (carrier) startCelebration(s, carrier.id, 'td')
     s.sit.possession = team
     s.pending = { kind: 'try', team }
     return endOfPlayClock(s)
@@ -663,6 +675,7 @@ export function finishPlay(s: GameState): void {
     flip(s, yl)
     s.sit.ballX = clamp(play.endX, FIELD.HASH_LEFT, FIELD.HASH_RIGHT)
     emit(s, 'turnover', carrier?.id ?? -1, -1, 'Interception')
+    if (carrier) startCelebration(s, carrier.id, 'int')
     return endOfPlayClock(s)
   }
 
@@ -727,6 +740,7 @@ function finishKick(s: GameState): void {
     s.stats.tds[carrier.team]++
     score(s, carrier.team, RULES.TD_POINTS, 'Return touchdown!', carrier.id)
     emit(s, 'td', carrier.id, -1, 'Touchdown!')
+    startCelebration(s, carrier.id, 'td')
     s.sit.possession = carrier.team
     s.pending = { kind: 'try', team: carrier.team }
     return endOfPlayClock(s)

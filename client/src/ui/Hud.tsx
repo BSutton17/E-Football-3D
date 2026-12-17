@@ -1,6 +1,7 @@
-import { hypot2, topSpeed, type GameState } from '@efb/sim'
+import { CELEBRATE, DANCES, hypot2, topSpeed, type GameState } from '@efb/sim'
 import { useEffect, useState } from 'react'
 import type { GameRunner } from '../game/runner'
+import { input } from '../input/InputManager'
 
 export const DEV = import.meta.env.DEV || new URLSearchParams(location.search).has('dev')
 
@@ -132,6 +133,90 @@ export function ReplayOverlay({ runner }: { runner: GameRunner }) {
         REPLAY<span className="replay-title">{runner.replayTitle}</span>
       </div>
       <div className="replay-skip">Tap, click or Enter to skip</div>
+    </div>
+  )
+}
+
+/**
+ * D119: the celebration. The hero (a human) picks one of four dances in 5 s (tap, click, or keys 1–4);
+ * once the dance is on, a human teammate can join in (1 or J), and the hero can skip it (Space / tap).
+ */
+export function CelebrationOverlay({ runner }: { runner: GameRunner }) {
+  useTicker(12)
+  const s = runner.state
+  const c = runner.replaying ? null : s.celebration
+  const me = s.humanId >= 0 ? s.players[s.humanId] : undefined
+  const hero = !!c && !!me && me.id === c.star
+  const picking = !!c && c.dance < 0 && hero
+  const canJoin = !!c && c.dance >= 0 && !!me && me.onField && me.team === c.team && !hero && !c.crew.some((m) => m.id === me.id)
+  const canSkip = !!c && c.dance >= 0 && (hero || !s.players[c.star]?.human) && c.t >= CELEBRATE.skipAfter
+  useEffect(() => {
+    if (!picking && !canJoin) return
+    const key = (e: KeyboardEvent) => {
+      const n = e.code.startsWith('Digit') || e.code.startsWith('Numpad') ? Number(e.code.slice(-1)) : 0
+      if (picking && n >= 1 && n <= 4) input.pickDance(n)
+      else if (canJoin && (n === 1 || e.code === 'KeyJ')) input.pickDance(1)
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [picking, canJoin])
+  if (!c) return null
+  const star = s.players[c.star]
+  const title = c.kind === 'td' ? 'Touchdown' : 'Interception'
+  const tap = (fn: () => void) => (e: { preventDefault: () => void; stopPropagation: () => void }) => {
+    e.preventDefault()
+    e.stopPropagation()
+    fn()
+  }
+  if (picking) {
+    return (
+      <div className="celebrate celebrate-pick">
+        <div className="celebrate-head">
+          <span className="celebrate-kind">{title}!</span> Pick your celebration
+          <span className="celebrate-clock">{Math.max(0, Math.ceil(c.wait))}</span>
+        </div>
+        <div className="celebrate-choices">
+          {c.choices.map((d, i) => (
+            <button key={d} className="celebrate-choice" onPointerDown={tap(() => input.pickDance(i + 1))}>
+              <span className="celebrate-key">{i + 1}</span>
+              {DANCES[d]}
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  }
+  if (c.dance < 0) return null
+  return (
+    <div className="celebrate celebrate-on">
+      <div className="celebrate-banner">
+        <span className="celebrate-kind">{title}</span>
+        <span className="celebrate-who">
+          #{star?.num} {star?.name ?? ''}
+        </span>
+        <span className="celebrate-dance">{DANCES[c.dance]}</span>
+      </div>
+      <div className="celebrate-actions">
+        {canJoin && (
+          <button className="celebrate-btn" onPointerDown={tap(() => input.pickDance(1))}>
+            Join the dance <span className="celebrate-key">J</span>
+          </button>
+        )}
+        {canSkip && (
+          <button
+            className="celebrate-btn ghost"
+            onPointerDown={tap(() => {
+              input.press('hike')
+              input.release('hike')
+            })}
+          >
+            Skip <span className="celebrate-key">Space</span>
+          </button>
+        )}
+      </div>
     </div>
   )
 }

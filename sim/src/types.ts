@@ -52,6 +52,8 @@ export interface PlayerInput {
   freeLook?: boolean
   /** Played on a touch screen (D102): a punt returner's hands reach further (see PUNT_TOUCH_REACH). */
   touch?: boolean
+  /** Celebration (D119): 1..4 picks that dance (the hero), or joins in (a teammate). 0 = none. */
+  dance?: number
 }
 
 export function neutralInput(lookYaw = 0): PlayerInput {
@@ -530,4 +532,27 @@ export interface GameState {
   pausesLeft?: Record<number, number>
   /** Online (D92): seats the computer is playing for (dropped, or nothing heard for a few seconds). */
   away?: { seat: number; name: string }[]
+  /** After a touchdown or an interception (D119): the hero's dance, while the dead ball waits. */
+  celebration?: Celebration | null
+}
+
+/** A celebration (game/celebrate.ts, D119). */
+export interface Celebration {
+  /** The player who scored or intercepted. */
+  star: number
+  team: TeamId
+  kind: 'td' | 'int'
+  /** The four dances offered (ids into DANCES). */
+  choices: number[]
+  /** Seconds left to pick (a human), or until the computer picks. */
+  wait: number
+  /** The dance (an id into DANCES), −1 until picked. */
+  dance: number
+  /** Seconds since the dance began. */
+  t: number
+  /** Teammates joining: their spot around the hero, how long before they set off (s), and when they
+   *  started dancing (seconds into the dance, −1 not yet: still jogging over). */
+  crew: { id: number; slot: number; delay: number; at: number }[]
+  /** Its own dice (seeded from the game's without advancing them, so seeded games play the same). */
+  rng: RngState
 }

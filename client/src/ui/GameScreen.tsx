@@ -1,7 +1,7 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
 import { useFoldState } from '../device/foldable'
-import { attackDir, callingSide, devRecall, submitCall, canCallForBall, PERIOD_BREAK, crowdPressure, jamTarget, newGame, PLAY_BY_ID, tagOf, leaders, statLine, viewHuman, type GameEvent, type GameState, type Player } from '@efb/sim'
+import { attackDir, callingSide, devRecall, startCelebration, submitCall, canCallForBall, PERIOD_BREAK, crowdPressure, jamTarget, newGame, PLAY_BY_ID, tagOf, leaders, statLine, viewHuman, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
@@ -10,7 +10,7 @@ import { Scene } from '../render/Scene'
 import { paintTeams, TEAM_COLORS, textOn } from '../render/teamColors'
 import { logoUrl } from '../render/logos'
 import { codeLabel, getSettings, useTouch, updateSettings, useSettings } from '../settings'
-import { BallIndicator, DevOverlay, ReplayOverlay, StaminaBar, useTicker } from './Hud'
+import { BallIndicator, CelebrationOverlay, DevOverlay, ReplayOverlay, StaminaBar, useTicker } from './Hud'
 import { loadCustom } from './CharacterCreator'
 import { PlayCall } from './PlayCall'
 import { Radar } from './Radar'
@@ -356,7 +356,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   useEffect(() => {
     runner.getInput = () => input.sample()
     // Dev builds and ?dev=1: expose the runner for debugging and the Playwright checks.
-    if (import.meta.env.DEV || new URLSearchParams(location.search).has('dev')) Object.assign(window as unknown as Record<string, unknown>, { __runner: runner, __input: input, __recall: () => devRecall(runner.state), __call: (side: 'offense' | 'defense', id: string) => submitCall(runner.state, side, id) })
+    if (import.meta.env.DEV || new URLSearchParams(location.search).has('dev')) Object.assign(window as unknown as Record<string, unknown>, { __runner: runner, __input: input, __recall: () => devRecall(runner.state), __call: (side: 'offense' | 'defense', id: string) => submitCall(runner.state, side, id), __celebrate: (id: number) => startCelebration(runner.state, id, 'td') })
   }, [runner])
 
   useEffect(() => {
@@ -509,7 +509,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   const mine = viewer ? s.players.find((p) => p.human && p.seat === viewer.seat && p.unit === (viewer.team === off ? 'O' : 'D')) : undefined
 
   return (
-    <div className={"play" + (runner.replaying ? " replaying" : "")}>
+    <div className={"play" + (runner.replaying ? " replaying" : "") + ((runner.state.celebration?.dance ?? -1) >= 0 ? " celebrating" : "")}>
       <Scene runner={runner} onCanvas={setCanvas} />
       {me && <div className="crosshair" />}
       <div className="scorebug">
@@ -602,6 +602,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
       {held.slot > 0 && <div className="callout small">{held.lob ? 'Lob' : 'Bullet'} to {held.slot}</div>}
       <StaminaBar runner={runner} />
       <BallIndicator runner={runner} touch={touch} />
+      <CelebrationOverlay runner={runner} />
       <ReplayOverlay runner={runner} />
       <DevOverlay runner={runner} showFps={settings.showFps} />
       {!touch && wantLock && !locked && (

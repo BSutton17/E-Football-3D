@@ -413,7 +413,7 @@ export class Room {
 /** One-shot buttons: true for a single tick. */
 const NO_EDGES: Partial<PlayerInput> = {
   action: false, jump: false, dive: false, juke: 0, spin: 0, stiffArm: false, hike: false, hardCount: false,
-  passTarget: 0, passLob: false, keepIn: 0, click: false, dblClick: false,
+  passTarget: 0, passLob: false, keepIn: 0, click: false, dblClick: false, dance: 0,
 }
 
 function mergeEdges(a: PlayerInput, b: PlayerInput): PlayerInput {
@@ -459,6 +459,7 @@ export function sanitize(i: Partial<PlayerInput>): PlayerInput {
     power: num(i.power, 0.05, 1, 0.8),
     freeLook: !!i.freeLook,
     touch: !!i.touch,
+    dance: Math.round(num(i.dance, 0, 4)),
   }
 }
 
