@@ -3,13 +3,27 @@
 // screen, the coach's pick first; "All plays" opens the whole book. Everyone else gets the coach's call.
 import {
   DEF_BY_ID, DEF_CALLS, FORMATIONS, FRONT_NAME, PLAYBOOK, PLAY_BY_ID, attackDir, defKind, defenseArt, offenseArt, submitCall, callingSide,
-  type GameState, type PlayArt,
+  defenseReason, driveLog, offenseReason, type GameState, type PlayArt,
 } from '@efb/sim'
 import { useEffect, useMemo, useState } from 'react'
 import { PlayArtSvg } from './PlayArt'
 
 const KIND_LABEL: Record<string, string> = { run: 'RUN', pass: 'PASS', pa: 'PLAY ACTION', screen: 'SCREEN' }
 type Filter = 'all' | 'run' | 'pass' | 'screen' | 'motion' | 'core'
+
+// D130: browse the book by formation (offense) or front (defense), in book order, with counts.
+const OFF_FORMS = (() => {
+  const n = new Map<string, number>()
+  for (const p of PLAYBOOK) if (p.id !== 'kneel') n.set(p.formation, (n.get(p.formation) ?? 0) + 1)
+  return [...n].map(([id, count]) => ({ id, count, name: FORMATIONS[id]?.name ?? id })).sort((a, b) => a.name.localeCompare(b.name))
+})()
+const DEF_FRONTS = (() => {
+  const n = new Map<string, number>()
+  for (const d of DEF_CALLS) n.set(d.front, (n.get(d.front) ?? 0) + 1)
+  return [...n].map(([id, count]) => ({ id, count, name: FRONT_NAME[id as keyof typeof FRONT_NAME] ?? id }))
+})()
+const BOOK_N = PLAYBOOK.filter((p) => p.id !== 'kneel').length
+const RESULT: Record<string, string> = { incomplete: 'inc', td: 'TD', sack: 'sack', int: 'INT', flag: 'flag' }
 
 interface CardInfo {
   id: string
@@ -44,6 +58,7 @@ export function PlayCall({ state, onDone, submit }: { state: GameState; onDone: 
   const [flip, setFlip] = useState<1 | -1>(1)
   const [browse, setBrowse] = useState(false)
   const [filter, setFilter] = useState<Filter>('all')
+  const [form, setForm] = useState('')
   const coach = state.nextCall
   const offDir = attackDir(state, state.sit.possession)
   // The coach's preferred side for this snap; Flip turns every card over.
@@ -61,13 +76,14 @@ export function PlayCall({ state, onDone, submit }: { state: GameState; onDone: 
   )
   const all = useMemo((): CardInfo[] => {
     if (!browse) return []
-    if (side === 'defense') return DEF_CALLS.map((d) => defCard(d.id)).filter((c): c is CardInfo => !!c)
+    if (side === 'defense') return DEF_CALLS.filter((d) => !form || d.front === form).map((d) => defCard(d.id)).filter((c): c is CardInfo => !!c)
     return PLAYBOOK.filter((p) =>
-      filter === 'all' ? true : filter === 'motion' ? !!p.motion : filter === 'core' ? p.source !== 'efb2' : filter === 'pass' ? p.kind === 'pass' || p.kind === 'pa' : p.kind === filter,
+      p.id !== 'kneel' && (!form || p.formation === form) &&
+      (filter === 'all' ? true : filter === 'motion' ? !!p.motion : filter === 'core' ? p.source !== 'efb2' : filter === 'pass' ? p.kind === 'pass' || p.kind === 'pa' : p.kind === filter),
     )
       .map((p) => offCard(p.id, mirror))
       .filter((c): c is CardInfo => !!c)
-  }, [browse, filter, side, mirror])
+  }, [browse, filter, form, side, mirror])
 
   // Keys too (D44): 1–3 call a suggested play, Enter takes the coach's pick.
   useEffect(() => {
@@ -91,6 +107,9 @@ export function PlayCall({ state, onDone, submit }: { state: GameState; onDone: 
     if (send(side, id, mirror)) onDone()
   }
   const coachId = side === 'offense' ? coach?.offense : coach?.defense
+  // D130: why the coach likes his pick, and the drive so far.
+  const why = coachId ? (side === 'offense' ? offenseReason(state, coachId) : defenseReason(state, coachId)) : ''
+  const drive = driveLog(state).slice(-5)
 
   const card = (c: CardInfo, big: boolean) => (
     // A div, not a <button> (D98): iPhone Safari left a flex <button>'s children at their content width,
@@ -118,13 +137,34 @@ export function PlayCall({ state, onDone, submit }: { state: GameState; onDone: 
           <span className="pc-sit">{situation}</span>
           <span className="pc-timer">{Math.max(0, Math.ceil(state.timer))}s</span>
         </div>
-        {browse && side === 'offense' && (
+        {!browse && (why || drive.length > 0) && (
+          <div className="pc-info">
+            {why && <span className="pc-why"><b>Coach:</b> {why}</span>}
+            {drive.length > 0 && (
+              <span className="pc-drive" title={side === 'offense' ? 'This drive' : 'Their drive'}>
+                <i>{side === 'offense' ? 'Drive' : 'Their drive'}</i>
+                {drive.map((e, k) => (
+                  <span key={k} className={'pc-dp' + (e.success ? ' ok' : e.gain < 0 || e.result === 'int' ? ' bad' : '')}>
+                    {PLAY_BY_ID[e.off]?.name ?? e.off} {RESULT[e.result] ?? (e.gain >= 0 ? `+${e.gain}` : `${e.gain}`)}
+                  </span>
+                ))}
+              </span>
+            )}
+          </div>
+        )}
+        {browse && (
           <div className="pc-tools">
-            {(['all', 'run', 'pass', 'screen', 'motion', 'core'] as const).map((f) => (
+            {side === 'offense' && (['all', 'run', 'pass', 'screen', 'motion', 'core'] as const).map((f) => (
               <button key={f} className={'tab' + (filter === f ? ' on' : '')} onClick={() => setFilter(f)}>
-                {f === 'all' ? `All (${PLAYBOOK.length})` : f === 'run' ? 'Runs' : f === 'pass' ? 'Passes' : f === 'screen' ? 'Screens' : f === 'motion' ? 'Motion' : 'Core book'}
+                {f === 'all' ? `All (${BOOK_N})` : f === 'run' ? 'Runs' : f === 'pass' ? 'Passes' : f === 'screen' ? 'Screens' : f === 'motion' ? 'Motion' : 'Core book'}
               </button>
             ))}
+            <select className="pc-form-pick" value={form} onChange={(e) => setForm(e.target.value)} aria-label={side === 'offense' ? 'Formation' : 'Front'}>
+              <option value="">{side === 'offense' ? 'Every formation' : 'Every front'}</option>
+              {(side === 'offense' ? OFF_FORMS : DEF_FRONTS).map((f) => (
+                <option key={f.id} value={f.id}>{f.name} ({f.count})</option>
+              ))}
+            </select>
           </div>
         )}
         {browse ? <div className="pc-grid">{all.map((c) => card(c, false))}</div> : <div className="pc-three">{suggested.map((c) => card(c, true))}</div>}
@@ -135,7 +175,7 @@ export function PlayCall({ state, onDone, submit }: { state: GameState; onDone: 
             </button>
           )}
           <button className="btn small" onClick={() => setBrowse(!browse)}>
-            {browse ? 'Back to suggestions' : side === 'offense' ? `All plays (${PLAYBOOK.length})` : `All defenses (${DEF_CALLS.length})`}
+            {browse ? 'Back to suggestions' : side === 'offense' ? `All plays (${BOOK_N})` : `All defenses (${DEF_CALLS.length})`}
           </button>
         </div>
       </div>

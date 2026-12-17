@@ -11,6 +11,47 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: Better play calling (D130)
+
+**Built:**
+- A log of every scrimmage play (`callLog`) with drives.
+- The computer offense leans toward whatever's working (±0.12 on the pass rate).
+- Play action comes up more after the runs have worked.
+- The coach avoids showing the same formation snap after snap.
+- The computer defense counters the other offense's run/pass mix so far (never its call), and doesn't
+  repeat its own last call.
+- On the call screen:
+  - a "Coach:" line saying why the pick fits;
+  - the drive so far as colored chips (the opponent's drive when calling the defense);
+  - browsing the book by formation (by front for the defense).
+
+**Checked:**
+- typecheck: clean.
+- vitest: 67 files, 317 tests pass. The new `sim/test/playcalling-d130.test.ts` (7 tests) checks:
+  - the log and its drive boundaries over a whole computer game;
+  - the lean and its cap;
+  - more play action after good runs;
+  - formation repeats down by more than 40%;
+  - a defense against a run-heavy offense shows fewer light boxes and more heavy fronts, and against a
+    pass-heavy one more light boxes and more coverage;
+  - reasons for every suggested call;
+  - "sticks" in the reason on 3rd & 7;
+  - the drive seen from the call screen.
+  The D106 situational tests still pass.
+- build: OK.
+- Browser, screenshots looked at:
+  - the QB's call screen on desktop and phone after two plays (`scripts/drive-d130.mjs`): the coach line
+    and the drive chips ("Inside Zone +2", "Power O +11" in green);
+  - the formation picker in "All plays" (Gun Bunch, 17 plays);
+  - the Mike's defensive call screen on desktop (`scripts/drive-d130-def.mjs`): "Their drive" with the
+    opponent's plays.
+- One fix after the first look: on 3rd & 21 the line read "room to work past the sticks" for a play with
+  no route that deep. It now names the deepest route.
+
+**Not checked:**
+- whether the lean makes the computer noticeably better over many games (not measured);
+- the defensive call screen on a phone.
+
 ## 2026-12-17: Play clock (D129)
 
 **Built:**

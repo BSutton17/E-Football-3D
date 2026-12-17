@@ -3998,3 +3998,33 @@ reference videos (`docs/Dances/*.mp4`) and said the engines could be redone. So:
   - running the play clock during the full 30 s call screen: the QB would then have almost no time
     after calling.
 
+## D130 — Better play calling: coaches that watch the game, reasons, the drive, browse by formation (2026-12-17)
+
+- **Choice.** Every scrimmage play is logged in `s.callLog`: the calls, down and distance, the gain, the
+  result, success, and the drive it belongs to. A play counts as a success at 40% of the distance on 1st
+  down, 60% on 2nd, and all of it on 3rd or 4th.
+- **The computer coaches** (`sim/src/ai/coach.ts`) use the log:
+  - **What's working.** The offense's run/pass mix leans toward whichever is succeeding. Success rates
+    are shrunk toward 45% with 4 plays of prior, and the lean is capped at ±0.12. It's off late in a close
+    game and at the goal line, where the situation decides.
+  - **Play action.** Weight ×1.8 once the last few runs average 4.5+ yards.
+  - **No same look.** The formation called last play is ×0.6, or ×0.3 when it was called twice running.
+  - **The defense** plays against the other offense's run/pass mix so far (shrunk toward 55%), and
+    against its average yards per carry. It never sees the call it's about to run.
+    - A pass-heavy offense sees more deep and light-box calls.
+    - A run-heavy one sees heavier fronts and more blitzes.
+    - The defense's previous call is ×0.5.
+- **The call screen** (`client/src/ui/PlayCall.tsx`) gets:
+  - a coach line: why the coach's pick fits (`offenseReason`/`defenseReason`, e.g. "3rd & 6: 2 routes
+    past the sticks", "Play action: your runs average 5.2 yards today, they'll bite", "They've run 70%
+    today: a heavy front");
+  - the drive so far (or the opponent's drive, on defense), as chips: green for a successful play, red
+    for a loss or an interception;
+  - in "All plays", a formation picker (the front, for the defense), with counts, alongside the existing
+    run/pass filters.
+- **Rejected:**
+  - letting the defense see the offense's call: E-Football-Two's lesson 1;
+  - a learning model (e.g. a bandit over plays): opaque, and hard to test and tune; the shrunk success
+    rates do the same job readably;
+  - a formation tab row: there are 20+ formations, too many for a phone; a picker fits.
+

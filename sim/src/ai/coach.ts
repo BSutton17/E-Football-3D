@@ -3,7 +3,7 @@
 // offense's call (E-Football-Two lesson 1).
 import { FIELD } from '../constants'
 import { random, type RngState } from '../rng'
-import type { GameState, PlayCall } from '../types'
+import type { CallLogEntry, GameState, PlayCall, TeamId } from '../types'
 import { DEF_BY_ID, DEF_CALLS, ZONES, defKind, type DefCall } from '../plays/defense'
 import { PLAYBOOK, PLAY_BY_ID, type OffPlay } from '../plays/playbook'
 
@@ -20,6 +20,66 @@ function weighted<T>(rng: RngState, items: [T, number][]): T {
 /** Recently called plays, per team, so the coach doesn't run the same thing four times in a row. */
 function memory(s: GameState): string[][] {
   return s.recentCalls
+}
+
+// ── What the game has shown so far (D130) ─────────────────────────────────────────────────────────
+// The coaches watch the game: the offense leans toward what's working for it, play action comes after
+// the runs have been working, and the defense plays against the other offense's habits (its run/pass
+// mix so far, never the call it's about to run).
+
+/** One team's offensive plays this game. */
+export function teamLog(s: GameState, team: TeamId): CallLogEntry[] {
+  return (s.callLog ?? []).filter((e) => e.team === team)
+}
+
+/** The current drive's plays (the offense with the ball now), oldest first. */
+export function driveLog(s: GameState): CallLogEntry[] {
+  const log = s.callLog ?? []
+  const last = log[log.length - 1]
+  if (!last || last.ends || last.team !== s.sit.possession) return []
+  return log.filter((e) => e.drive === last.drive)
+}
+
+const isPassId = (id: string) => (PLAY_BY_ID[id]?.kind ?? 'run') !== 'run'
+
+/** A team's tendencies and success so far, shrunk toward a league-average prior so 2 plays don't swing it. */
+export function tendencies(s: GameState, team: TeamId) {
+  const log = teamLog(s, team)
+  const runs = log.filter((e) => !isPassId(e.off))
+  const passes = log.filter((e) => isPassId(e.off))
+  const PRIOR = 4
+  const sr = (l: CallLogEntry[]) => (l.filter((e) => e.success).length + 0.45 * PRIOR) / (l.length + PRIOR)
+  const avg = (l: CallLogEntry[]) => (l.length ? l.reduce((a, e) => a + e.gain, 0) / l.length : 0)
+  return {
+    n: log.length,
+    runs: runs.length,
+    passes: passes.length,
+    /** Share of passes called, shrunk toward 55% (6 plays of prior). */
+    passShare: (passes.length + 0.55 * 6) / (log.length + 6),
+    runSR: sr(runs),
+    passSR: sr(passes),
+    ypc: avg(runs),
+    ypa: avg(passes),
+    /** The last few runs (this game) went well: the time for play action. */
+    runsWorking: runs.length >= 3 && runs.slice(-4).reduce((a, e) => a + e.gain, 0) / Math.min(4, runs.length) >= 4.5,
+  }
+}
+
+/** How far the offense leans from its situational run/pass mix toward what's working (±0.12). */
+export const ADAPT_MAX = 0.12
+export function adaptShift(s: GameState): number {
+  const t = tendencies(s, s.sit.possession)
+  if (t.n < 4) return 0
+  return Math.max(-ADAPT_MAX, Math.min(ADAPT_MAX, (t.passSR - t.runSR) * 0.6))
+}
+
+/** The pass rate with this game's lean added, except where the situation decides it outright. */
+export function gamePassRate(s: GameState): number {
+  const base = passRate(s)
+  const { quarter, clock, score, possession, yardLine, distance } = s.sit
+  const late = quarter >= 4 && clock < 150 && score[possession] !== score[1 - possession]
+  if (late || (yardLine >= 98 && distance <= 2)) return base
+  return Math.max(0.08, Math.min(0.95, base + adaptShift(s)))
 }
 
 /** How likely the coach is to pass in this situation (0..1). */
@@ -170,6 +230,8 @@ function offenseWeights(s: GameState, pass: boolean): [OffPlay, number][] {
   const short = distance <= 2
   const toGoal = 100 - yardLine
   const candidates: [OffPlay, number][] = []
+  const lastForms = mem.slice(-2).reverse().map((id) => PLAY_BY_ID[id]?.formation)
+  const runsWorking = tendencies(s, s.sit.possession).runsWorking
   for (const play of PLAYBOOK) {
     const isPass = play.kind !== 'run'
     if (isPass !== pass) continue
@@ -198,6 +260,10 @@ function offenseWeights(s: GameState, pass: boolean): [OffPlay, number][] {
     // (D114: 15 of them now, so only a little.)
     if (play.motion) w *= 1.15
     if (mem.includes(play.id)) w *= 0.25
+    // D130: not the same look snap after snap. The last formation is less likely, twice running less so.
+    if (lastForms[0] === play.formation) w *= lastForms[1] === play.formation ? 0.3 : 0.6
+    // Play action once the runs have been working (the defense is biting on the fake).
+    if (play.kind === 'pa' && runsWorking) w *= 1.8
     candidates.push([play, w])
   }
   return candidates
@@ -219,7 +285,7 @@ function humanReceiverOnOffense(s: GameState): boolean {
  * outside the red zone (user request: a receiver who never sees the ball has nothing to play).
  */
 export function receiverPassRate(s: GameState): number {
-  const base = passRate(s)
+  const base = gamePassRate(s)
   if (!humanReceiverOnOffense(s)) return base
   if (s.sit.yardLine < 80) {
     const mem = memory(s)[s.sit.possession]
@@ -352,7 +418,35 @@ function defenseWeights(s: GameState): Record<string, number> {
   if (s.players.some((p) => p.human && p.team !== s.sit.possession && p.pos === 'CB')) {
     for (const d of DEF_CALLS) if (d.tags.includes('man') && (w[d.id] ?? 0) > 0) w[d.id] *= MAN_FOR_HUMAN_CB
   }
+  // D130: play against the other offense's habits so far (its mix, never this call), and don't show the
+  // same defense twice running.
+  const t = tendencies(s, s.sit.possession)
+  const lean = t.n >= 3 ? t.passShare - 0.55 : 0
+  const lastDef = teamLog(s, s.sit.possession).slice(-1)[0]?.def
+  for (const d of DEF_CALLS) {
+    if (!w[d.id]) continue
+    w[d.id] *= counterFactor(d, lean, t.n >= 3 && t.ypc >= 5)
+    if (d.id === lastDef) w[d.id] *= 0.5
+  }
   return w
+}
+
+/** How a defense fits against an offense that leans to the pass (lean > 0) or the run (lean < 0). */
+export function counterFactor(d: DefCall, lean: number, runsHurt = false): number {
+  const sh = defShape(d)
+  let f = 1
+  if (lean > 0) {
+    if (sh.deep >= 2 || sh.light) f *= 1 + 2.5 * lean
+    if (sh.heavy && !sh.blitz) f *= Math.max(0.3, 1 - 1.5 * lean)
+  } else if (lean < 0) {
+    const l = -lean
+    if (sh.heavy) f *= 1 + 3 * l
+    if (sh.blitz) f *= 1 + 1.5 * l
+    if (sh.light) f *= Math.max(0.3, 1 - 2 * l)
+    if (sh.deep >= 3) f *= Math.max(0.3, 1 - 1.5 * l)
+  }
+  if (runsHurt && sh.heavy) f *= 1.3
+  return f
 }
 
 /** How much more often the computer calls man when a human plays corner (D94). */
@@ -399,4 +493,67 @@ export function fourthDown(s: GameState): FourthDown {
   if (fgDist <= 52) return 'fg'
   if (yardLine >= 60) return distance <= 3 ? 'go' : 'punt'
   return 'punt'
+}
+
+// ── Why the coach likes a call (D130, shown on the call screen) ─────────────────────────────────────
+
+const ORD = ['1st', '2nd', '3rd', '4th']
+
+/** One short line: why this offensive call fits now. */
+export function offenseReason(s: GameState, id: string): string {
+  const p = PLAY_BY_ID[id]
+  if (!p) return ''
+  if (id === 'kneel') return 'Victory formation: run out the clock'
+  const st = situation(s)
+  const dd = `${ORD[st.down - 1] ?? `${st.down}th`} & ${st.goal || st.need >= st.toGoal ? 'Goal' : st.need}`
+  const { quarter, clock, score, possession } = s.sit
+  const margin = score[possession] - score[1 - possession]
+  const late = quarter >= 4 && clock < 150
+  const t = tendencies(s, possession)
+  const run = p.kind === 'run'
+  if (late && margin < 0 && !run) return `Behind late: throw it, and get out of bounds after the catch`
+  if (late && margin > 0 && run) return `Ahead late: keep it on the ground and the clock running`
+  if (st.goal && run) return `${dd}: a downhill run behind a big front`
+  if (p.kind === 'pa' && t.runsWorking) return `Play action: your runs average ${t.ypc.toFixed(1)} yards today, they'll bite`
+  if (st.short && st.money && run) return `${dd}: a run straight at them to move the chains`
+  if (!run && p.kind !== 'screen') {
+    const { primary, depths } = routeDepths(p)
+    const past = depths.filter((d) => d >= st.need - 0.5 && d <= st.toGoal + 10).length
+    if (st.money && primary >= st.need - 0.5) return `${dd}: the first read is past the sticks (${Math.round(primary)} yards)`
+    if (st.money && past) return `${dd}: ${past} route${past > 1 ? 's' : ''} past the sticks`
+    if (st.money && depths.length) return `${dd}: nothing reaches the sticks; take the ${Math.round(Math.max(...depths))}-yard shot and see`
+  }
+  if (p.kind === 'screen') return st.long ? `${dd}: a screen to slow the pass rush down` : 'Screen: let the rush come, then the blockers lead'
+  if (run && p.run?.scheme === 'draw' && st.long) return `${dd}: a draw while they play the pass`
+  const shift = adaptShift(s)
+  if (shift >= 0.06 && !run) return `Your passing is working today (${Math.round(t.passSR * 100)}% successful)`
+  if (shift <= -0.06 && run) return `Your running is working today (${t.ypc.toFixed(1)} a carry)`
+  if (st.long && !run) {
+    const { primary } = routeDepths(p)
+    return primary >= st.need ? `${dd}: the first read gets it all back (${Math.round(primary)} yards)` : `${dd}: chip away at it, get back on schedule`
+  }
+  if (st.short && run) return `${dd}: a short-yardage run`
+  return run ? `${dd}: stay balanced on the ground` : `${dd}: an on-schedule throw`
+}
+
+/** One short line: why this defensive call fits now. */
+export function defenseReason(s: GameState, id: string): string {
+  const d = DEF_BY_ID[id]
+  if (!d) return ''
+  const st = situation(s)
+  const sh = defShape(d)
+  const dd = `${ORD[st.down - 1] ?? `${st.down}th`} & ${st.goal || st.need >= st.toGoal ? 'Goal' : st.need}`
+  const { quarter, clock, score, possession } = s.sit
+  const lead = score[1 - possession] - score[possession]
+  const t = tendencies(s, possession)
+  const lean = t.n >= 3 ? t.passShare - 0.55 : 0
+  if (quarter >= 4 && clock < 150 && lead > 0 && sh.deep >= 2) return 'Protect the lead: keep everything in front'
+  if (st.goal) return `${dd}: no deep field to protect, ${sh.man ? 'tight man' : 'pack the box'}`
+  if (st.short && st.money && (sh.heavy || sh.blitz || sh.man)) return `${dd}: load up against the run and the quick throw`
+  if (st.long && st.money && sh.deep >= 2) return `${dd}: keep everything in front of the sticks`
+  if (lean >= 0.1 && (sh.deep >= 2 || sh.light)) return `They've thrown ${Math.round((t.passes / t.n) * 100)}% today: extra coverage`
+  if (lean <= -0.1 && (sh.heavy || sh.blitz)) return `They've run ${Math.round((t.runs / t.n) * 100)}% today: a heavy front`
+  if (sh.blitz) return `${dd}: bring pressure before the routes develop`
+  if (sh.man) return `${dd}: tight coverage on every receiver`
+  return `${dd}: a sound zone for the situation`
 }

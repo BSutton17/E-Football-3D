@@ -683,6 +683,8 @@ export function finishPlay(s: GameState): void {
     if (play.tackler !== undefined && play.tackler >= 0) pstat(s, play.tackler).tackles++
   }
 
+  if (play.special !== 'two') logCall(s, play, gain)
+
   // Accepted penalties replace the play's result (scores and turnovers included).
   if (play.special !== 'two' && enforceAfterPlay(s, gain)) {
     s.clockRuns = false
@@ -847,7 +849,24 @@ function oobStopsClock(s: GameState): boolean {
 }
 
 /** Runoff, the two-minute warning, timeouts, quarter ends, halftime, overtime and the final whistle. */
+/** D130: log the scrimmage play for the coaches and the call screen (before the down changes). */
+function logCall(s: GameState, play: NonNullable<GameState['play']>, gain: number): void {
+  if (play.call.offense === 'kneel') return
+  const log = (s.callLog ??= [])
+  const prev = log[log.length - 1]
+  const team = s.sit.possession
+  const drive = prev && prev.team === team && !prev.ends ? prev.drive : (prev?.drive ?? 0) + 1
+  const { down, distance } = s.sit
+  const td = play.result === 'td' && !play.turnover
+  const result = play.turnover ? 'int' : play.flags.length ? 'flag' : play.result
+  const need = down === 1 ? 0.4 * distance : down === 2 ? 0.6 * distance : distance
+  log.push({ team, drive, off: play.call.offense, def: play.call.defense, down, dist: distance, yl: s.sit.yardLine, gain, result, success: td || (!play.turnover && gain >= need) })
+  if (log.length > 200) log.shift()
+}
+
 function endOfPlayClock(s: GameState): void {
+  // D130: the drive ends when the ball changes hands or someone scores.
+  const last = s.callLog?.[s.callLog.length - 1]
   const tos = s.timeouts[0] + s.timeouts[1]
   const warned = s.twoMinWarned
   const play = s.play
@@ -857,6 +876,7 @@ function endOfPlayClock(s: GameState): void {
     !!s.periodBreak || !!play?.flags.length || (!!play?.special && play.special !== 'two')
   s.pcAdmin = false
   resetPlayClock(s, admin)
+  if (last && !last.ends && (s.sit.possession !== last.team || !!s.pending)) last.ends = true
 }
 
 function wrapUpClock(s: GameState): void {

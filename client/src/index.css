@@ -196,6 +196,15 @@ button { font: inherit; color: inherit; }
 .pc-sit { opacity: 0.85; }
 .pc-timer { margin-left: auto; font-weight: 800; color: var(--accent); }
 .pc-tools { display: flex; gap: 6px; padding: 0 16px 8px; flex-wrap: wrap; }
+.pc-form-pick { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 6px;
+  padding: 4px 8px; font: inherit; font-size: 13px; }
+.pc-form-pick option { color: #111; }
+.pc-info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 0 16px 6px; font-size: 13px; }
+.pc-why { opacity: 0.95; } .pc-why b { color: var(--accent); }
+.pc-drive { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-left: auto; }
+.pc-drive i { font-style: normal; opacity: 0.6; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+.pc-dp { background: rgba(255,255,255,0.1); border-radius: 4px; padding: 1px 6px; font-size: 12px; white-space: nowrap; }
+.pc-dp.ok { background: rgba(80,180,90,0.35); } .pc-dp.bad { background: rgba(220,70,70,0.35); }
 /* Three suggestions fill the screen and never scroll (E-Football-Two PlayPicker). */
 .pc-three { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 4px 14px; }
 .pc-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); grid-auto-rows: 200px;
@@ -211,7 +220,7 @@ button { font: inherit; color: inherit; }
 .pcard-art .play-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* A floor under the three cards' art from the screen height (D94): iPhone Safari can resolve
    "flex: 1" inside a grid cell inside an auto-height panel to nothing, which left only the names. */
-.pc-three .pcard-art { min-height: calc(100vh - 300px); min-height: calc(100dvh - 300px); }
+.pc-three .pcard-art { min-height: calc(100vh - 322px); min-height: calc(100dvh - 322px); }
 .pcard-coach { position: absolute; top: 6px; left: 6px; background: var(--accent); color: #111; font-size: 10px; font-weight: 900;
   letter-spacing: 1px; padding: 2px 6px; border-radius: 4px; }
 .pcard-text { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px 8px; background: rgba(0,0,0,0.35); }
@@ -226,8 +235,9 @@ button { font: inherit; color: inherit; }
 @media (max-height: 430px) {
   .playcall-wrap { padding: 4px max(6px, env(safe-area-inset-right)) 4px max(6px, env(safe-area-inset-left)); }
   .pc-head { padding: 4px 10px 2px; } .pc-head h2 { font-size: 15px; }
+  .pc-info { padding: 0 10px 3px; font-size: 11px; gap: 3px 10px; } .pc-dp { font-size: 10px; } .pc-drive i { display: none; }
   .pc-three { gap: 6px; padding: 2px 8px; }
-  .pc-three .pcard-art { min-height: calc(100vh - 160px); min-height: calc(100dvh - 160px); }
+  .pc-three .pcard-art { min-height: calc(100vh - 180px); min-height: calc(100dvh - 180px); }
   .pcard-text { padding: 3px 8px 4px; } .pcard.big b { font-size: 14px; } .pc-blurb { display: none; }
   .pc-foot { padding: 4px 8px 6px; }
   .pc-grid { grid-auto-rows: 150px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }

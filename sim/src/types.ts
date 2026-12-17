@@ -275,6 +275,27 @@ export interface GameEvent {
   text: string
 }
 
+/** One scrimmage play in the game's log (D130). */
+export interface CallLogEntry {
+  /** The offense. */
+  team: TeamId
+  /** Drive number (counts up each time a drive ends). */
+  drive: number
+  off: string
+  def: string
+  down: number
+  dist: number
+  /** Offense-relative yard line at the snap. */
+  yl: number
+  gain: number
+  /** tackle, incomplete, td, sack, int, … ('flag' when a penalty decided the play). */
+  result: string
+  /** A successful play by the usual measure: 40% of the distance on 1st, 60% on 2nd, all of it on 3rd/4th. */
+  success: boolean
+  /** The drive ended on this play (score, turnover, turnover on downs, kick). */
+  ends?: boolean
+}
+
 export interface PlayCall {
   offense: string
   defense: string
@@ -495,6 +516,9 @@ export interface GameState {
   firstPossession: TeamId
   /** Each team's last few offensive calls (the coach avoids repeats). */
   recentCalls: [string[], string[]]
+  /** Every scrimmage play this game (D130): what was called and how it went. The coaches learn from it
+   *  (tendencies, what's working) and the call screen shows the drive so far. */
+  callLog?: CallLogEntry[]
   /** Dev/test switch: computer players' exceptions throw (always on in tests). */
   strict: boolean
   /** What happens at the next huddle instead of a scrimmage down: a kickoff, a free kick, or the try. */
