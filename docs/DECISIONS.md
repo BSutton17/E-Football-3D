@@ -3656,3 +3656,30 @@ lands, and the penalty enforcement. The computer QB still throws it away near a 
 (it just looks right).
 - `grounding.test.ts` became `no-grounding.test.ts`: the throw that used to be flagged (in the box, under
   pressure, nobody near it) is now just an incompletion with no flag.
+
+## D117: Coming back to the game keeps it full size (iPhone Duo)
+
+The user: "Leaving the duo when in unfolded and joining back makes the screen smaller and collapse."
+
+**Likely cause** (not reproduced; there's no Duo or Safari here): after a return from another app or the
+lock screen, iOS Safari can leave the layout viewport stale and smaller. The game's layers are
+`position: fixed; inset: 0` and `height: 100%`, and they follow it until something lays the page out
+again. The 3D canvas measures itself only on a resize.
+
+**Fix** (`client/src/device/viewport.ts`, started in `main.tsx`):
+- The real visible size, from the visual viewport, goes into `--app-w` / `--app-h`.
+- The root, the game layer and the canvas's container are sized from those variables. Before the script
+  runs they fall back to 100%.
+- When the page comes back (visible again, `pageshow`, focus, orientation change), it is measured again
+  at 0, 60, 250, 600, 1000 and 1500 ms. Each time it scrolls back to the top and sends a `resize`, so the
+  canvas re-measures as well.
+
+**Checked:**
+- A Playwright run (`scripts/drive-d117.mjs`) at the Duo, desktop and phone sizes:
+  - shrink the page to 60%, mark it hidden, restore it, mark it visible;
+  - the root, the game layer and the canvas come back to the full size (e.g. 667×440 on the Duo size);
+  - the layout looks right in the shots.
+- But Chromium recovers by itself anyway, so this shows the fix breaks nothing, **not that it fixes the
+  Safari bug.** That needs the user's phone.
+
+**Rejected:** reloading the page on return. It would lose the game.

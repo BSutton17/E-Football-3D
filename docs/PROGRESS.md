@@ -11,6 +11,26 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D117, coming back to the game keeps it full size (iPhone Duo)
+
+**What changed:**
+- The page is now sized from Safari's visual viewport (the real visible area) through CSS variables.
+- When the page comes back from another app or the lock screen, it re-measures several times over 1.5 s
+  and makes the 3D canvas re-measure too.
+- Aimed at the Duo bug where leaving and coming back while unfolded left the screen smaller and
+  collapsed. Details in D117.
+
+**How it was checked:**
+- typecheck: 0 errors.
+- vitest: 61 files, 288 tests pass (2 new for the size function).
+- build: OK.
+- `scripts/drive-d117.mjs` at the Duo, desktop and phone sizes: shrink, hide, restore, show. The root,
+  the game layer and the canvas all come back to full size. Shots looked at (paused, full screen).
+
+**Not verified:** I couldn't reproduce the bug itself (no Safari, no Duo). Chromium recovers on its own,
+so the run above only shows that nothing broke. **Please try it on the Duo.** If it still shrinks, a
+screenshot of the unfold screen's numbers, or any detail of what "collapse" looks like, would help.
+
 ## 2026-12-17: D116, a quick snap keeps the shown clock; intentional grounding removed
 
 **What changed:**
