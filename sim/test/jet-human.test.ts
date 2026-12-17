@@ -14,7 +14,9 @@ function presnapJet(seed: number, off = 'jetSweep'): GameState {
 describe('jet sweep with a human receiver (D102)', () => {
   it('he is the man in jet motion about 3 times in 4', () => {
     let mine = 0
-    const N = 40
+    // 80 seeds: a 75% coin over 40 seeds was too few (a run of bad draws after a change to kicks moved
+    // the random stream, D109).
+    const N = 80
     for (let seed = 1; seed <= N; seed++) {
       const s = presnapJet(seed, seed % 2 ? 'jetSweep' : 'jetSweepSingle')
       expect(s.play?.motion, `seed ${seed}`).toBeTruthy()

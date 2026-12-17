@@ -89,7 +89,8 @@ describe('D61: jams and shoves at the line', () => {
   it('a human receiver shoves a pressing corner off him, and the corner comes back at him', () => {
     let shoved = 0
     let answered = 0
-    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    // 24 seeds (D109): with 8, a shift in the random stream left one shove and failed the test.
+    for (let seed = 1; seed <= 24; seed++) {
       const s = atSnap(seed, 'off')
       const me = s.players[s.humanId]
       const cb = s.players.find((p) => p.onField && p.team !== s.sit.possession && p.pos === 'CB')!

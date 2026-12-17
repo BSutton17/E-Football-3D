@@ -16,7 +16,7 @@ export function rereadInterval(vision: number): number {
  * Score a running direction: how much room is there before a defender can get to the path? Higher is
  * better. Looks at points 2, 4, 7 and 11 yards out along the ray.
  */
-function laneScore(s: GameState, c: Player, yaw: number, goalDir: 1 | -1, defenders: Player[]): number {
+function laneScore(s: GameState, c: Player, yaw: number, goalDir: 1 | -1, defenders: Player[], ret = false): number {
   const sp = Math.max(3, topSpeed(c.r.speed))
   const ux = Math.sin(yaw)
   const uz = Math.cos(yaw)
@@ -33,6 +33,10 @@ function laneScore(s: GameState, c: Player, yaw: number, goalDir: 1 | -1, defend
     if (px < 0.8 || px > FIELD.WIDTH - 0.8) worst = Math.min(worst, -0.4) // sideline
   }
   const forward = uz * goalDir
+  // A kick returner (D109) with the coverage still far off: any lane with a second and a half of cushion is
+  // as good as another, so he takes the one that goes upfield instead of drifting toward the emptiest
+  // grass (which on a kick return is sideways, and costs him the yards his blockers are buying).
+  if (ret) return Math.min(worst, 1.5) + forward * 0.9
   return worst + forward * 0.55
 }
 
@@ -51,7 +55,8 @@ export function thinkCarrier(s: GameState, c: Player, dt: number, rng: RngState,
     const behind = (c.z - play.losZ) * dir < 0.5
     for (let a = -80; a <= 80; a += 10) {
       const yaw = goalYaw + (a * Math.PI) / 180
-      let sc = laneScore(s, c, yaw, dir, defenders)
+      // (Not on a punt: the gunners are on him as he catches it, and dodging is the skill there.)
+      let sc = laneScore(s, c, yaw, dir, defenders, c.team !== s.sit.possession && play.special !== 'punt')
       if (behind && aimX !== null) {
         const tx = Math.sin(yaw)
         const want = clamp((aimX - c.x) / 4, -1, 1)

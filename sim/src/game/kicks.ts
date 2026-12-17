@@ -477,7 +477,9 @@ function returner(s: GameState, p: Player): void {
   if (b.state === 'loose') {
     // Pick it up (kickoff), or leave a bouncing punt alone unless it was muffed.
     if (play.special === 'punt' && b.touchedBy < 0) return steerTo(p, b.x + 3, b.z + dir * 3, false)
-    return steerTo(p, b.x, b.z, true, 0.5)
+    // Scoop it at a run (D109: the gain was 0.5, so he crept up on a ball at the goal line at 1 yd/s
+    // while the coverage arrived).
+    return steerTo(p, b.x, b.z, true, 8)
   }
   if (b.state !== 'air') return stand(p)
   const arr = predictArrival(b, CATCH_HEIGHT)
@@ -505,6 +507,21 @@ function returner(s: GameState, p: Player): void {
   }
   p.catchIntent = 'catch'
   p.handsUp = arr.t < 0.6
+  // A kick returner (D109) catches it on the move: he sets up a few yards behind the spot, then comes
+  // forward through the catch so he's already running when it's in his hands. Standing under it means
+  // a standing start with the coverage on its way. A punt returner just gets under it (a punt's flight
+  // is too fickle to time a run-up, and a fair catch must be made where it comes down).
+  const rdir = -dir
+  if (play.special === 'kickoff' && !play.fairCatch) {
+    const runUp = 3
+    const sp = Math.max(4, topSpeed(p.r.speed) * 0.55)
+    if (arr.t > runUp / sp + 0.35) return steerTo(p, arr.x, arr.z - rdir * runUp, true, 1)
+    // Come forward to arrive at the spot as the ball does, aiming a little past it.
+    p.ai.dvx = clamp((arr.x - p.x) / Math.max(0.15, arr.t), -sp, sp)
+    p.ai.dvz = rdir * sp
+    p.ai.sprint = true
+    return
+  }
   steerTo(p, arr.x, arr.z, true, 1)
 }
 
@@ -514,9 +531,49 @@ function returner(s: GameState, p: Player): void {
  * back to the returner). A tackler who's already past him is someone else's problem unless there's
  * nobody else. The blocker faces his man (see stepKickLive).
  */
-export const RETURN_BLOCK = { meet: 0.18, meetMin: 0.8, meetMax: 2.5, pastPenalty: 10, faceWithin: 14, wall: 10, backpedalMax: 4.5, fairCatchRoom: 7 }
+export const RETURN_BLOCK = { meet: 0.06, meetMin: 0.5, meetMax: 1.2, pastPenalty: 10, faceWithin: 14, wall: 10, backpedalMax: 4.5, fairCatchRoom: 7 }
+/**
+ * Lane assignments for a return (D109): the coverage men nearest the returner, one per blocker, matched
+ * left to right with the blockers (the outside blocker takes the outside man, and so on), the way a
+ * return unit is taught. The men left over (the kicker, a backside cover man) are the returner's to
+ * beat. Made once, when the ball is kicked; a blocker keeps his man unless he's beaten or taken.
+ */
+function assignReturnBlocks(s: GameState, team: TeamId, r: Player): void {
+  const blockers = s.players.filter((q) => q.onField && q.team === team && q.id !== r.id && !q.human && !q.ai.tag.startsWith('RET'))
+  const cover = s.players
+    .filter((q) => q.onField && q.team !== team && q.downT <= 0)
+    .sort((a, b) => hypot2(a.x - r.x, a.z - r.z) - hypot2(b.x - r.x, b.z - r.z))
+    .slice(0, blockers.length)
+  blockers.sort((a, b) => a.x - b.x)
+  cover.sort((a, b) => a.x - b.x)
+  // Fewer men than blockers (rare): the extra blockers double the middle.
+  for (let i = 0; i < blockers.length; i++) {
+    const j = cover.length < blockers.length ? Math.round((i * (cover.length - 1)) / Math.max(1, blockers.length - 1)) : i
+    blockers[i].ai.target = cover[j] ? cover[j].id : -1
+  }
+}
+
+/** Is this blocker's man still his to block? */
+function stillMine(s: GameState, p: Player, r: Player): Player | null {
+  const m = p.ai.target >= 0 ? s.players[p.ai.target] : null
+  if (!m || !m.onField || m.team === p.team || m.downT > 0) return null
+  if (m.engaged >= 0 && m.engaged !== p.id) return null // a teammate has him
+  // He's behind the returner now (beaten): nothing to block.
+  const rdir = r.team === s.sit.possession ? s.play!.dir : -s.play!.dir
+  if ((r.z - m.z) * rdir > 2) return null
+  return m
+}
+
+export const PUNT_MEET = { meet: 0.12, meetMin: 0.7, meetMax: 1.8 }
 function blockForReturn(s: GameState, p: Player, r: Player): void {
   if (p.engaged >= 0) return
+  const play = s.play!
+  if (!play.retAssigned && play.kickT >= 0) {
+    play.retAssigned = true
+    assignReturnBlocks(s, p.team, r)
+  }
+  const kept = stillMine(s, p, r)
+  if (kept) return blockMan(s, p, r, kept)
   let best: Player | null = null
   let bestD = Infinity
   const taken = new Set<number>()
@@ -537,6 +594,10 @@ function blockForReturn(s: GameState, p: Player, r: Player): void {
     return steerTo(p, r.x, r.z + s.play!.dir * -5, true)
   }
   p.ai.target = best.id
+  blockMan(s, p, r, best)
+}
+
+function blockMan(s: GameState, p: Player, r: Player, best: Player): void {
   const ex = r.x - best.x
   const ez = r.z - best.z
   const e = hypot2(ex, ez) || 1
@@ -547,9 +608,15 @@ function blockForReturn(s: GameState, p: Player, r: Player): void {
     const k = Math.max(0.5, Math.min(e - 0.9, e * 0.5, RETURN_BLOCK.wall)) / e
     return steerTo(p, r.x - ex * k, r.z - ez * k, true, 3)
   }
-  // The return is on: go and hit him.
-  const m = clamp(e * RETURN_BLOCK.meet, RETURN_BLOCK.meetMin, RETURN_BLOCK.meetMax) / e
-  steerTo(p, best.x + ex * m, best.z + ez * m, true, 3)
+  // The return is on: go and hit him, where he's going to be (lead him by the time it takes to get
+  // there, D109: aiming where he is now leaves the blocker trailing a man who's flowing to the ball).
+  // Punt return blockers have less time to set up than kickoff blockers (the gunners are on them as the
+  // ball comes down), so they meet their men a little further back (PUNT_MEET).
+  const mt = s.play!.special === 'punt' ? PUNT_MEET : RETURN_BLOCK
+  const m = clamp(e * mt.meet, mt.meetMin, mt.meetMax) / e
+  const gap = hypot2(best.x - p.x, best.z - p.z)
+  const lead = clamp(gap / Math.max(4, topSpeed(p.r.speed)), 0, 0.7)
+  steerTo(p, best.x + best.vx * lead + ex * m, best.z + best.vz * lead + ez * m, true, 3)
 }
 
 /** A receiving-team player blocking for a return (has a man, isn't the returner or carrier). */
@@ -605,8 +672,11 @@ function updateKickBall(s: GameState, dt: number): void {
       return
     }
     carryBall(s, c)
-    // Caught in his own end zone: take the knee (touchback).
-    if (c.team !== kicking && relYard(c.z, (-dir) as 1 | -1) <= -2.5 && hypot2(c.vx, c.vz) < 9 && c.ai.flag !== 9) {
+    // Caught in his own end zone: take the knee (touchback). A computer returner takes it whenever he
+    // catches it in there (D109: the touchback puts it at the 35, better than an average return from the
+    // goal line); a human decides for himself unless he's well back in it.
+    const kneelAt = c.human ? -2.5 : -0.3
+    if (c.team !== kicking && relYard(c.z, (-dir) as 1 | -1) <= kneelAt && hypot2(c.vx, c.vz) < 9 && c.ai.flag !== 9) {
       c.ai.flag = 9
       return endKick(s, 'touchback', 'Touchback')
     }

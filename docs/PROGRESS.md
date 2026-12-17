@@ -11,6 +11,36 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D109, kick and punt returns
+
+**What changed:**
+- The computer kick returner catches the ball on the move and heads upfield.
+- His blockers each take a cover man when the ball is kicked, left to right, and go meet him where
+  he's going.
+- A loose kickoff is scooped at a run (before, he crept up on it at 1 yd/s).
+- A kickoff caught in the end zone is taken as a touchback (ball at the 35).
+
+**Results:**
+- Kickoff returns: 10.4 yd before, 22.1 yd now. Drives start at the own 32, up from the 18.
+- Punt returns: about 9.5 yd before, about 12 yd now, with a rare TD.
+- Numbers and rejected tries (punter as safety, contain) are in DECISIONS D109.
+
+**Also fixed:** the kneel-down could be tackled before the QB went down (now 0.3 s after the snap).
+
+**Checked:**
+- `npm run typecheck`: clean.
+- Vitest: 281 pass. New: `returns.test.ts`, which fails on the old code.
+  - Six seed-based tests shifted with the random stream. Each was checked against the old code and
+    given more seeds or a looser bound; details are in D109.
+- `npm run build`: OK.
+- Browser: `scripts/drive-d109.mjs` forces a computer punt with the human (LB) as the returner. It
+  shoots the punt in the air and the return, at desktop and phone size:
+  - On the phone the returner caught it, and the blockers are engaging the coverage right in front
+    of him.
+  - On desktop the idle returner let it drop, and it was downed.
+
+**Not done:** an AI cover team that keeps lanes or contain (tried; it made returns longer, see D109).
+
 ## 2026-12-17: D108, the computer QB plays for the sticks on 3rd and 4th & long
 
 **What changed:**

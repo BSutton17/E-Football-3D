@@ -45,7 +45,11 @@ describe('several humans', () => {
     expect(until(s, () => s.phase === 'presnap' && s.play?.special === '' && s.sit.possession === 0)).toBe(true)
     const a = s.players[s.humans[0].pid]
     const b = s.players[s.humans[1].pid]
-    expect([a.ai.tag, b.ai.tag].sort()).toEqual(['X', 'Z'])
+    // WR1 and WR2 of whatever the formation is: the first two receiver spots it has (X and Z in most,
+    // X and the slot in a bunch, D109 found one).
+    const order = ['X', 'Z', 'SL', 'S3']
+    const spots = s.players.filter((p) => p.onField && p.team === 0 && order.includes(p.ai.tag)).map((p) => p.ai.tag).sort((x, y) => order.indexOf(x) - order.indexOf(y))
+    expect([a.ai.tag, b.ai.tag].sort()).toEqual(spots.slice(0, 2).sort())
   })
 
   // D86: only when the call has him in man; a zone call keeps him in his zone.

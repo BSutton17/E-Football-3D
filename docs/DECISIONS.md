@@ -3416,3 +3416,73 @@ The old logic scored 23% on the same seeds and fails it.
   there, and a hard rule would turn those plays into sacks.
 - Re-ordering the progression to read the deep routes first. The play's read order is part of its
   design; value weighting gives the same result without rewriting 60+ plays.
+
+## D109: Kick and punt returns: the returner, his blockers, and the coverage
+
+**What was wrong** (measured over 120 kickoffs and 120 punts from fixed seeds, all computer players):
+- **Kickoff returns** averaged 10.4 yd, so drives started at the receiving team's own 18. Under the
+  dynamic kickoff the NFL averages about 26 yd a return, with drives starting around the 30.
+  Three causes:
+  1. The returner caught the ball standing still.
+  2. He then drifted sideways. His lane choice valued open grass far above going forward, and on a
+     kickoff the open grass is to the sides.
+  3. Almost every tackle was made by a cover man nobody had blocked. Each blocker re-chose his man every
+     tick, so two could take the same one, while the man in front of the returner ran free. And each
+     aimed 2.5 yd in front of where his man was, so he backpedalled with him instead of meeting him.
+- **A loose kickoff:** the computer returner walked up to it at about 1 yd/s, because the steering gain
+  was 0.5. The coverage got there first: one test game started at the 2.
+
+**The changes** (`sim/src/game/kicks.ts`, `sim/src/ai/carrier.ts`):
+- **The catch on the move:** on a kickoff the returner sets up 3 yd behind the spot, then comes forward
+  through the catch. A punt returner still just gets under the ball: a punt's flight is too fickle to
+  time a run-up, and a fair catch is made where the ball comes down.
+- **Upfield on a kickoff:** while the coverage is far off, any lane with 1.5 s of cushion counts the
+  same, and the forward pull is stronger (0.9, up from 0.55). Not on punts: the gunners are on the
+  returner as he catches it, so dodging matters more there.
+- **Lane assignments:** when the ball is kicked, the coverage men nearest the returner are matched to
+  the blockers left to right, one each. The men left over (the kicker, a backside cover man) are the
+  returner's to beat. A blocker keeps his man unless a teammate has him, he's down, or he's behind the
+  returner. Only then does the blocker pick the most dangerous free man, as before.
+- **Meet him:**
+  - The blocker aims where his man will be. He leads him by the time it takes to get there, at most
+    0.7 s.
+  - He aims a yard or less to the returner's side of the man, not up to 2.5 yd.
+  - Punt return blockers aim a little further back (`PUNT_MEET`).
+- **Touchbacks:** a computer returner who catches a kickoff in his end zone takes the knee, since a
+  touchback puts the ball at the 35. A human still decides for himself unless he's 2.5 yd deep.
+- **Loose kickoffs:** the returner scoops the ball at a run (steering gain 8, up from 0.5).
+
+**After** (same seeds):
+
+| | Before | After |
+|---|---|---|
+| Kickoff return | 10.4 yd | 22.1 yd |
+| Kickoff: drive starts at | own 18 | own 32 (touchbacks counted at the 35) |
+| Punt return | 9.5 yd | about 12 yd (median 10.6) |
+| Punt return TDs | — | about 1 in 80 returns (NFL: under 1 in 100) |
+
+So the return side is now a little better than real life on punts, which is what the user asked for
+("AI blockers on punts need to be improved").
+
+**Tried and rejected:**
+- **The kicker or punter as a deep safety** who hangs back and only comes up once the returner is
+  through. Punt return TDs went from 0 to 10–13 in 120. The punter runs down behind the coverage
+  anyway, so he already is the last man, and he makes many of the saving tackles.
+- **Contain:** the outside cover men coming down outside the returner's shoulder. It made punts worse
+  (4 TDs in 120) and kickoffs no better: the returner beat the contain man inside.
+
+**Found and fixed along the way:**
+- **The kneel-down** (victory formation) now goes down 0.3 s after the snap, not 0.45 s. A defender who
+  beat the snap could tackle the QB first, and the kneel-out test caught it.
+- **Six seed-based tests** shifted, because the kicks now play out differently and the random stream
+  after them moves. Each was checked against the old code before it was changed:
+  - The jet-sweep share test now uses 80 seeds instead of 40. Over 160 seeds the share is 69%.
+  - The shove test uses 24 seeds instead of 8. Shoves: 9 now, 11 with the old code.
+  - The scramble test uses 20 seeds. Its bound on the nearest zone defender's distance is now 10 yd: the
+    average sat right at 9 with the old code too (8.96). The gain bound (< 9 yd), which is the point of
+    the test, is unchanged.
+  - The two-human-receivers test now accepts the first two receiver spots of the formation called (X and
+    the slot in a bunch), not only X and Z.
+  - The call-for-the-ball and punt-returner tests pass again as they were.
+- **New test:** `sim/test/returns.test.ts`, with 60 kickoffs and 60 punts. The kickoff test fails on the
+  old code (12.7 yd a return).

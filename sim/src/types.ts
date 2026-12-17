@@ -327,6 +327,8 @@ export interface PlayState {
   kickT: number
   kickOutcome: KickOutcome
   fairCatch: boolean
+  /** Return blocking assignments made (D109): each blocker has his man for the return. */
+  retAssigned?: boolean
   /** Penalty flags thrown during the play. */
   flags: Flag[]
   /** Already flagged for delay of game at this line-up (the next snap comes automatically). */

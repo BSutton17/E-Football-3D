@@ -728,10 +728,11 @@ export function stepLive(s: GameState, inputs: Inputs, dt: number): void {
     else brain(s, p, dt, rng)
     if (play.result) return
   }
-  // Victory formation (D79): the QB takes a knee right after the snap and the play is over.
+  // Victory formation (D79): the QB takes a knee right after the snap and the play is over. (D109: at
+  // 0.45 s a tackle that beat the snap could reach him first, and a kneel-down is a safe play: 0.3 s.)
   if (PLAY_BY_ID[play.call.offense]?.run?.scheme === 'kneel' && s.ball.state === 'held') {
     const qb = carrierOf(s)
-    if (qb && qb.ai.tag === 'QB' && sinceSnap(s) > 0.45) {
+    if (qb && qb.ai.tag === 'QB' && sinceSnap(s) > 0.3) {
       qb.vx = qb.vz = 0
       return endPlay(s, 'tackle', qb.z, qb.x, `${tagOf(qb)} takes a knee`)
     }
