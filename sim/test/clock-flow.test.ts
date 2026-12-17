@@ -37,7 +37,8 @@ describe('clock management in the game', () => {
     expect(found).toBe(true)
     const gap = s.clockShow! - s.sit.clock
     step(s, { [s.humanId]: { ...neutralInput(), hike: true } }, DT)
-    runUntil(s, () => s.phase === 'live', () => ({}), 60)
+    // On a motion play (D96) Ready starts the motion and the snap comes when he gets there (~2.5 s).
+    runUntil(s, () => s.phase === 'live', () => ({}), s.play?.motion ? 60 * 4 : 60)
     expect(s.phase).toBe('live')
     // It got there in the Ready moment (well under the gap in real time).
     expect(s.clockShow).toBeCloseTo(s.sit.clock, 1)

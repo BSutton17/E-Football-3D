@@ -22,6 +22,9 @@ This is the first thing the user reads when they come back, so be specific and h
 **Checked:**
 - Typecheck: clean.
 - Vitest: 282 pass (new: `handoff-reach.test.ts`, 1.6 yd works, 2.2 doesn't).
+  - **Slip:** commit 8b03511 went out with one test failing. The random stream had moved, and the
+    clock test's Ready snap landed on a jet-sweep motion play, which snaps ~2.5 s after Ready.
+  - The next commit lets that test wait for a motion play. The suite passes there.
 - Build: OK.
 - Browser: `scripts/drive-d111.mjs` (human RB; the ball is handed to him through dev state, for the
   picture) at desktop and phone size. The badge shows bottom right on desktop and left of DIVE on the
