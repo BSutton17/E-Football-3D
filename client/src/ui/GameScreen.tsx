@@ -1,7 +1,7 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
 import { useFoldState } from '../device/foldable'
-import { attackDir, callingSide, devRecall, startCelebration, submitCall, canCallForBall, PERIOD_BREAK, crowdPressure, jamTarget, newGame, PLAY_BY_ID, tagOf, leaders, statLine, viewHuman, type GameEvent, type GameState, type Player } from '@efb/sim'
+import { attackDir, callingSide, devRecall, startCelebration, submitCall, canCallForBall, PERIOD_BREAK, PLAY_CLOCK, crowdPressure, jamTarget, newGame, PLAY_BY_ID, tagOf, leaders, statLine, viewHuman, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
@@ -520,6 +520,9 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
         <span className="sb-team" style={{ background: TEAM_COLORS[1].helmet, color: textOn(TEAM_COLORS[1].helmet), textShadow: textOn(TEAM_COLORS[1].helmet) === '#111111' ? 'none' : undefined }}><SbLogo abbr={TEAM_COLORS[1].name} />{TEAM_COLORS[1].name}{off === 1 ? ' ●' : ''}</span>
         <b>{sit.score[1]}</b>
         <span className="sb-q">{sit.quarter > 4 ? 'OT' : `Q${sit.quarter}`} {clock(s.clockShow ?? sit.clock)}</span>
+        {s.pcRun && s.phase !== 'live' && s.phase !== 'over' && !s.periodBreak && (
+          <span className={"sb-pc" + (sit.playClock <= PLAY_CLOCK.red ? ' red' : '')} title="Play clock">{Math.ceil(sit.playClock)}</span>
+        )}
         <span className="sb-dd">{special ? SPECIAL_LABEL[special] : `${ord} & ${goal ? 'Goal' : sit.distance}`}</span>
         <span className="sb-on">{special === 'kickoff' || special === 'onside' ? '' : ballOn(s)}</span>
         <span className="sb-to" title="Timeouts left">

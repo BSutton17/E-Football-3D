@@ -390,6 +390,8 @@ export interface Situation {
   possession: TeamId
   quarter: number
   clock: number
+  /** The play clock (D129): seconds left to snap. 40 from the whistle, 25 after an administrative
+   *  stoppage (it then starts when the teams line up). */
   playClock: number
   down: number
   distance: number
@@ -518,6 +520,11 @@ export interface GameState {
     coach: string
     timer: number
   } | null
+  /** The play clock is running (D129). False while it waits for the line-up after an administrative
+   *  stoppage, and on kicks. */
+  pcRun?: boolean
+  /** Set during the whistle's bookkeeping when the ball changed hands (an administrative stoppage). */
+  pcAdmin?: boolean
   /** The human defense pressed Ready: the snap comes when `timer` runs out (a moment later, no countdown). */
   readyCountdown: boolean
   /** Overtime: which teams have had the ball (both must, unless a safety ends it). */

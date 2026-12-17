@@ -27,14 +27,16 @@ import { askDecision, humanDecides } from './decisions'
 import { tagOf } from '../teams/apply'
 import { afterWhistle } from './afterplay'
 import { celebrateMove, startCelebration, stepCelebration } from './celebrate'
-import { CLOCK, canKneelOut, onsideDecision, endOfHalfKick, runoffFor, saveTimeForKick, timeoutCaller } from './clockplan'
+import { CLOCK, canKneelOut, clockMode, onsideDecision, endOfHalfKick, runoffFor, saveTimeForKick, timeoutCaller } from './clockplan'
 
 const DEAD_TIME = 2.6
 /** The dead ball's last moment after a celebration (s). */
 const AFTER_DANCE = 1.2
 const HUDDLE_AUTO = 30
 const PRESNAP_CPU = 1.6
-const PRESNAP_HUMAN_MAX = 25
+/** The play clock (D129, NFL Rule 4-6): 40 s from the end of the play, 25 s after an administrative
+ *  stoppage (timeout, change of possession, penalty, score, the 1 minute warning, a new period). */
+export const PLAY_CLOCK = { full: 40, admin: 25, coachCalls: 18, callMin: 8, red: 5 }
 /** With a human on defense the computer offense snaps after a random wait, so there's time to read the
  *  formation and no rhythm to learn (E-Football-Two's offline timing). Ready snaps it right away. */
 const DEF_WAIT_MIN = 6
@@ -96,6 +98,7 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     s.timer = Math.max(s.timer, AFTER_DANCE)
   }
   s.timer -= dt
+  if (s.pcRun) s.sit.playClock = Math.max(0, s.sit.playClock - dt)
   if (s.phase === 'dead') {
     if (s.timer <= 0) startHuddle(s)
     return
@@ -133,7 +136,9 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
       }
       return
     }
-    const delay = !!hq && s.phaseT > PRESNAP_HUMAN_MAX && !inputs[hq.id]?.hike
+    // The human QB snaps it himself before the play clock runs out, or it's delay of game (D129).
+    const clockOut = s.sit.playClock <= 0 && !!s.pcRun
+    const delay = !!hq && clockOut && !inputs[hq.id]?.hike
     // Humans who are ready (the hike key, or a click: the mouse is locked to the view for everyone but
     // the QB, D50). Once every one on the field is (online: all of them), the snap comes right away.
     for (const p of onField) if (p !== hq && (inputs[p.id]?.hike || inputs[p.id]?.click) && !s.readyIds.includes(p.id)) s.readyIds.push(p.id)
@@ -155,6 +160,7 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
       if (foul) {
         preSnapFoul(s, false, foul)
         lineUp(s)
+        adminClock(s)
         return
       }
     }
@@ -167,17 +173,18 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
       if (foul) {
         preSnapFoul(s, false, foul)
         lineUp(s)
+        adminClock(s)
         return
       }
     }
-    const hike = hq ? !!inputs[hq.id]?.hike || s.phaseT > PRESNAP_HUMAN_MAX : s.timer <= 0
+    const hike = hq ? !!inputs[hq.id]?.hike || clockOut : s.timer <= 0 || (clockOut && !kickPlay)
     if (hike && !kickPlay && s.play?.special !== 'two' && preSnapFoul(s, delay && !s.play?.delayed)) {
       // No play: line up again from the new spot (after a delay of game, the snap comes on its own).
+      const wasDelay = delay && !s.play?.delayed
       lineUp(s)
-      if (delay && s.play) {
-        s.play.delayed = true
-        s.phaseT = PRESNAP_HUMAN_MAX - 3
-      }
+      adminClock(s)
+      // After a delay of game the play clock restarts at 25; if it runs out again the snap just comes.
+      if (wasDelay && s.play) s.play.delayed = true
       return
     }
     if (hike && mo && mo.t < 0) {
@@ -413,7 +420,7 @@ export function devRecall(s: GameState): void {
 function callPlays(s: GameState): void {
   s.nextCall = null
   s.awaitingCall = humanCalls(s)
-  s.timer = HUDDLE_AUTO
+  s.timer = callWindow(s)
   fillCalls(s, false)
   // Victory formation: the coach kneels it out when the defense can't stop the clock enough (D79).
   const called = s.nextCall as PlayCall | null
@@ -425,6 +432,35 @@ function callPlays(s: GameState): void {
       defense: awaits(s, 'defense') ? offerDefense(s, s.rng, call.defense) : [],
     }
   }
+}
+
+/**
+ * How long the human has on the call screen (D129). The coach's radio to the QB cuts out at 15 on the
+ * play clock, so the call has to be in by about 18, leaving time to line up and snap. A held play clock
+ * (25 after an administrative stoppage starts at the line-up) leaves the full time.
+ */
+function callWindow(s: GameState): number {
+  if (!s.pcRun) return HUDDLE_AUTO
+  return clamp(s.sit.playClock - PLAY_CLOCK.coachCalls, PLAY_CLOCK.callMin, HUDDLE_AUTO)
+}
+
+/** A new play clock after the whistle: 40, or 25 held until the line-up after an administrative stop. */
+function resetPlayClock(s: GameState, admin: boolean): void {
+  s.sit.playClock = admin ? PLAY_CLOCK.admin : PLAY_CLOCK.full
+  s.pcRun = !admin
+}
+
+/** An administrative stoppage before the snap (a pre-snap foul): 25 on the play clock, running now. */
+function adminClock(s: GameState): void {
+  s.sit.playClock = PLAY_CLOCK.admin
+  s.pcRun = true
+  syncSnapTimer(s)
+}
+
+/** The computer's snap comes within the play clock: late when milking it, early in the hurry-up. */
+function syncSnapTimer(s: GameState): void {
+  if (!s.pcRun || !s.play || s.play.special !== '') return
+  s.timer = Math.min(s.timer, Math.max(PRESNAP_CPU, s.sit.playClock - 1))
 }
 
 /** The coach fills whatever the human isn't calling. */
@@ -462,6 +498,7 @@ function kickPlay(s: GameState, kind: 'punt' | 'fg' | 'xp' | 'kickoff' | 'onside
   s.nextCall = null
   s.awaitingCall = ''
   setupKick(s, kind, team)
+  s.pcRun = false
   s.phase = 'presnap'
   s.phaseT = 0
   s.timer = PRESNAP_CPU + 0.6
@@ -483,7 +520,7 @@ function startSpecial(s: GameState): void {
       emit(s, 'message', -1, -1, 'Going for two')
       s.nextCall = null
       s.awaitingCall = humanCalls(s)
-      s.timer = HUDDLE_AUTO
+      s.timer = callWindow(s)
       fillCalls(s, false)
       return
     }
@@ -534,8 +571,20 @@ function lineUp(s: GameState): void {
     const benched = unit === 'O' ? h.benchedOff : h.benchedDef
     if (me && !me.onField && !benched) emit(s, 'sub', me.id, -1, 'Not in this formation: watching from the sideline')
   }
-  if (defWait) s.timer = DEF_WAIT_MIN + random(s.rng) * (DEF_WAIT_MAX - DEF_WAIT_MIN)
-  else if (offWait) s.timer = PRESNAP_HUMAN_OFFENSE
+  if (defWait) {
+    s.timer = DEF_WAIT_MIN + random(s.rng) * (DEF_WAIT_MAX - DEF_WAIT_MIN)
+    // Milking the clock, the computer QB lets the play clock run nearly out; in the hurry-up he's quick.
+    const mode = clockMode(s)
+    if (mode === 'milk') s.timer = Math.max(s.timer, (s.pcRun ? s.sit.playClock : PLAY_CLOCK.admin) - 1.5 - random(s.rng))
+    else if (mode === 'hurry') s.timer = DEF_WAIT_MIN * 0.6
+  } else if (offWait) s.timer = PRESNAP_HUMAN_OFFENSE
+  // A held play clock (25 after an administrative stoppage) starts now, at the line-up.
+  if (!s.pcRun && s.play?.special === '') {
+    s.sit.playClock = PLAY_CLOCK.admin
+    s.pcRun = true
+  }
+  if (s.play && s.play.special !== '' && s.play.special !== 'two') s.pcRun = false
+  syncSnapTimer(s)
   if (s.play) s.play.fakeAt = fakeCountAt(s, s.timer)
 }
 
@@ -555,6 +604,7 @@ function fakeCountAt(s: GameState, timer: number): number {
 // ── After the whistle ───────────────────────────────────────────────────────────────────────────
 
 function flip(s: GameState, yardLine: number): void {
+  s.pcAdmin = true
   s.sit.possession = (1 - s.sit.possession) as TeamId
   s.sit.yardLine = clamp(yardLine, 1, 99)
   s.sit.down = 1
@@ -798,6 +848,18 @@ function oobStopsClock(s: GameState): boolean {
 
 /** Runoff, the two-minute warning, timeouts, quarter ends, halftime, overtime and the final whistle. */
 function endOfPlayClock(s: GameState): void {
+  const tos = s.timeouts[0] + s.timeouts[1]
+  const warned = s.twoMinWarned
+  const play = s.play
+  wrapUpClock(s)
+  // The next play clock (D129): 25 held to the line-up after an administrative stoppage, else 40.
+  const admin = !!s.pcAdmin || s.timeouts[0] + s.timeouts[1] < tos || (!warned && s.twoMinWarned) || !!s.pending ||
+    !!s.periodBreak || !!play?.flags.length || (!!play?.special && play.special !== 'two')
+  s.pcAdmin = false
+  resetPlayClock(s, admin)
+}
+
+function wrapUpClock(s: GameState): void {
   const q = s.sit.quarter
   const half2 = q === 2 || q === 4
   // The 1 minute warning: if the clock crossed 1:00 during the play, it stops now.
@@ -979,6 +1041,9 @@ export function callTimeout(s: GameState, team: TeamId): boolean {
   s.clockShow = s.sit.clock
   s.lastRunoff = 0
   s.clockRuns = false
+  // An administrative stoppage: 25 on the play clock (running now if the teams are already set).
+  if (s.phase === 'presnap') adminClock(s)
+  else resetPlayClock(s, true)
   emit(s, 'timeout', -1, team, `Timeout, ${s.teams[team].abbr} (${s.timeouts[team]} left)`)
   return true
 }

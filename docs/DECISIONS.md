@@ -3965,3 +3965,36 @@ reference videos (`docs/Dances/*.mp4`) and said the engines could be redone. So:
   - Tracking noise is visible on upside-down frames of the Worm.
 - **To re-bake** after changing cuts or the retargeting, run
   `npx tsx scripts/mocap/bake.ts <dir of tracked json>`.
+
+## D129 — A real play clock: 40/25, on the scorebug, delay of game at 0 (2026-12-17)
+
+- **Choice.** `sit.playClock` (in `sim/src/game/flow.ts`, constant `PLAY_CLOCK`) is now a real-time play
+  clock.
+  - **40 s** from the end of every play.
+  - **25 s** after an administrative stoppage. The 25-second clock is held and starts when the teams line
+    up (NFL Rule 4-6). These count as administrative stoppages:
+    - a timeout;
+    - a change of possession;
+    - an accepted flag;
+    - a score or a kick;
+    - the 1 minute warning;
+    - a new period;
+    - a pre-snap foul.
+  - **It pauses** for celebrations, decisions and period breaks. The client pauses the whole sim for
+    replays.
+  - **The human QB** now has until the play clock hits 0. At 0 it's delay of game: 5 yards and a fresh
+    25. If he lets that run out too, the snap comes on its own. This replaces the old fixed 25 s in the
+    pre-snap.
+  - **The call screen** closes when the play clock reaches 18 (the coach's radio cuts out at 15), and is
+    open for at least 8 s. With a held clock it keeps the old 30 s.
+  - **The computer QB** always snaps within the play clock. With a human on defense, when milking the
+    clock he lets it run nearly out; in the hurry-up he snaps quickly.
+  - **The scorebug** shows it next to the game clock, and it blinks red at 5 and under.
+- **Kept.** The game clock still takes the D79/D116 runoff at the whistle; the play clock is the visible,
+  playable part. Kicks don't run it.
+- **Rejected:**
+  - tying the game-clock runoff to the play clock exactly: it would undo D116, where a quick snap keeps
+    the shown time, and change the clock tuning of every computer-only game;
+  - running the play clock during the full 30 s call screen: the QB would then have almost no time
+    after calling.
+

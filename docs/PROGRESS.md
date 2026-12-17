@@ -11,6 +11,32 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: Play clock (D129)
+
+**Built:**
+- A visible play clock: 40 s after a play, or 25 s after an administrative stoppage (held until the
+  line-up).
+- It's on the scorebug next to the game clock, red at 5 and under.
+- A human QB who doesn't snap by 0 gets delay of game (5 yards, a fresh 25), then the snap comes on its
+  own.
+- The call screen closes when the play clock reaches 18 (at least 8 s to call).
+- The computer QB snaps within the play clock, late when milking it and quickly in the hurry-up.
+
+**Checked:**
+- typecheck: clean.
+- vitest: 66 files, 310 tests pass. The new `sim/test/play-clock.test.ts` checks:
+  - the call window is bounded by the play clock;
+  - delay of game at 0 costs 5 yards, then the snap follows;
+  - the computer offense always snaps with time left.
+- build: OK.
+- Browser, as QB (`scripts/drive-d129.mjs`), desktop and phone, screenshots looked at:
+  - the call screen opened with 37 on the play clock and 19 s to call;
+  - in the pre-snap the scorebug shows the play clock in red at 5 and at 4.
+
+**Not checked:**
+- online play with the play clock (the state is shared as before, but not tested with two browsers);
+- a timeout called during the pre-snap in the browser (it's covered only by reading the code).
+
 ## 2026-12-17: Dances tracked from the videos (D128)
 
 **Built:**
