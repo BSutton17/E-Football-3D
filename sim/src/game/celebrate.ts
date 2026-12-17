@@ -10,7 +10,7 @@ import type { Inputs } from '../step'
 /** The dances, in the order their ids number them (the renderer draws each by its id). */
 export const DANCES = [
   'Floss', 'Griddy', 'Billy Bounce', 'Take the L', 'Smooth Moves', 'Orange Justice', 'Twist', 'Groove Jam',
-  'Best Mates', 'Fresh', 'The Worm', 'Savage', 'Sneeze', 'Out West', 'Jabba Switchway', 'Hype', 'Stay Afloat',
+  'Best Mates', 'Fresh', 'The Worm', 'Savage', 'Smeeze', 'Out West', 'Jabba Switchway', 'Hit It', 'Stay Afloat',
   'Scenario',
 ] as const
 

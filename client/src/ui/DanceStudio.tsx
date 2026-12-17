@@ -62,6 +62,9 @@ function Stage({ s, dance, crew, speed }: { s: GameState; dance: number; crew: b
       c.t = 0
     }
     c.t = (c.t + Math.min(dt, 0.1) * speed) % CELEBRATE.len
+    // Dev check (D127): a test can hold the dance at one moment.
+    const held = (window as unknown as { __danceT?: number }).__danceT
+    if (typeof held === 'number') c.t = held
     for (const m of c.crew) {
       const p = s.players[m.id]
       p.onField = crew

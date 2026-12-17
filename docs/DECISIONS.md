@@ -3904,3 +3904,42 @@ manned on."
   use the book as written.
 - Rejected: naming targets by jersey or position (WR2, TE): formations change who stands where, and
   coaches assign by alignment ("#2 strong"), which works against every formation.
+
+## D127 — A new animation engine for the dances: skeleton, IK, keyframes, springs (2026-12-17)
+
+The old dances were sine waves on the gameplay rig's 19 channels. That rig has no way to put a hand
+on the forehead or keep a foot planted while the hips drop: arms are world angles, legs only swing
+forward and back with one shared spread, and the hips' height is computed from the legs. The user sent
+reference videos (`docs/Dances/*.mp4`) and said the engines could be redone. So:
+
+- **Skeleton (`client/src/render/skeleton.ts`).** A 35-channel pose:
+  - the pelvis's position (side, height, forward);
+  - a whole-body turn about the pelvis (for flips and the worm);
+  - the pelvis, chest and head each turning on three axes;
+  - each hand as a point in the chest's frame, plus which way its elbow points;
+  - each foot as a point on the ground, plus knee in or out, toe out, and toe down.
+  Two-bone IK finds the elbows and knees. It draws the same instanced parts as before (no new draw
+  calls), with the numbers and the ball anchor.
+- **Keyframe clips (`client/src/render/dances.ts`).** Poses at key times, joined by Catmull-Rom curves.
+  - A dance is a sequence of clips, each played some number of times (Griddy: four bars of heel taps,
+    then the goggles).
+  - A "mirror" clip writes half the moves and gets the other side free.
+  - "Once" clips run without looping, for the worm's drop and the backflip.
+  - Clips crossfade over 0.2 s.
+  - Whole turns unwrap, so a flip that ends at −360° doesn't spin back.
+- **Physics on top.**
+  - A damped spring on every channel: the hands and head loose and a little bouncy, the hips firm, the
+    feet stiff.
+  - Ground contact: a planted foot the legs can't reach pulls the hips down, never the foot up.
+  - A dancer who moves walks with his legs while his upper body keeps dancing (not the Worm or Stay
+    Afloat).
+  - A dancer starts from the pose he was in (his gameplay pose is converted to the skeleton's terms
+    while a celebration is on), not with a pop.
+- **Every dance re-authored from its video**, in the same order and ids. Two names changed to match the
+  videos: "Sneeze" → **Smeeze**, "Hype" → **Hit It**.
+- The gameplay rig is unchanged; only dancers use the skeleton for now. Rejected:
+  - moving every animation onto it at once: a big regression risk for running, blocking and tackling,
+    which work;
+  - skinned meshes or a mocap library: no art or accounts (VISION.md), and the instanced parts are cheap
+    on phones.
+  The skeleton is built to take the other animations later, one at a time.

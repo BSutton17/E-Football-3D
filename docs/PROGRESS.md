@@ -11,6 +11,39 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17 — The dances rebuilt on a new animation engine (D127)
+
+- **Built:**
+  - a skeleton for the players, with hands and feet placed by IK, keyframe clips on Catmull-Rom curves,
+    and springs for the follow-through (`client/src/render/skeleton.ts`);
+  - all 18 dances written again as clips from the reference videos (`client/src/render/dances.ts`);
+  - Players.tsx draws dancers with it. Everyone else is on the old rig, unchanged.
+  - Renamed Sneeze → Smeeze and Hype → Hit It, to match the videos.
+  - The studio can hold a dance at one moment for checks (`window.__danceT`, dev only in practice).
+- **Checked:**
+  - New tests (`client/src/render/skeleton.test.ts`): every dance, through its full 7 s, keeps every
+    limb joined and the right length with no NaN; Orange Justice's feet stay on the grass while the hips
+    bounce; springs settle and survive a slow frame; the backflip never spins back.
+  - In the studio (`scripts/drive-d127.mjs`): eight held moments of each of the 18 dances from the
+    front, and the Worm, Stay Afloat and Griddy from the side (`scripts/drive-d127-side.mjs`). Looked
+    at all of them. The hand on the forehead for Take the L, the goggles, the salute, the hand on the
+    head, the Y, the worm's wave along the ground and the floating backflip all read.
+  - The crew in the studio at 1280×720 and 844×390.
+  - A real touchdown celebration in a game (`scripts/drive-d119.mjs`, DANCE=3), desktop and phone: the
+    hero and three teammates do Take the L together. Looked at them.
+  - Type check clean; vitest 306 pass; build OK.
+- **Not checked / still rough:**
+  - Frame rate on a real phone (the skeleton costs a little more per dancer: up to 5 at once).
+  - The moves are my reading of the videos, not motion capture. Floss and Twist are the least like the
+    originals: Floss's swing is fast and shows best at full speed, and Twist's turn is hard to see from
+    the front.
+  - The studio loops at 7 s, so a dance whose sequence is shorter restarts part-way through a pass.
+  - Leaving a dance (when the celebration ends) still snaps back to the gameplay pose.
+- **Next:** move other animations onto the skeleton where the old rig shows its limits (getting up, the
+  holder, catches).
+
+---
+
 ## 2026-12-17 — Calls only from CALL (D125); playbook: move players, pick man targets (D126)
 
 - **D125 built:** hand-fight clicks in the cooldown never call for the ball; on a phone a tap that just

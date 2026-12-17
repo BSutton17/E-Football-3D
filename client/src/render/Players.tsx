@@ -8,7 +8,7 @@
 //
 // Units are yards. Angles: a limb's angle is measured from straight down, + = forward.
 // This is the ONE component to replace if real models are swapped in later (VISION.md).
-import { CELEBRATE, FIELD, JAM, PLAY_BY_ID, SNAP_CLAP, danceOf, spinAngle, type DownLook, type GameState, type Player, type Pos } from '@efb/sim'
+import { FIELD, JAM, PLAY_BY_ID, SNAP_CLAP, danceOf, spinAngle, type DownLook, type GameState, type Player, type Pos } from '@efb/sim'
 
 const FIELD_W = FIELD.WIDTH
 import { useFrame, useThree } from '@react-three/fiber'
@@ -17,6 +17,8 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { GameRunner } from '../game/runner'
 import { TEAM_COLORS } from './teamColors'
+import { C as SC, NC, PoseSprings, STAND, buildRig, groundContact, newRig } from './skeleton'
+import { danceWalks, sampleDance, walkLegs } from './dances'
 
 // Room for both full rosters (D99: 53 a team). Only players on the field take instances.
 const MAX = 112
@@ -682,238 +684,6 @@ function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
 // ---------------------------------------------------------------------------------------------------
 // Celebration dances (D119), one per id in the sim's DANCES. Built from the same pose targets as
 // everything else: t is seconds into the dance, len its length. Beats are at 2 per second (120 bpm).
-const BEAT = Math.PI * 2 // one cycle a second; most moves run at 2 cycles (w2)
-const tri = (x: number) => (2 / Math.PI) * Math.asin(Math.sin(x)) // a triangle wave, −1..1
-const sq = (x: number, k = 4) => Math.tanh(Math.sin(x) * k) // a soft square wave
-/** One leg up (thigh a, knee k), the other planted: H is derived from the legs. */
-function legs(aL: number, kL: number, aR: number, kR: number) {
-  tgt[F.H] = 0
-  tgt[F.aL] = aL
-  tgt[F.kL] = kL
-  tgt[F.aR] = aR
-  tgt[F.kR] = kR
-}
-function dancePose(d: number, t: number, len: number) {
-  setStand()
-  const w = t * BEAT * 2 // two cycles a second
-  const s1 = Math.sin(w)
-  const c1 = Math.cos(w)
-  const bar = Math.floor(t / 2) // two-second bars
-  switch (d) {
-    case 0: {
-      // Floss: straight arms swing from side to side, one in front of the hips and one behind,
-      // switching each swing, the hips swinging the other way.
-      const side = sq(w * 0.5, 3)
-      const fb = sq(w, 3)
-      arms(0.45 * fb, 0.05, -0.45 * fb, 0.05, 0.15 + 0.8 * side, 0.15 - 0.8 * side)
-      tgt[F.roll] = -0.16 * side
-      tgt[F.twist] = 0.25 * fb
-      stance(0.95, 0.05, 0.08, 0.08)
-      tgt[F.spread] = 0.08
-      break
-    }
-    case 1: {
-      // Griddy: skipping on the heels, knees high, arms pumping; then the goggles over the eyes.
-      const up = Math.max(0, s1)
-      const dn = Math.max(0, -s1)
-      legs(0.15 + up * 0.75, 0.2 + up * 1.2, 0.15 + dn * 0.75, 0.2 + dn * 1.2)
-      tgt[F.lean] = -0.08
-      if (bar % 2 === 1) arms(2.35, 2.35, 2.35, 2.35, 0.55, 0.55)
-      else arms(0.5 + s1 * 0.9, 1.3, 0.5 - s1 * 0.9, 1.3, 0.25, 0.25)
-      tgt[F.lift] = Math.abs(s1) * 0.06
-      break
-    }
-    case 2: {
-      // Billy Bounce: bouncing knees, arms bent in front swinging side to side together, a little step.
-      const b = Math.abs(Math.sin(w))
-      stance(0.97 - b * 0.08, 0.12, 0.05 + s1 * 0.12, 0.05 - s1 * 0.12)
-      arms(1.0, 1.3, 1.0, 1.3, 0.1 + c1 * 0.45, 0.1 - c1 * 0.45)
-      tgt[F.twist] = c1 * 0.25
-      tgt[F.head] = c1 * 0.2
-      break
-    }
-    case 3: {
-      // Take the L: an L on the forehead, hopping from foot to foot, the free leg swinging out.
-      const k = sq(w * 0.5, 2)
-      const kickL = Math.max(0, k)
-      const kickR = Math.max(0, -k)
-      legs(0.1 + kickL * 0.35, 0.15 + kickL * 0.2, 0.1 + kickR * 0.35, 0.15 + kickR * 0.2)
-      tgt[F.spread] = 0.12 + 0.18 * Math.abs(k)
-      arms(2.5, 2.4, 0.2 + kickR * 0.4, 0.3, 0.35, 0.35)
-      tgt[F.lift] = Math.abs(Math.sin(w)) * 0.07
-      tgt[F.lean] = -0.1
-      tgt[F.roll] = k * 0.1
-      break
-    }
-    case 4: {
-      // Smooth Moves: step-touch side to side, hands rolling in front of the chest, head with them.
-      const st = Math.sin(w * 0.5)
-      stance(0.92, 0.1, 0.1 + st * 0.15, 0.1 - st * 0.15)
-      tgt[F.spread] = 0.08 + Math.abs(st) * 0.1
-      arms(1.3 + s1 * 0.35, 1.2 - s1 * 0.4, 1.3 - s1 * 0.35, 1.2 + s1 * 0.4, -0.1 + st * 0.35, -0.1 - st * 0.35)
-      tgt[F.head] = st * 0.35
-      tgt[F.roll] = st * 0.08
-      break
-    }
-    case 5: {
-      // Orange Justice: legs kick out in turn, the arms swing down to that side, leaning back.
-      const k = Math.sin(w * 0.5)
-      const kL = Math.max(0, k)
-      const kR = Math.max(0, -k)
-      legs(0.05 + kL * 0.6, 0.15 + (1 - kL) * 0.2, 0.05 + kR * 0.6, 0.15 + (1 - kR) * 0.2)
-      tgt[F.spread] = 0.12 + Math.abs(k) * 0.15
-      arms(0.55, 0.4, 0.55, 0.4, 0.2 - k * 0.55, 0.2 + k * 0.55)
-      tgt[F.lean] = -0.15 + Math.abs(k) * 0.12
-      tgt[F.twist] = -k * 0.35
-      tgt[F.roll] = k * 0.12
-      break
-    }
-    case 6: {
-      // Twist: low and twisting, the hips one way and the shoulders the other, sinking and rising.
-      const sink = 0.5 - 0.5 * Math.cos(t * Math.PI * 0.5)
-      stance(0.93 - sink * 0.2, 0.15 + sink * 0.15, 0.15, 0.15)
-      tgt[F.spread] = 0.1
-      tgt[F.twist] = s1 * 0.7
-      arms(1.0, 1.6, 1.0, 1.6, 0.35 - s1 * 0.3, 0.35 + s1 * 0.3)
-      break
-    }
-    case 7: {
-      // Groove Jam: forearms rolling over each other in front, bobbing, a step each way.
-      const st = Math.sin(w * 0.5)
-      const b = Math.abs(s1)
-      stance(0.96 - b * 0.07, 0.15, 0.08 + st * 0.12, 0.08 - st * 0.12)
-      arms(1.35 + s1 * 0.25, 1.6 + c1 * 0.4, 1.35 - s1 * 0.25, 1.6 - c1 * 0.4, -0.25, -0.25)
-      tgt[F.head] = st * 0.15
-      tgt[F.roll] = st * 0.06
-      break
-    }
-    case 8: {
-      // Best Mates: hop to each side, one arm pumping up and down, the other on the hip.
-      const k = sq(w * 0.5, 3)
-      const hop = Math.abs(Math.sin(w))
-      legs(0.1, 0.25 + hop * 0.2, 0.1, 0.25 + hop * 0.2)
-      tgt[F.spread] = 0.05 + Math.max(0, k) * 0.25
-      tgt[F.lift] = hop * 0.1
-      tgt[F.roll] = k * 0.15
-      arms(0.1, 1.9, 1.8 + s1 * 1.0, 0.3, 0.6, 0.35)
-      break
-    }
-    case 9: {
-      // Fresh: the arms swinging side to side across the body, hips going the other way, a step each way.
-      const k = Math.sin(w * 0.5)
-      stance(0.95, 0.05, 0.08 + k * 0.1, 0.08 - k * 0.1)
-      arms(0.8 + Math.abs(k) * 0.3, 1.1, 0.8 + Math.abs(k) * 0.3, 1.1, 0.05 + k * 0.7, 0.05 - k * 0.7)
-      tgt[F.twist] = k * 0.4
-      tgt[F.roll] = -k * 0.1
-      tgt[F.head] = k * 0.3
-      break
-    }
-    case 10: {
-      // The Worm: down on the turf, a wave rolling through the body, and up again at the end.
-      const down = Math.min(1, t / 0.6) * Math.min(1, Math.max(0, (len - t) / 0.7))
-      const wave = Math.sin(t * Math.PI * 3)
-      tgt[F.bp] = down * (1.42 + wave * 0.1)
-      tgt[F.lift] = down * (0.12 + Math.max(0, wave) * 0.16)
-      tgt[F.lean] = down * (-0.2 + wave * 0.25)
-      legs(0, 0.05 + down * Math.max(0, -wave) * 0.5, 0, 0.05 + down * Math.max(0, -wave) * 0.5)
-      arms(0.6 + down * 0.3, 1.6 - down * 0.4, 0.6 + down * 0.3, 1.6 - down * 0.4, 0.3, 0.3)
-      break
-    }
-    case 11: {
-      // Savage: sitting low, hands on the knees, a shimmy, then the hands swiping across.
-      const k = Math.sin(w)
-      stance(0.8 + Math.abs(k) * 0.04, 0.45, 0.25, 0.25)
-      tgt[F.spread] = 0.16
-      tgt[F.roll] = k * 0.1
-      if (bar % 2 === 0) tgt[F.knees] = 1
-      else arms(1.2, 0.4, 1.2, 0.4, 0.1 + k * 0.6, 0.1 - k * 0.6)
-      break
-    }
-    case 12: {
-      // Sneeze: winding up (head back, hands to the face) ... then the sneeze, folding forward.
-      const u = (t % 2.2) / 2.2
-      if (u < 0.55) {
-        const a = u / 0.55
-        stance(0.98, -0.05 - a * 0.25, 0.05, 0.05)
-        arms(1.8 + a * 0.5, 2.1, 0.3, 0.3, -0.05, 0.1)
-      } else if (u < 0.65) {
-        stance(0.9, 0.75, 0.15, 0.05)
-        arms(1.4, 0.4, 1.4, 0.4, -0.1, -0.1)
-        tgt[F.lift] = 0.04
-      } else {
-        stance(0.96, 0.2, 0.08, 0.08)
-        arms(2.0, 2.3, 0.2, 0.3, -0.2, 0.1) // a wipe of the nose
-      }
-      break
-    }
-    case 13: {
-      // Out West: thumbs in the belt, a heel-toe step and a little hop, side to side.
-      const k = Math.sin(w * 0.5)
-      const kL = Math.max(0, k)
-      const kR = Math.max(0, -k)
-      legs(0.05 + kL * 0.45, 0.15 + kL * 0.05, 0.05 + kR * 0.45, 0.15 + kR * 0.05)
-      tgt[F.lift] = Math.abs(s1) * 0.05
-      arms(0.15, 1.7, 0.15, 1.7, 0.45, 0.45)
-      tgt[F.lean] = -0.05
-      tgt[F.twist] = k * 0.2
-      break
-    }
-    case 14: {
-      // Jabba Switchway: jump the feet apart and together, the arms crossing low then flung wide.
-      const k = sq(w, 3)
-      const open = 0.5 + 0.5 * k
-      legs(0.08, 0.25, 0.08, 0.25)
-      tgt[F.spread] = 0.03 + open * 0.28
-      tgt[F.lift] = Math.abs(Math.sin(w)) * 0.06
-      arms(0.6, 0.15, 0.6, 0.15, -0.45 + open * 1.2, -0.45 + open * 1.2)
-      tgt[F.lean] = 0.1
-      break
-    }
-    case 15: {
-      // Hype: running in place, bent over, fists pumping; a fist thrown up every other bar.
-      const up = Math.max(0, s1)
-      const dn = Math.max(0, -s1)
-      legs(0.25 + up * 0.35, 0.4 + up * 0.6, 0.25 + dn * 0.35, 0.4 + dn * 0.6)
-      tgt[F.lean] = 0.35
-      if (bar % 2 === 1 && Math.sin(w * 0.25) > 0) arms(0.6, 1.5, 3.0, 0.15, 0.2, 0.2)
-      else arms(0.7 + s1 * 0.5, 1.6, 0.7 - s1 * 0.5, 1.6, 0.15, 0.15)
-      tgt[F.head] = Math.sin(w * 0.5) * 0.15
-      break
-    }
-    case 16: {
-      // Stay Afloat: treading water, arms going round like a swimmer, bobbing.
-      const a = t * BEAT * 0.9
-      stance(0.95 - Math.abs(Math.sin(a)) * 0.06, 0.2, 0.1, 0.1)
-      arms(Math.PI / 2 + Math.sin(a) * 1.3, 0.25, Math.PI / 2 - Math.sin(a) * 1.3, 0.25, 0.3 + Math.cos(a) * 0.2, 0.3 - Math.cos(a) * 0.2)
-      tgt[F.twist] = Math.sin(a) * 0.3
-      break
-    }
-    default: {
-      // Scenario: arms swinging low and the hips with them, then both arms up and pointing.
-      const k = Math.sin(w * 0.5)
-      stance(0.92 - Math.abs(s1) * 0.05, 0.15, 0.1 + k * 0.1, 0.1 - k * 0.1)
-      if (bar % 2 === 1 && (t % 2) > 1.2) arms(2.7, 0.1, 2.7, 0.1, 0.4, 0.4)
-      else arms(0.3 + tri(w * 0.5) * 0.7, 0.4, 0.3 - tri(w * 0.5) * 0.7, 0.4, 0.15, 0.15)
-      tgt[F.roll] = k * 0.1
-      tgt[F.twist] = -k * 0.25
-      break
-    }
-  }
-}
-/** The arm fields, kept while the legs walk (a dancer who moves keeps dancing from the waist up). */
-const ARM_F = [F.tL, F.abL, F.elL, F.tR, F.abR, F.elR, F.head] as const
-const armKeep = new Float32Array(ARM_F.length)
-function dance(p: Player, i: number, d: number, t: number, len: number, dt: number) {
-  dancePose(d, t, len)
-  const speed = Math.hypot(p.vx, p.vz)
-  if (speed > 1.0 && d !== 10) {
-    for (let j = 0; j < ARM_F.length; j++) armKeep[j] = tgt[ARM_F[j]]
-    gait[i] += dt * Math.PI * 2 * (0.9 + speed * 0.17)
-    gaitPose(p, gait[i], speed, false)
-    for (let j = 0; j < ARM_F.length; j++) tgt[ARM_F[j]] = armKeep[j]
-  }
-}
-
 /** The holder on a field goal: down on his right knee, left foot forward, a finger on the ball (D60). */
 function holdPose() {
   tgt[F.H] = 0
@@ -1172,14 +942,56 @@ function shadowGeo(): THREE.BufferGeometry {
 
 const tmpPos = { x: 0, y: 0, z: 0 }
 const root = new THREE.Matrix4()
-const hip = new THREE.Matrix4()
-const chest = new THREE.Matrix4()
 const limb = new THREE.Matrix4()
 const m = new THREE.Matrix4()
 const r = new THREE.Matrix4()
 const t = new THREE.Matrix4()
 const sc = new THREE.Matrix4()
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
+
+// D127: the skeleton for the dancers, and each player's last pose in its terms (so a dance starts from it).
+const springs = new PoseSprings(MAX)
+const rig = newRig()
+const danceTgt = new Float32Array(NC)
+const capPose = new Float32Array(MAX * NC)
+const capOk = new Uint8Array(MAX)
+const invM = new THREE.Matrix4()
+const cv = new THREE.Vector3()
+const ce = new THREE.Vector3()
+/** The gameplay rig's pose (in `rig` and `root`) as a skeleton pose: hips, back, where the hands and feet are. */
+function capture(i: number, H: number, lean: number, twist: number) {
+  const q = capPose.subarray(i * NC, i * NC + NC)
+  q.set(STAND)
+  invM.copy(root).invert()
+  cv.setFromMatrixPosition(rig.hip).applyMatrix4(invM)
+  q[SC.px] = cv.x
+  q[SC.H] = H
+  q[SC.pz] = cv.z
+  q[SC.pYaw] = -twist * 0.5
+  q[SC.cPitch] = lean
+  q[SC.cYaw] = twist * 1.5
+  for (let k = 0; k < 2; k++) {
+    const side = k === 0 ? 1 : -1
+    const f = k === 0 ? SC.lfx : SC.rfx
+    cv.set(0, -SHIN, 0).applyMatrix4(rig.shin[k]).applyMatrix4(invM)
+    q[f] = side * cv.x
+    q[f + 1] = cv.y - FOOT_H
+    q[f + 2] = cv.z
+    const h = k === 0 ? SC.lhx : SC.rhx
+    invM.copy(rig.chest).invert()
+    cv.set(0, -FORE, 0).applyMatrix4(rig.fore[k]).applyMatrix4(invM)
+    ce.setFromMatrixPosition(rig.fore[k]).applyMatrix4(invM)
+    q[h] = side * cv.x
+    q[h + 1] = cv.y
+    q[h + 2] = cv.z
+    // Where the elbow points, from the line shoulder → hand.
+    const mx = ce.x - (side * SHOULDER_W + cv.x) / 2
+    const mz = ce.z - cv.z / 2
+    q[h + 3] = Math.atan2(side * mx, -mz)
+    invM.copy(root).invert()
+  }
+  capOk[i] = 1
+}
 
 /** Shiny parts (D120): Phong highlights from the sun; everything else is Lambert (matte, cheaper). */
 const SHEEN: Record<string, THREE.MeshPhongMaterialParameters> = {
@@ -1288,8 +1100,8 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
         }
       }
       // Celebrating (D119): the hero and the teammates who've joined him dance.
-      const dn = danceOf(s, p.id)
-      if (dn >= 0 && p.downT <= 0) dance(p, i, dn, s.celebration!.t, CELEBRATE.len, dt)
+      // D127: dancers are drawn by the skeleton (dances.ts), below.
+      const dn = p.downT <= 0 ? danceOf(s, p.id) : -1
       // Down on the turf (tackled, dove, stumbled), in any phase: the whistle mustn't stand him up.
       if (p.downT > 0) {
         if (downAt[i] < 0) downAt[i] = now
@@ -1335,40 +1147,94 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
         m.multiply(sc.makeScale(1.05 * air, 1, along * air))
         shadows.setMatrixAt(shN++, m)
       }
-      const aL = cur[o + F.aL]
-      const aR = cur[o + F.aR]
-      let kL = cur[o + F.kL]
-      let kR = cur[o + F.kR]
-      // Planted stances carry a hip height: solve the knees so both feet stay on the grass.
-      let H = cur[o + F.H]
-      if (tgt[F.H] > 0) {
-        kL = solveKnee(H, aL)
-        kR = solveKnee(H, aR)
-      }
-      H = Math.max(legHeight(aL, kL), legHeight(aR, kR))
-      const lean = cur[o + F.lean]
-      const twist = cur[o + F.twist]
-
-      // Build: root (position, facing, whole-body pitch) → hips → torso → limbs.
+      // Build: root (position, facing, height) → hips → torso → limbs.
       const hIn = p.heightIn || HEIGHT_IN[p.pos] + (((p.id * 37) % 5) - 2) * 0.5
       const sy = hIn / 74
       const sw = Math.max(0.88, Math.min(1.25, Math.sqrt((p.mass || MASS[p.pos]) / 235)))
-      root.makeTranslation(pos.x, pos.y + cur[o + F.lift], pos.z)
       // Engaged in a block: square up to the man you're fighting.
       const foe = p.engaged >= 0 ? s.players[p.engaged] : undefined
       const yawDraw = foe ? Math.atan2(foe.x - p.x, foe.z - p.z) : p.yaw
-      root.multiply(r.makeRotationY(yawDraw + spinAngle(p) + downTurn[i]))
-      root.multiply(r.makeRotationZ(cur[o + F.roll]))
-      root.multiply(r.makeRotationX(cur[o + F.bp]))
-      root.multiply(sc.makeScale(sy, sy, sy))
-      hip.copy(root).multiply(t.makeTranslation(0, H, 0)).multiply(r.makeRotationY(-twist * 0.5))
-      place('pelvis', i, p, recolor, c, () => m.copy(hip).multiply(sc.makeScale(sw, 1, sw)))
-      chest.copy(hip).multiply(r.makeRotationX(lean)).multiply(r.makeRotationY(twist * 1.5))
-      place('torso', i, p, recolor, c, () => m.copy(chest).multiply(t.makeTranslation(0, 0.02, 0)).multiply(sc.makeScale(sw, 1, sw)))
-      place('pads', i, p, recolor, c, () => m.copy(chest).multiply(t.makeTranslation(0, TORSO - 0.06, -0.01)).multiply(sc.makeScale(sw, 1, sw)))
-      // The head looks ahead even when the back is flat.
-      const neck = -lean * 0.75
-      const headYaw = cur[o + F.head] - twist
+      if (dn >= 0) {
+        // D127: dancing, on the skeleton: the dance's keyframes, the legs walking if he moves, the feet
+        // on the grass, and springs for the follow-through.
+        sampleDance(dn, s.celebration!.t, danceTgt)
+        if (spd > 1.0 && danceWalks(dn)) {
+          gait[i] += dt * Math.PI * 2 * (0.9 + spd * 0.17)
+          walkLegs(danceTgt, gait[i], spd)
+        }
+        groundContact(danceTgt, sw)
+        if (!springs.live[i]) springs.set(i, capOk[i] ? capPose.subarray(i * NC, i * NC + NC) : STAND)
+        springs.step(i, danceTgt, dt)
+        const pose = springs.view(i)
+        groundContact(pose, sw)
+        root.makeTranslation(pos.x, pos.y, pos.z).multiply(r.makeRotationY(yawDraw)).multiply(sc.makeScale(sy, sy, sy))
+        buildRig(pose, sw, root, rig)
+      } else {
+        springs.live[i] = 0
+        const aL = cur[o + F.aL]
+        const aR = cur[o + F.aR]
+        let kL = cur[o + F.kL]
+        let kR = cur[o + F.kR]
+        // Planted stances carry a hip height: solve the knees so both feet stay on the grass.
+        let H = cur[o + F.H]
+        if (tgt[F.H] > 0) {
+          kL = solveKnee(H, aL)
+          kR = solveKnee(H, aR)
+        }
+        H = Math.max(legHeight(aL, kL), legHeight(aR, kR))
+        const lean = cur[o + F.lean]
+        const twist = cur[o + F.twist]
+        root.makeTranslation(pos.x, pos.y + cur[o + F.lift], pos.z)
+        root.multiply(r.makeRotationY(yawDraw + spinAngle(p) + downTurn[i]))
+        root.multiply(r.makeRotationZ(cur[o + F.roll]))
+        root.multiply(r.makeRotationX(cur[o + F.bp]))
+        root.multiply(sc.makeScale(sy, sy, sy))
+        rig.hip.copy(root).multiply(t.makeTranslation(0, H, 0)).multiply(r.makeRotationY(-twist * 0.5))
+        rig.chest.copy(rig.hip).multiply(r.makeRotationX(lean)).multiply(r.makeRotationY(twist * 1.5))
+        // The head looks ahead even when the back is flat.
+        const neck = -lean * 0.75
+        const headYaw = cur[o + F.head] - twist
+        rig.head.copy(rig.chest).multiply(t.makeTranslation(0, TORSO + 0.2, 0.03)).multiply(r.makeRotationX(neck)).multiply(r.makeRotationY(headYaw))
+        // Legs (side −1 = the player's right, at −x when he faces +z).
+        for (let k2 = 0; k2 < 2; k2++) {
+          const side = k2 === 0 ? 1 : -1
+          const a = side === 1 ? aL : aR
+          const kn = side === 1 ? kL : kR
+          limb.copy(rig.hip).multiply(t.makeTranslation(side * HIP_W * sw, -0.02, 0)).multiply(r.makeRotationZ(side * cur[o + F.spread])).multiply(r.makeRotationX(-a))
+          rig.thigh[k2].copy(limb)
+          limb.multiply(t.makeTranslation(0, -THIGH, 0)).multiply(r.makeRotationX(kn))
+          rig.shin[k2].copy(limb)
+          limb.multiply(t.makeTranslation(0, -SHIN, 0)).multiply(r.makeRotationX(a - kn))
+          rig.foot[k2].copy(limb).multiply(t.makeTranslation(0, -0.03, 0))
+        }
+        // Arms: world angle → shoulder angle in the leaned torso's frame.
+        const kw = cur[o + F.knees]
+        for (let k2 = 0; k2 < 2; k2++) {
+          const side = k2 === 0 ? 1 : -1
+          let tw = cur[o + (side === 1 ? F.tL : F.tR)]
+          let ab = cur[o + (side === 1 ? F.abL : F.abR)]
+          let el = cur[o + (side === 1 ? F.elL : F.elR)]
+          if (kw > 0.01) {
+            const ik = kneeArm(side, H, lean, side === 1 ? aL : aR, cur[o + F.spread], sw)
+            tw += (ik[0] - tw) * kw
+            ab += (ik[1] - ab) * kw
+            el += (ik[2] - el) * kw
+          }
+          const th = tw + lean
+          limb.copy(rig.chest).multiply(t.makeTranslation(side * SHOULDER_W * sw, TORSO - 0.1, 0))
+          limb.multiply(r.makeRotationZ(side * ab)).multiply(r.makeRotationX(-th))
+          rig.upper[k2].copy(limb)
+          limb.multiply(t.makeTranslation(0, -UPPER, 0)).multiply(r.makeRotationX(-el))
+          rig.fore[k2].copy(limb)
+        }
+        // A celebration is on: keep this pose in the skeleton's terms, so a dance he joins starts from it.
+        if (s.celebration) capture(i, H, lean, twist)
+        else capOk[i] = 0
+      }
+
+      place('pelvis', i, p, recolor, c, () => m.copy(rig.hip).multiply(sc.makeScale(sw, 1, sw)))
+      place('torso', i, p, recolor, c, () => m.copy(rig.chest).multiply(t.makeTranslation(0, 0.02, 0)).multiply(sc.makeScale(sw, 1, sw)))
+      place('pads', i, p, recolor, c, () => m.copy(rig.chest).multiply(t.makeTranslation(0, TORSO - 0.06, -0.01)).multiply(sc.makeScale(sw, 1, sw)))
       // Numbers, front and back, following the curve of the jersey.
       if (nums) {
         const str = String(p.num ?? 0)
@@ -1381,7 +1247,7 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
             const x = backSide ? -read : read
             const z = torsoZ(x) + 0.012
             const tilt = torsoTilt(x)
-            m.copy(chest).multiply(sc.makeScale(sw, 1, sw)).multiply(t.makeTranslation(x, y, backSide ? -z : z))
+            m.copy(rig.chest).multiply(sc.makeScale(sw, 1, sw)).multiply(t.makeTranslation(x, y, backSide ? -z : z))
             m.multiply(r.makeRotationY(backSide ? Math.PI - tilt : tilt)).multiply(limb.makeScale(w, h, 1))
             nums.setMatrixAt(numN, m)
             num.digit.setX(numN, +str[k2])
@@ -1393,50 +1259,26 @@ export function Players({ runner, hideId }: { runner: GameRunner; hideId: number
           }
         }
       }
-      const head = () => m.copy(chest).multiply(t.makeTranslation(0, TORSO + 0.2, 0.03)).multiply(r.makeRotationX(neck)).multiply(r.makeRotationY(headYaw))
-      place('helmet', i, p, recolor, c, head)
-      place('mask', i, p, recolor, c, head)
-      // Legs (side −1 = the player's right, at −x when he faces +z).
-      for (const side of [1, -1]) {
-        const a = side === 1 ? aL : aR
-        const kn = side === 1 ? kL : kR
-        limb.copy(hip).multiply(t.makeTranslation(side * HIP_W * sw, -0.02, 0)).multiply(r.makeRotationZ(side * cur[o + F.spread])).multiply(r.makeRotationX(-a))
-        place('thigh', i, p, recolor, c, () => m.copy(limb).multiply(sc.makeScale(sw, 1, sw)))
-        place('stripe', i, p, recolor, c, () => m.copy(limb).multiply(sc.makeScale(sw, 1, sw)))
-        limb.multiply(t.makeTranslation(0, -THIGH, 0)).multiply(r.makeRotationX(kn))
-        place('shin', i, p, recolor, c, () => m.copy(limb))
-        limb.multiply(t.makeTranslation(0, -SHIN, 0)).multiply(r.makeRotationX(a - kn))
-        place('shoe', i, p, recolor, c, () => m.copy(limb).multiply(t.makeTranslation(0, -0.03, 0)))
+      place('helmet', i, p, recolor, c, () => m.copy(rig.head))
+      place('mask', i, p, recolor, c, () => m.copy(rig.head))
+      for (let k2 = 0; k2 < 2; k2++) {
+        place('thigh', i, p, recolor, c, () => m.copy(rig.thigh[k2]).multiply(sc.makeScale(sw, 1, sw)))
+        place('stripe', i, p, recolor, c, () => m.copy(rig.thigh[k2]).multiply(sc.makeScale(sw, 1, sw)))
+        place('shin', i, p, recolor, c, () => m.copy(rig.shin[k2]))
+        place('shoe', i, p, recolor, c, () => m.copy(rig.foot[k2]))
       }
-      // Arms: world angle → shoulder angle in the leaned torso's frame.
-      const kw = cur[o + F.knees]
-      for (const side of [1, -1]) {
-        let tw = cur[o + (side === 1 ? F.tL : F.tR)]
-        let ab = cur[o + (side === 1 ? F.abL : F.abR)]
-        let el = cur[o + (side === 1 ? F.elL : F.elR)]
-        if (kw > 0.01) {
-          const ik = kneeArm(side, H, lean, side === 1 ? aL : aR, cur[o + F.spread], sw)
-          tw += (ik[0] - tw) * kw
-          ab += (ik[1] - ab) * kw
-          el += (ik[2] - el) * kw
-        }
-        const th = tw + lean
-        limb.copy(chest).multiply(t.makeTranslation(side * SHOULDER_W * sw, TORSO - 0.1, 0))
-        limb.multiply(r.makeRotationZ(side * ab)).multiply(r.makeRotationX(-th))
-        place('upper', i, p, recolor, c, () => m.copy(limb))
-        place('band', i, p, recolor, c, () => m.copy(limb))
-        limb.multiply(t.makeTranslation(0, -UPPER, 0)).multiply(r.makeRotationX(-el))
-        place('fore', i, p, recolor, c, () => m.copy(limb))
-        place('glove', i, p, recolor, c, () => m.copy(limb).multiply(t.makeTranslation(0, -FORE - 0.02, 0)))
-        if (side === -1) {
-          // The tuck: in the crook of the right arm, against the ribs.
-          anchorV.set(0, -FORE * 0.45, 0.06).applyMatrix4(limb)
-          BALL_ANCHOR[i * 4] = anchorV.x
-          BALL_ANCHOR[i * 4 + 1] = anchorV.y
-          BALL_ANCHOR[i * 4 + 2] = anchorV.z
-          BALL_ANCHOR[i * 4 + 3] = 1
-        }
+      for (let k2 = 0; k2 < 2; k2++) {
+        place('upper', i, p, recolor, c, () => m.copy(rig.upper[k2]))
+        place('band', i, p, recolor, c, () => m.copy(rig.upper[k2]))
+        place('fore', i, p, recolor, c, () => m.copy(rig.fore[k2]))
+        place('glove', i, p, recolor, c, () => m.copy(rig.fore[k2]).multiply(t.makeTranslation(0, -FORE - 0.02, 0)))
       }
+      // The tuck: in the crook of the right arm, against the ribs.
+      anchorV.set(0, -FORE * 0.45, 0.06).applyMatrix4(rig.fore[1])
+      BALL_ANCHOR[i * 4] = anchorV.x
+      BALL_ANCHOR[i * 4 + 1] = anchorV.y
+      BALL_ANCHOR[i * 4 + 2] = anchorV.z
+      BALL_ANCHOR[i * 4 + 3] = 1
     }
     if (shadows) {
       for (let j = shN; j < shadows.count; j++) shadows.setMatrixAt(j, HIDDEN)
