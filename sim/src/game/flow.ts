@@ -349,6 +349,12 @@ function startHuddle(s: GameState): void {
   callPlays(s)
 }
 
+/** Dev/tests: call the next play again from the current situation (to check the calls offered in a
+ *  set situation, D106). Only in the huddle. */
+export function devRecall(s: GameState): void {
+  if (s.phase === 'huddle') callPlays(s)
+}
+
 function callPlays(s: GameState): void {
   s.nextCall = null
   s.awaitingCall = humanCalls(s)

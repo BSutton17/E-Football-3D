@@ -63,7 +63,9 @@ export interface DefCall {
   /** Corners press (1 yd) instead of off (7 yd). */
   press: boolean
   blurb: string
-  tags: ('blitz' | 'man' | 'zone' | 'twoHigh' | 'oneHigh' | 'prevent')[]
+  tags: ('blitz' | 'man' | 'zone' | 'twoHigh' | 'oneHigh' | 'prevent' | 'goalLine')[]
+  /** How often the coach calls it in an ordinary situation (D106); the situation scales it. */
+  freq?: number
   /** The jobs are written with the offense's strength (more receivers) on the right, and mirror when
    *  it's on the left (D89: split-field coverages, Cover 6 and Cover 9). */
   strongRight?: boolean
@@ -77,47 +79,47 @@ const DL = { DE_L: R, DT_L: R, DT_R: R, DE_R: R } as const
 
 export const DEF_CALLS: DefCall[] = [
   {
-    id: 'cover1', name: 'Cover 1 Man', front: 'nickel', press: true, tags: ['man', 'oneHigh'],
+    id: 'cover1', name: 'Cover 1 Man', freq: 13, front: 'nickel', press: true, tags: ['man', 'oneHigh'],
     jobs: { ...DL, MIKE: M, WILL: Z('robber'), NB: M, CB_L: M, CB_R: M, FS: Z('deepMiddle'), SS: M },
     blurb: 'Man everywhere, one deep safety, a robber in the middle.',
   },
   {
-    id: 'cover2', name: 'Cover 2 Zone', front: 'nickel', press: true, tags: ['zone', 'twoHigh'],
+    id: 'cover2', name: 'Cover 2 Zone', freq: 11, front: 'nickel', press: true, tags: ['zone', 'twoHigh'],
     jobs: { ...DL, MIKE: Z('hookL'), WILL: Z('hookR'), NB: Z('middleHook'), CB_L: Z('flatL'), CB_R: Z('flatR'), FS: Z('deepHalfL'), SS: Z('deepHalfR') },
     blurb: 'Two deep halves, corners sink in the flats, three underneath.',
   },
   {
-    id: 'tampa2', name: 'Tampa 2', front: '43', press: true, tags: ['zone', 'twoHigh'],
+    id: 'tampa2', name: 'Tampa 2', freq: 7, front: '43', press: true, tags: ['zone', 'twoHigh'],
     jobs: { ...DL, SAM: Z('hookR'), MIKE: Z('tampaMiddle'), WILL: Z('hookL'), CB_L: Z('flatL'), CB_R: Z('flatR'), FS: Z('deepHalfL'), SS: Z('deepHalfR') },
     blurb: 'Cover 2 with the middle linebacker running the deep middle.',
   },
   {
-    id: 'cover3', name: 'Cover 3 Sky', front: '43', press: false, tags: ['zone', 'oneHigh'],
+    id: 'cover3', name: 'Cover 3 Sky', freq: 26, front: '43', press: false, tags: ['zone', 'oneHigh'],
     jobs: { ...DL, SAM: Z('hookR'), MIKE: Z('hookL'), WILL: Z('curlFlatL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle'), SS: Z('curlFlatR') },
     blurb: 'Three deep, four under. The base zone.',
   },
   {
-    id: 'cover3n', name: 'Nickel Cover 3', front: 'nickel', press: false, tags: ['zone', 'oneHigh'],
+    id: 'cover3n', name: 'Nickel Cover 3', freq: 8, front: 'nickel', press: false, tags: ['zone', 'oneHigh'],
     jobs: { ...DL, MIKE: Z('hookL'), WILL: Z('hookR'), NB: Z('curlFlatR'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle'), SS: Z('curlFlatL') },
     blurb: 'Cover 3 with a nickel corner in the curl/flat.',
   },
   {
-    id: 'cover4', name: 'Cover 4 Quarters', front: 'nickel', press: false, tags: ['zone', 'twoHigh'],
+    id: 'cover4', name: 'Cover 4 Quarters', freq: 11, front: 'nickel', press: false, tags: ['zone', 'twoHigh'],
     jobs: { ...DL, MIKE: Z('hookL'), WILL: Z('hookR'), NB: Z('middleHook'), CB_L: Z('quarter1'), CB_R: Z('quarter4'), FS: Z('quarter2'), SS: Z('quarter3') },
     blurb: 'Four deep quarters. Strong against verticals, can rally to the run.',
   },
   {
-    id: 'cover2man', name: '2-Man', front: 'nickel', press: true, tags: ['man', 'twoHigh'],
+    id: 'cover2man', name: '2-Man', freq: 6, front: 'nickel', press: true, tags: ['man', 'twoHigh'],
     jobs: { ...DL, MIKE: M, WILL: M, NB: M, CB_L: M, CB_R: M, FS: Z('deepHalfL'), SS: Z('deepHalfR') },
     blurb: 'Man underneath with two deep safeties over the top.',
   },
   {
-    id: 'cover0', name: 'Cover 0 Blitz', front: '43', press: true, tags: ['man', 'blitz'],
+    id: 'cover0', name: 'Cover 0 Blitz', freq: 2, front: '43', press: true, tags: ['man', 'blitz'],
     jobs: { ...DL, SAM: M, MIKE: R, WILL: R, CB_L: M, CB_R: M, FS: M, SS: M },
     blurb: 'Six rush, man everywhere, nobody deep. All or nothing.',
   },
   {
-    id: 'fireZone', name: 'Fire Zone Blitz', front: '43', press: false, tags: ['zone', 'blitz', 'oneHigh'],
+    id: 'fireZone', name: 'Fire Zone Blitz', freq: 4, front: '43', press: false, tags: ['zone', 'blitz', 'oneHigh'],
     jobs: { DE_L: Z('curlFlatL'), DT_L: R, DT_R: R, DE_R: R, SAM: R, MIKE: R, WILL: Z('hookL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle'), SS: Z('curlFlatR') },
     blurb: 'Five rush with a lineman dropping: pressure, three deep, three under.',
   },
@@ -126,49 +128,49 @@ export const DEF_CALLS: DefCall[] = [
   // Cover 6: quarters to the strength (the corner and the strong safety, the nickel in the curl/flat),
   // Cover 2 to the weak side (a cloud corner in the flat, the free safety on the deep half).
   {
-    id: 'cover6', name: 'Cover 6', front: 'nickel', press: false, tags: ['zone', 'twoHigh'], strongRight: true,
+    id: 'cover6', name: 'Cover 6', freq: 6, front: 'nickel', press: false, tags: ['zone', 'twoHigh'], strongRight: true,
     jobs: { ...DL, MIKE: Z('hookL'), WILL: Z('hookR'), NB: Z('curlFlatR'), CB_R: Z('quarter4'), SS: Z('quarter3'), FS: Z('deepHalfL'), CB_L: Z('flatL') },
     blurb: 'Quarters to the strength, Cover 2 to the weak side. Two-high, sturdy against the pass.',
   },
   // Cover 9: the mirror image. Cover 2 to the strength (the cloud corner in the flat, the strong safety
   // on the half), quarters to the weak side (the linebacker carries the weak curl/flat).
   {
-    id: 'cover9', name: 'Cover 9', front: 'nickel', press: false, tags: ['zone', 'twoHigh'], strongRight: true,
+    id: 'cover9', name: 'Cover 9', freq: 5, front: 'nickel', press: false, tags: ['zone', 'twoHigh'], strongRight: true,
     jobs: { ...DL, MIKE: Z('curlFlatL'), WILL: Z('middleHook'), NB: Z('hookR'), CB_R: Z('flatR'), SS: Z('deepHalfR'), FS: Z('quarter2'), CB_L: Z('quarter1') },
     blurb: 'Cover 2 to the strength, quarters to the weak side. A cloud corner sits on the strong flat.',
   },
   {
-    id: 'samBlitz', name: 'Sam Blitz', front: '43', press: false, tags: ['zone', 'blitz', 'oneHigh'],
+    id: 'samBlitz', name: 'Sam Blitz', freq: 3, front: '43', press: false, tags: ['zone', 'blitz', 'oneHigh'],
     jobs: { ...DL, SAM: R, MIKE: Z('middleHook'), WILL: Z('curlFlatL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle'), SS: Z('curlFlatR') },
     blurb: 'The strong-side linebacker comes off the edge; Cover 3 behind it.',
   },
   {
-    id: 'midBlitz', name: 'Mid Blitz', front: '43', press: false, tags: ['zone', 'blitz', 'oneHigh'],
+    id: 'midBlitz', name: 'Mid Blitz', freq: 3, front: '43', press: false, tags: ['zone', 'blitz', 'oneHigh'],
     jobs: { ...DL, MIKE: R, SAM: Z('hookR'), WILL: Z('curlFlatL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle'), SS: Z('curlFlatR') },
     blurb: 'The Mike shoots the A gap. Five rush, three deep, three under.',
   },
   {
-    id: 'willBlitz', name: 'Will Blitz 1', front: 'nickel', press: true, tags: ['man', 'blitz', 'oneHigh'],
+    id: 'willBlitz', name: 'Will Blitz 1', freq: 3, front: 'nickel', press: true, tags: ['man', 'blitz', 'oneHigh'],
     jobs: { ...DL, WILL: R, MIKE: M, NB: M, CB_L: M, CB_R: M, FS: Z('deepMiddle'), SS: M },
     blurb: 'Weak-side linebacker blitzes, man behind it with one safety deep.',
   },
   {
-    id: 'safetyBlitz', name: 'Safety Blitz', front: '43', press: true, tags: ['man', 'blitz', 'oneHigh'],
+    id: 'safetyBlitz', name: 'Safety Blitz', freq: 2, front: '43', press: true, tags: ['man', 'blitz', 'oneHigh'],
     jobs: { ...DL, SS: R, SAM: M, MIKE: M, WILL: Z('robber'), CB_L: M, CB_R: M, FS: Z('deepMiddle') },
     blurb: 'The strong safety walks down late and comes. Man coverage, a robber underneath.',
   },
   {
-    id: 'nickelBlitz', name: 'Nickel Blitz', front: 'nickel', press: true, tags: ['man', 'blitz', 'oneHigh'],
+    id: 'nickelBlitz', name: 'Nickel Blitz', freq: 2, front: 'nickel', press: true, tags: ['man', 'blitz', 'oneHigh'],
     jobs: { ...DL, NB: R, MIKE: M, WILL: M, CB_L: M, CB_R: M, SS: M, FS: Z('deepMiddle') },
     blurb: 'The slot corner blitzes from the edge. Fast pressure, man everywhere.',
   },
   {
-    id: 'creeper', name: 'Creeper', front: 'nickel', press: false, tags: ['zone', 'blitz', 'oneHigh'],
+    id: 'creeper', name: 'Creeper', freq: 3, front: 'nickel', press: false, tags: ['zone', 'blitz', 'oneHigh'],
     jobs: { DE_L: Z('curlFlatL'), DT_L: R, DT_R: R, DE_R: R, WILL: R, MIKE: Z('middleHook'), NB: Z('curlFlatR'), SS: Z('hookL'), CB_L: Z('deepThirdL'), CB_R: Z('deepThirdR'), FS: Z('deepMiddle') },
     blurb: 'Simulated pressure: a linebacker comes, an end drops. Still only four rush.',
   },
   {
-    id: 'goalLine', name: 'Goal Line', front: '43', press: true, tags: ['man'],
+    id: 'goalLine', name: 'Goal Line', freq: 1, front: '43', press: true, tags: ['man', 'goalLine'],
     jobs: { ...DL, SAM: M, MIKE: R, WILL: M, CB_L: M, CB_R: M, FS: M, SS: M },
     blurb: 'Everyone tight to the line. Stop the run.',
   },

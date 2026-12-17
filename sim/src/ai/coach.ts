@@ -4,7 +4,7 @@
 import { FIELD } from '../constants'
 import { random, type RngState } from '../rng'
 import type { GameState, PlayCall } from '../types'
-import { DEF_BY_ID, DEF_CALLS, defKind } from '../plays/defense'
+import { DEF_BY_ID, DEF_CALLS, ZONES, defKind, type DefCall } from '../plays/defense'
 import { PLAYBOOK, PLAY_BY_ID, type OffPlay } from '../plays/playbook'
 
 function weighted<T>(rng: RngState, items: [T, number][]): T {
@@ -39,6 +39,129 @@ export function passRate(s: GameState): number {
   return p
 }
 
+// ── What a play looks like to the coach (D106) ─────────────────────────────────────────────────────
+// The user: "Why are we calling cover four on 1st and goal from the 1. Why are we calling four verts on
+// 4th and 1". The old coach nudged weights by a play's tags; a play with no tag for the situation could
+// still come up. Now every pass play is judged by the depth of its routes (is anyone near the sticks? is
+// every route deep? do they fit in the end zone?) and every defense by its shape (how many deep, how
+// many rush, man or zone, heavy or light front). See CATCHING-TACKLING-PLAYCALLING.md §3.
+
+/** Where a route is usually caught, in yards past the line of scrimmage. */
+export const ROUTE_DEPTH: Record<string, number> = {
+  flat: 2, drag: 4, quick_out: 4.5, return: 3, cross: 9, go: 20, fade: 16, seam: 18, angle: 5, delay: 6,
+  swing: 0, check_down: 2, flare: 2, hitch: 5, slant: 6, zig: 5, curl: 10, out: 10, comeback: 12, dig: 12,
+  post: 19, corner: 18, wheel: 16, deep_cross: 16, texas: 7, slip: -1, tunnel: 0, bubble: 0,
+}
+
+/** The catch depth of each receiver's route in a pass play (blocks left out), primary read first. */
+export function routeDepths(play: OffPlay): { primary: number; depths: number[] } {
+  const depthOf = (role: string): number | null => {
+    const name = play.routes[role as keyof typeof play.routes]
+    if (!name || name === 'block') return null
+    const path = play.paths?.[role as keyof typeof play.paths]
+    if (path?.length) {
+      // An authored route: where it breaks, or its far end for a vertical (capped like a go route).
+      const deepest = Math.max(...path.map((q) => q[1]))
+      return Math.min(20, ROUTE_SETTLES.has(name) ? deepest : Math.max(ROUTE_DEPTH[name] ?? deepest, Math.min(deepest, 20)))
+    }
+    return ROUTE_DEPTH[name] ?? 8
+  }
+  const depths: number[] = []
+  for (const role of Object.keys(play.routes)) {
+    const d = depthOf(role)
+    if (d !== null) depths.push(d)
+  }
+  const first = play.screen ? play.screen.target : play.reads[0]
+  return { primary: (first && depthOf(first)) ?? depths[0] ?? 0, depths }
+}
+const ROUTE_SETTLES = new Set(['curl', 'comeback', 'hitch', 'check_down', 'flat', 'return', 'out', 'quick_out', 'texas', 'angle', 'delay', 'dig', 'drag', 'cross', 'slant'])
+
+/** The situation, as the coach reads it. */
+export function situation(s: GameState) {
+  const { down, distance, yardLine } = s.sit
+  const toGoal = 100 - yardLine
+  /** Yards needed for a first down (or the score, goal to go). */
+  const need = Math.min(distance, toGoal)
+  return {
+    down,
+    need,
+    toGoal,
+    goal: toGoal <= 3,
+    inside10: toGoal <= 10,
+    redZone: toGoal <= 20,
+    short: need <= 2,
+    long: need >= 8,
+    /** A down the offense must convert or give the ball up (3rd, or 4th going for it). */
+    money: down >= 3,
+    backedUp: yardLine <= 5,
+  }
+}
+
+const HEAVY = new Set(['goalLine', 'iForm'])
+const UNDER_CENTER = new Set(['goalLine', 'iForm', 'singleback'])
+
+/** How well a pass play fits the situation (a multiplier). */
+export function passFit(play: OffPlay, s: GameState): number {
+  const st = situation(s)
+  const { primary, depths } = routeDepths(play)
+  if (!depths.length) return 1
+  const min = Math.min(...depths)
+  const room = st.toGoal + 10 // past this, a route runs out of the back of the end zone
+  let w = 1
+  // Routes that reach the sticks without running far past them.
+  const converts = depths.filter((d) => d >= st.need - 0.5 && d <= Math.max(st.need + 14, 18) && d <= room).length
+  if (st.money) {
+    if (converts === 0) w *= st.need >= 5 ? 0.02 : 0.1
+    else w *= 1 + 0.45 * Math.min(converts, 3)
+    if (primary >= st.need - 0.5 && primary <= room) w *= 1.8
+    else if (st.need >= 6 && primary < st.need - 2) w *= 0.35
+    // A short yard to go needs a quick throw: nothing but deep routes is the wrong call (Four Verts on
+    // 4th & 1).
+    if (st.short && min >= 10) w *= 0.01
+    if (st.short && depths.filter((d) => d >= 15).length >= 3) w *= 0.02
+    if (st.short && primary > 12) w *= 0.15
+  } else if (st.short) {
+    // 1st / 2nd & short: a shot down the field is fine now and then, not the rule.
+    if (min >= 10) w *= 0.45
+  }
+  if (st.long && !st.money && primary < 4) w *= 0.6
+  // Near the goal line the field is short: routes that can't fit are dead.
+  if (st.inside10) {
+    const usable = depths.filter((d) => d <= room).length
+    if (usable === 0) w *= 0.02
+    else if (min > room) w *= 0.05
+    if (play.tags.includes('deep') && st.goal) w *= 0.15
+  }
+  if (st.goal) {
+    if (play.kind === 'pa') w *= 2
+    if (play.kind === 'screen') w *= 0.3
+  }
+  // Backed up at your own goal line: no long-developing drop-backs.
+  if (st.backedUp && min >= 10) w *= 0.3
+  return w
+}
+
+/** How well a run fits the situation (a multiplier). */
+export function runFit(play: OffPlay, s: GameState): number {
+  const st = situation(s)
+  const scheme = play.run?.scheme
+  let w = 1
+  if (st.short && (st.money || st.goal)) {
+    w *= ({ sneak: 1, dive: 3, power: 3, insideZone: 2.2, counter: 1.1, outsideZone: 0.5, jetSweep: 0.35, draw: 0.15 } as Record<string, number>)[scheme ?? ''] ?? 1
+    if (HEAVY.has(play.formation)) w *= 2.2
+    else if (UNDER_CENTER.has(play.formation)) w *= 1.4
+    else w *= 0.6
+  } else if (st.short) {
+    if (scheme === 'draw') w *= 0.4
+    if (HEAVY.has(play.formation)) w *= 1.5
+  }
+  if (st.long && st.money) w *= scheme === 'draw' ? 3 : 0.5
+  else if (st.long) w *= scheme === 'draw' ? 1.8 : scheme === 'counter' ? 1.2 : 1
+  if (st.goal && scheme === 'jetSweep') w *= 0.6
+  if (st.goal && !HEAVY.has(play.formation)) w *= 0.6
+  return w
+}
+
 /** Situational weight for every play of one kind (pass or run). */
 function offenseWeights(s: GameState, pass: boolean): [OffPlay, number][] {
   const { down, distance, yardLine } = s.sit
@@ -57,10 +180,9 @@ function offenseWeights(s: GameState, pass: boolean): [OffPlay, number][] {
     if (play.tags.includes('goalLine') && !goal && !short) w *= 0.1
     if (short && play.tags.includes('short')) w *= 2.5
     if (distance >= 8 && pass) {
-      if (play.tags.includes('deep')) w *= 1.8
+      if (play.tags.includes('deep')) w *= 1.4
       if (play.tags.includes('quick') || play.kind === 'screen') w *= down >= 3 ? 0.6 : 1
     }
-    if (goal && play.tags.includes('deep')) w *= 0.2
     // Authored routes can't run through the back of the end zone (E-Football-Two recommend.js).
     if (play.paths && toGoal < 20) {
       const deepest = Math.max(...Object.values(play.paths).flatMap((p) => p!.map((q) => q[1])))
@@ -69,6 +191,7 @@ function offenseWeights(s: GameState, pass: boolean): [OffPlay, number][] {
     if (play.kind === 'screen') w *= 0.55
     if (play.kind === 'pa' && down <= 2 && distance <= 10) w *= 1.5
     if (play.kind === 'pa' && down >= 3) w *= 0.3
+    w *= pass ? passFit(play, s) : runFit(play, s)
     // The core book is hand-tuned for this engine; keep it in the mix next to the 150 ported plays.
     if (play.source !== 'efb2') w *= pass ? 5 : 2
     // Motion plays (D96): a little more often, so they show up on the menu and in the coach's calls.
@@ -139,42 +262,89 @@ export function offerOffense(s: GameState, rng: RngState, coachId: string): stri
   return out
 }
 
-function defenseWeights(s: GameState): Record<string, number> {
-  const { down, distance, yardLine, quarter, clock, score, possession } = s.sit
-  const w: Record<string, number> = { cover3: 26, cover1: 13, cover2: 11, cover4: 11, tampa2: 7, cover3n: 8, cover2man: 6, fireZone: 4, cover0: 2, goalLine: 0, cover6: 6, cover9: 5, samBlitz: 3, midBlitz: 3, willBlitz: 3, safetyBlitz: 2, nickelBlitz: 2, creeper: 3 }
-  if (down >= 3 && distance >= 7) {
-    w.cover1 += 8
-    w.cover2man += 8
-    w.fireZone += 6
-    w.cover0 += 4
-    w.cover4 += 6
-    w.willBlitz += 4
-    w.nickelBlitz += 3
-    w.creeper += 4
+/** A defensive call's shape, for the coach. */
+export function defShape(d: DefCall) {
+  let deep = 0
+  let rush = 0
+  for (const j of Object.values(d.jobs)) {
+    if (j?.kind === 'zone' && ZONES[j.zone].deep) deep++
+    if (j?.kind === 'rush') rush++
   }
-  if (distance <= 2) {
-    w.cover1 += 10
-    w.cover0 += 5
-    w.cover2 -= 6
-    w.cover4 -= 6
+  // Safeties high at the snap: two (halves, quarters, split-field) or one (Cover 1 / Cover 3) or none.
+  const high = d.tags.includes('twoHigh') ? 2 : d.tags.includes('oneHigh') ? 1 : deep >= 2 ? 2 : deep
+  return { deep, high, rush, man: d.tags.includes('man'), blitz: d.tags.includes('blitz'), heavy: HEAVY_FRONTS.has(d.front), light: LIGHT_FRONTS.has(d.front) }
+}
+const HEAVY_FRONTS = new Set<string>(['goal', '46', '43', '34'])
+const LIGHT_FRONTS = new Set<string>(['dime', 'quarter'])
+
+/** How well a defense fits the situation (a multiplier). Situation only, never the offense's call. */
+export function defFit(d: DefCall, s: GameState): number {
+  const st = situation(s)
+  const sh = defShape(d)
+  const { quarter, clock, score, possession } = s.sit
+  const goalCall = d.tags.includes('goalLine')
+  let w = 1
+  if (st.goal) {
+    // At the goal line there's no deep part of the field to protect: stack the box, play tight man.
+    if (sh.deep >= 2) w *= 0
+    else if (sh.deep === 1) w *= 0.4
+    if (goalCall) w *= 12
+    if (sh.man) w *= 1.6
+    if (sh.blitz) w *= 1.5
+    if (sh.light) w *= 0
+  } else if (st.inside10) {
+    if (sh.high >= 2 && sh.deep >= 4) w *= 0.25
+    if (goalCall) w *= st.short ? 6 : 0.3
+    if (sh.man) w *= 1.5
+    if (sh.light) w *= 0.2
+  } else if (goalCall) {
+    // The goal-line front only on a yard or less to go.
+    w *= st.short && st.money && st.need <= 1 ? 2.5 : 0
   }
-  if (yardLine >= 80) {
-    w.cover1 += 10
-    w.cover0 += 4
-    w.fireZone += 4
+  if (st.short && st.money) {
+    // 3rd / 4th & short: load up against the run and the quick throw.
+    if (sh.high >= 2) w *= 0.06
+    else if (sh.deep >= 3) w *= 0.5
+    if (sh.man) w *= 1.6
+    if (sh.blitz) w *= 1.5
+    if (sh.heavy) w *= 1.6
+    if (sh.light) w *= 0.05
+  } else if (st.short) {
+    if (sh.high >= 2) w *= 0.4
+    if (sh.light) w *= 0.3
   }
-  if (yardLine >= 96 && distance <= 3) w.goalLine = 60
-  // Defending a lead late: deep zones.
+  if (st.long && st.money) {
+    // 3rd / 4th & long: keep everything in front of the sticks.
+    if (sh.deep >= 2) w *= 1.8
+    if (sh.deep === 0) w *= 0.3
+    if (sh.light) w *= 2.2
+    if (sh.heavy && !sh.blitz) w *= 0.6
+  } else if (st.long) {
+    if (sh.deep >= 2) w *= 1.3
+    if (sh.light) w *= 1.3
+  } else if (!st.short && st.money) {
+    // 3rd & medium: tight coverage on the sticks, some pressure.
+    if (sh.man) w *= 1.3
+    if (sh.blitz) w *= 1.2
+  }
+  if (st.redZone && !st.inside10 && sh.man) w *= 1.3
+  // Defending a lead late: deep zones, no all-out pressure.
   const defMargin = score[1 - possession] - score[possession]
-  if (quarter >= 4 && clock < 150 && defMargin > 0) {
-    w.cover4 += 25
-    w.cover2 += 10
-    w.cover0 = 0
+  if (quarter >= 4 && clock < 150 && defMargin > 0 && !st.inside10) {
+    if (sh.deep >= 2) w *= 2.5
+    if (sh.deep === 0) w *= 0
+    if (sh.blitz) w *= 0.4
   }
+  return w
+}
+
+function defenseWeights(s: GameState): Record<string, number> {
+  const w: Record<string, number> = {}
+  for (const d of DEF_CALLS) w[d.id] = (d.freq ?? 3) * defFit(d, s)
   // A human corner on this defense (D94): lean toward man coverage, so he gets a receiver of his own
   // to cover. Man calls (any call with the man tag, blitzes included) go from about 1 in 5 to about 2
   // in 5.
-  if (s.players.some((p) => p.human && p.team !== possession && p.pos === 'CB')) {
+  if (s.players.some((p) => p.human && p.team !== s.sit.possession && p.pos === 'CB')) {
     for (const d of DEF_CALLS) if (d.tags.includes('man') && (w[d.id] ?? 0) > 0) w[d.id] *= MAN_FOR_HUMAN_CB
   }
   return w
@@ -185,7 +355,7 @@ export const MAN_FOR_HUMAN_CB = 2.5
 
 export function chooseDefense(s: GameState, rng: RngState): string {
   const w = defenseWeights(s)
-  return weighted(rng, DEF_CALLS.map((d) => [d.id, w[d.id] ?? 1] as [string, number]))
+  return weighted(rng, DEF_CALLS.map((d) => [d.id, w[d.id] ?? 0] as [string, number]))
 }
 
 /** Three defensive calls: always one zone, one man and one pressure (E-Football-Two recommend.js), the
@@ -199,7 +369,7 @@ export function offerDefense(s: GameState, rng: RngState, coachId: string): stri
       out.push(coachId)
       continue
     }
-    const pool = DEF_CALLS.filter((d) => defKind(d) === kind && (w[d.id] ?? 1) > 0).map((d) => [d.id, w[d.id] ?? 1] as [string, number])
+    const pool = DEF_CALLS.filter((d) => defKind(d) === kind && (w[d.id] ?? 0) > 0).map((d) => [d.id, w[d.id] ?? 0] as [string, number])
     if (pool.length) out.push(weighted(rng, pool))
   }
   return out

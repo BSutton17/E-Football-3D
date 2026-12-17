@@ -1,7 +1,7 @@
 // A full game (M3): you play your offensive position when your team has the ball and your defensive
 // position when it doesn't. HUD: scoreboard, your assignment, what just happened, the play call.
 import { useFoldState } from '../device/foldable'
-import { attackDir, callingSide, canCallForBall, PERIOD_BREAK, crowdPressure, jamTarget, newGame, PLAY_BY_ID, tagOf, leaders, statLine, viewHuman, type GameEvent, type GameState, type Player } from '@efb/sim'
+import { attackDir, callingSide, devRecall, canCallForBall, PERIOD_BREAK, crowdPressure, jamTarget, newGame, PLAY_BY_ID, tagOf, leaders, statLine, viewHuman, type GameEvent, type GameState, type Player } from '@efb/sim'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameRunner } from '../game/runner'
 import { input } from '../input/InputManager'
@@ -356,7 +356,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   useEffect(() => {
     runner.getInput = () => input.sample()
     // Dev builds and ?dev=1: expose the runner for debugging and the Playwright checks.
-    if (import.meta.env.DEV || new URLSearchParams(location.search).has('dev')) Object.assign(window as unknown as Record<string, unknown>, { __runner: runner, __input: input })
+    if (import.meta.env.DEV || new URLSearchParams(location.search).has('dev')) Object.assign(window as unknown as Record<string, unknown>, { __runner: runner, __input: input, __recall: () => devRecall(runner.state) })
   }, [runner])
 
   useEffect(() => {

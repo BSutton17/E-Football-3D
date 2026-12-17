@@ -11,6 +11,26 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D106, situational play calling
+
+**What was built:** the computer coach judges every play by its shape (details in DECISIONS D106):
+- **Offense:** route depths against the sticks and the end zone; runs by scheme and formation.
+- **Defense:** deep players, high safeties, rushers, man or zone.
+
+No more Four Verts on 4th & 1 or Cover 4 at the goal line.
+
+**How it was checked:**
+- `npm run typecheck` passes. `npx vitest run`: 272 tests in 53 files pass, 7 of them new in
+  `playcalling.test.ts`. `npm run build` succeeds.
+- Browser (`scripts/drive-d106.mjs`), desktop and phone, looked at:
+  - 4th & 1 as QB: offered Power O, Stick, HB Dive (phone: HB Dive, Stick, Inside Zone);
+  - 1st & goal at the 1 as LB: offered Goal Line and Cover 0.
+
+**Unfinished:** at the goal line the defense menu shows 2 cards: there is no zone call that fits there
+yet. D107 (more defensive formations) adds one.
+
+---
+
 ## 2026-12-14: D105, the online lobby restyled; Cincinnati's city on every side
 
 **What was built** (details in DECISIONS D105):

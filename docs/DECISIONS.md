@@ -3291,3 +3291,40 @@ designed it" and "The bengals stadium should have more city buildings filling up
 - Paycor Stadium really sits between downtown and the river, with the Banks district beside it.
 - The buildings are all in the one instanced mesh the skyline already used; the river adds one mesh. Only
   Cincinnati changed. Other stadiums with a skyline keep theirs.
+
+## D106: Situational play calling, judged by each play's shape
+
+The user (2026-12-17): "Ai play calling needs to be drastically improved on both sides. Why are we
+calling cover four on 1st and goal from the 1. Why are we calling four verts on 4th and 1".
+
+**Why it happened:** the coach weighed plays by a few tags. Four Verts had no tag that said "not on short
+yardage", and Cover 4 kept 5 of its 11 weight points at the goal line, so both came up now and then.
+
+**What changed** (`sim/src/ai/coach.ts`):
+- **Offense:** each pass play is measured by its route depths: where each route is usually caught (a table
+  of the route tree; authored E-Football-Two paths by their own depth), and its first read.
+  - 3rd/4th down: routes that reach the sticks (and not 15+ yards past them) raise a play's weight; a play
+    with none falls to almost nothing (×0.02 when 5+ yards are needed). A first read at the sticks counts
+    most.
+  - 3rd/4th & short: a play with only deep routes, or 3+ routes of 15+ yards, is ×0.01–0.02.
+  - Inside the 10: routes that don't fit in the end zone don't count.
+  - Runs by scheme and formation: power/dive/inside zone from under center on short yardage (heavy sets
+    at the goal line), draws on long yardage, no sweeps or draws on 3rd & 1.
+- **Defense:** each call is measured by its shape: how many play deep, one high safety or two, how many
+  rush, man or zone. Each call's ordinary frequency is now on the call itself (`freq`), so new calls
+  (D107) plug in.
+  - Goal line (3 yd or less): two-deep and three-deep shells are ×0; the goal-line call, man and pressure
+    are up.
+  - 3rd/4th & short: two-high shells ×0.06.
+  - 3rd/4th & long: deep coverage up, zero-deep down, light fronts up.
+  - A lead late: deep zones, no Cover 0.
+- The run/pass split (`passRate`) is unchanged.
+
+**Checked by `sim/test/playcalling.test.ts`** (thousands of calls per situation):
+- 1st & goal at the 1: never a two-deep coverage, never Cover 4; the goal-line call 30%+.
+- 4th & 1: Four Verts never; plays with 3+ deep routes under 0.3%.
+- 3rd & 12: passes with no route at the sticks under 3%; the first read at the sticks 60%+.
+- 3rd & 1: draws, sweeps and outside zone under 15% of runs.
+
+`devRecall` (sim) and `window.__recall` (dev builds) call the next play again after a test sets the
+situation in the huddle (`scripts/drive-d106.mjs`).

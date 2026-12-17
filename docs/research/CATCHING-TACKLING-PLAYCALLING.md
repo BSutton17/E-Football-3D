@@ -73,6 +73,21 @@ What coaches teach:
 - **Defense:** a computer defense calls more man and blitz on 3rd & long and in the red zone. It plays
   prevent/deep zones only with a lead late. It never reads the offense's call (E-Football-Two lesson 1).
 
+**Situational fit (D106).** The tendencies above are rates; what a coach actually calls also has to fit
+the yardage. Standard coaching practice, and what the user asked for:
+- **3rd/4th & short (1–2 yd):** runs from under center (power, iso/dive, inside zone, the sneak) and quick
+  throws whose first read is at or just past the sticks (stick, slant/flat, quick out). Not verticals:
+  a pass that needs 2–3 seconds and 15+ yards to complete has to be thrown into a defense that is loaded up
+  for the short gain.
+- **3rd/4th & long:** routes that reach the sticks (curl, dig, out at 10–12 yd, dagger, deep cross). A
+  play whose every route ends short of the sticks only converts with yards after the catch. A draw is
+  the one run that fits (the defense is in pass rush).
+- **Goal to go inside the 3:** the field is 3 yards plus a 10-yard end zone deep. Deep-shell coverage
+  (Cover 2, Cover 4 quarters, Cover 6/9) protects grass that isn't there; defenses go to goal-line fronts
+  and tight man. Offenses use heavy sets (I-form, goal line), play-action and fades/slants/flats.
+- **Defense on 3rd & short:** loaded box, man, pressure; two-high shells are rare. **3rd & long:**
+  coverage over the sticks, deep help, lighter fronts.
+
 ## 4. Screen passes that actually work
 
 How a screen works:
