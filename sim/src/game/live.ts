@@ -27,6 +27,10 @@ import { FORMATIONS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
 import { humanJamClick, stepJams } from './jam'
 import { callForBall } from './callball'
+import { GESTURE } from './presnap'
+
+/** How long the QB's snap clap shows after the snap (s), D113. */
+export const SNAP_CLAP = 0.3
 
 /** Snap the ball (called by flow.ts when the play starts). */
 export function snap(s: GameState): void {
@@ -37,6 +41,11 @@ export function snap(s: GameState): void {
   s.ball.carrier = qb ? qb.id : -1
   s.ball.y = 0.3
   for (const p of s.players) p.ai.gest = p.ai.gestT = p.ai.showT = 0
+  // The clap that sent the snap (D113): drawn for the first moment of the play.
+  if (qb) {
+    qb.ai.gest = GESTURE.clap
+    qb.ai.gestT = SNAP_CLAP
+  }
   emit(s, 'snap')
 }
 

@@ -11,6 +11,37 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D113, the QB claps on the snap, the motion and a fake count
+
+**What changed:**
+- **Snap clap:** on every snap, the QB (human or computer) gets a clap gesture, drawn as one quick clap in
+  the first 0.3 s of the play. The snap isn't delayed.
+- **Motion clap:** a hike that starts pre-snap motion also claps.
+- **Hard-count clap:** the human QB's hard count claps too.
+- **Computer fake counts (new):** the computer QB now fakes the count too, only while a human is reading
+  the defense (the 6–14 s wait). It happens on about 30% of plays, or 60% on 3rd/4th and 2 or less. It
+  uses the same `hardCount()` as the human's, so blitzers may show and the defense may jump offside.
+- See D113 for the details.
+
+**How it was checked:**
+- typecheck: 0 errors.
+- vitest: 58 files, 286 tests pass. New `sim/test/clap.test.ts`:
+  - a human hard count claps, and the clap fades;
+  - a human snap claps;
+  - over 34 computer snaps, all 34 clap and 9 were preceded by a fake count.
+- build: OK.
+- Screenshots (`scripts/drive-d113.mjs`, `off=RB`), desktop and phone, looked at. The human running back
+  looks at the QB from behind, with both arms up in front mid-clap.
+  - The fake was forced in dev (`fakeAt`), and the clap was held 2 s (`gestT`) so the shot would catch it.
+
+**Not checked or not done:**
+- The 0.3 s snap clap wasn't caught in a screenshot. The render code is the same kind of arm pose, but I
+  haven't seen it on screen.
+- The human QB can't see his own clap: the first-person view hides his body.
+- There's no clap sound; the game has no audio.
+- My first tries from the linebacker's view didn't show the QB: an under-center QB is hidden behind the
+  center.
+
 ## 2026-12-17: D112, phone assists: run to the catch any direction; steer before the catch
 
 **What changed:**

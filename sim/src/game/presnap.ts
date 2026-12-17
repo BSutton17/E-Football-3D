@@ -228,6 +228,14 @@ export function presnapLife(s: GameState, dt: number): void {
   }
 }
 
+/** D113: the QB claps: the snap, the start of the motion, or a fake (hard) count. */
+export function qbClap(s: GameState, len = 0.45): void {
+  const qb = s.players.find((p) => p.onField && p.team === s.sit.possession && p.ai.tag === 'QB')
+  if (!qb) return
+  qb.ai.gest = GESTURE.clap
+  qb.ai.gestT = len
+}
+
 function gesture(p: Player, rng: RngState, kind: number): void {
   p.ai.gest = kind
   p.ai.gestT = r(rng, 0.8, 1.6)
@@ -242,6 +250,7 @@ export function hardCount(s: GameState): 'offside' | 'falseStart' | null {
   const play = s.play
   if (!play || play.special) return null
   play.hardCounts = (play.hardCounts ?? 0) + 1
+  qbClap(s)
   const loud = crowdPressure(s)
   const rng = s.rng
   const def = 1 - s.sit.possession

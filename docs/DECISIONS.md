@@ -3541,3 +3541,29 @@ aims), not on defense, not on kicks.
 the player over where he looks; steering keeps him in charge.
 
 Tests: 2 new in `client/src/input/assist.test.ts`.
+
+## D113: The QB claps on the snap, the motion and a fake count; the computer QB fakes the count
+
+The user asked: "Both ai and human qb should clap when hiking the ball, they should also clap when fake
+hiking it."
+
+**The snap clap:** `snap()` gives the QB (human or computer) a clap gesture. The renderer draws one quick
+clap, hands meeting in front, in the first 0.3 s of the play (`SNAP_CLAP`). The snap itself is not
+delayed. Holding the snap back a quarter second for a clap first would change the feel of the hike key,
+and every timing in the game is tuned to the snap coming at once. A hike that starts a pre-snap motion
+(D96) also gets a clap, the way a QB signals the man in motion.
+
+**The fake count clap:** the human QB's hard count (double-tap hike, D25) now claps too (`qbClap`). The
+QB's gesture fades in the presnap by itself (the defense's gestures tick in `presnapLife`).
+
+**The computer QB fakes the count too** (new). Before, only the human could hard-count. This happens only
+when there's time on the snap timer, which means a human is reading the defense (6–14 s). The chance is
+30% of plays, or 60% on 3rd/4th and 2 or less, the downs where real offenses lean on the hard count to
+draw the defense offside. The fake comes at a random moment 1.2 s or more before the snap. It is the same
+`hardCount()` as the human's: blitzers may show, a lineman may jump (offside), a road crowd may cause a
+false start. The pick uses `hashGauss` on the play's noise, so it draws nothing from the game's random
+stream unless it fires.
+
+**Rejected:**
+- Delaying the snap for a clap first (above).
+- Fake counts in all-computer games (1.6 s presnap): nobody is reading, and they would only add fouls.

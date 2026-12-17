@@ -335,6 +335,8 @@ export interface PlayState {
   delayed?: boolean
   /** Hard counts the human QB has used this play (max 2). */
   hardCounts?: number
+  /** D113: the computer QB's fake count this play, at this many seconds left on the snap timer (−1 none). */
+  fakeAt?: number
   /** For player stats: who threw (−1 none) and who made the tackle (−1 none). */
   passer?: number
   tackler?: number

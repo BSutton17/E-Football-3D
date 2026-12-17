@@ -8,7 +8,7 @@
 //
 // Units are yards. Angles: a limb's angle is measured from straight down, + = forward.
 // This is the ONE component to replace if real models are swapped in later (VISION.md).
-import { FIELD, JAM, PLAY_BY_ID, spinAngle, type DownLook, type GameState, type Player, type Pos } from '@efb/sim'
+import { FIELD, JAM, PLAY_BY_ID, SNAP_CLAP, spinAngle, type DownLook, type GameState, type Player, type Pos } from '@efb/sim'
 
 const FIELD_W = FIELD.WIDTH
 import { useFrame } from '@react-three/fiber'
@@ -669,6 +669,14 @@ function livePose(s: GameState, p: Player, i: number, t: number, dt: number) {
     tgt[F.kL] = tgt[F.kR] = 0.2
   }
   if (p.move === 'stumble') tgt[F.lean] += 0.4
+  // The QB's clap that sent the snap (D113): one quick clap, hands meeting in front.
+  if (p.ai.gest === 3 && p.ai.tag === 'QB' && s.play && s.play.snapT >= 0) {
+    const u = (s.time - s.play.snapT) / SNAP_CLAP
+    if (u >= 0 && u < 1) {
+      const c = 0.3 - 0.45 * Math.sin(u * Math.PI)
+      arms(1.3, 0.95, 1.3, 0.95, c, c)
+    }
+  }
 }
 
 /** The holder on a field goal: down on his right knee, left foot forward, a finger on the ball (D60). */

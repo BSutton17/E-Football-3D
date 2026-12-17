@@ -21,7 +21,8 @@ import { attackDir, humanPlayer, setupPlay, toggleKeepIn } from './setup'
 import { carryBall, snap, stepLive } from './live'
 import { setupKick, snapKick, stepKickLive } from './kicks'
 import { choosableFoul, enforceAfterPlay, foulName, preSnapFoul } from './penalties'
-import { hardCount, presnapLife } from './presnap'
+import { hardCount, presnapLife, qbClap } from './presnap'
+import { hashGauss } from '../rng'
 import { askDecision, humanDecides } from './decisions'
 import { tagOf } from '../teams/apply'
 import { afterWhistle } from './afterplay'
@@ -106,6 +107,12 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
     const onField = s.players.filter((p) => p.human && p.onField)
     const hq = kickPlay ? undefined : onField.find((p) => p.ai.tag === 'QB' && p.team === s.sit.possession)
     const humanQb = !!hq
+    // The QB's clap (D113) fades on its own; the defense's gestures tick in presnapLife.
+    const offQb = s.players.find((p) => p.onField && p.team === s.sit.possession && p.ai.tag === 'QB')
+    if (offQb && offQb.ai.gestT > 0) {
+      offQb.ai.gestT -= dt
+      if (offQb.ai.gestT <= 0) offQb.ai.gest = 0
+    }
     // The man in motion is moving (D96): snap when he gets there, or early on a second hike.
     const mo = kickPlay ? undefined : s.play?.motion
     if (mo && mo.t >= 0) {
@@ -142,6 +149,18 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
         return
       }
     }
+    // The computer QB's fake count (D113): once in a while, more on short yardage, he claps and barks
+    // to make the defense jump or show its blitz. Only with time on the snap timer (a human is reading).
+    const fakeAt = s.play?.fakeAt ?? -1
+    if (!hq && !kickPlay && fakeAt > 0 && !s.readyCountdown && s.timer <= fakeAt && s.timer + dt > fakeAt) {
+      s.play!.fakeAt = -1
+      const foul = hardCount(s)
+      if (foul) {
+        preSnapFoul(s, false, foul)
+        lineUp(s)
+        return
+      }
+    }
     const hike = hq ? !!inputs[hq.id]?.hike || s.phaseT > PRESNAP_HUMAN_MAX : s.timer <= 0
     if (hike && !kickPlay && s.play?.special !== 'two' && preSnapFoul(s, delay && !s.play?.delayed)) {
       // No play: line up again from the new spot (after a delay of game, the snap comes on its own).
@@ -153,8 +172,9 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
       return
     }
     if (hike && mo && mo.t < 0) {
-      // The hike starts the motion (D96); the snap follows on its own.
+      // The hike starts the motion (D96) with a clap; the snap follows on its own.
       startMotion(s)
+      qbClap(s)
       return
     }
     if (hike) {
@@ -483,6 +503,20 @@ function lineUp(s: GameState): void {
   }
   if (defWait) s.timer = DEF_WAIT_MIN + random(s.rng) * (DEF_WAIT_MAX - DEF_WAIT_MIN)
   else if (offWait) s.timer = PRESNAP_HUMAN_OFFENSE
+  if (s.play) s.play.fakeAt = fakeCountAt(s, s.timer)
+}
+
+/** D113: when (snap-timer seconds left) the computer QB fakes the snap count this play, or −1. Short
+ *  yardage is when real QBs lean on the hard count (to draw the defense offside), so it's likelier then. */
+export const FAKE_COUNT = { chance: 0.3, shortChance: 0.6, minTimer: 2.5 }
+function fakeCountAt(s: GameState, timer: number): number {
+  const play = s.play
+  if (!play || play.special !== '' || timer < FAKE_COUNT.minTimer) return -1
+  const short = s.sit.down >= 3 && s.sit.distance <= 2
+  const u = 0.5 * (1 + Math.tanh(0.8 * hashGauss(play.noise, 7711)))
+  if (u > (short ? FAKE_COUNT.shortChance : FAKE_COUNT.chance)) return -1
+  const v = 0.5 * (1 + Math.tanh(0.8 * hashGauss(play.noise, 7712)))
+  return 1.2 + v * (timer - 2.2)
 }
 
 // ── After the whistle ───────────────────────────────────────────────────────────────────────────
