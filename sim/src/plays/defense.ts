@@ -154,11 +154,25 @@ export function alignRole(front: Front, role: DefRole, c: AlignCtx): { x: number
 /** What a defender does on a pass play. Zones name a landmark. */
 export type DefJob =
   | { kind: 'rush' }
-  | { kind: 'man' }
+  /** Man coverage. `target` (D126, the playbook): who he takes, counted the way coaches count
+   *  receivers: from the sideline in on each side (L1 the widest on the left as drawn, L2 the next one
+   *  in, ...), or RB the back. Missing, or no such receiver in the formation: matched automatically. */
+  | { kind: 'man'; target?: ManTarget }
   /** A zone: its landmark, or (edited in the playbook, D121) a spot of its own: x from the field's
    *  middle (+ = the defense's right as drawn) and depth past the LOS. `zone` is then the nearest kind. */
   | { kind: 'zone'; zone: ZoneId; x?: number; depth?: number }
   | { kind: 'spy' }
+
+export type ManTarget = 'L1' | 'L2' | 'L3' | 'R1' | 'R2' | 'R3' | 'RB'
+export const MAN_TARGETS: ManTarget[] = ['L1', 'L2', 'L3', 'R3', 'R2', 'R1', 'RB']
+const MIRROR_TARGET: Record<ManTarget, ManTarget> = { L1: 'R1', L2: 'R2', L3: 'R3', R1: 'L1', R2: 'L2', R3: 'L3', RB: 'RB' }
+
+/** D126: a defender's own spot at the snap, set in the playbook: x from the ball (+ = the defense's
+ *  right as drawn) and depth past the line. */
+export interface DefSpot {
+  x: number
+  depth: number
+}
 
 export type ZoneId =
   | 'deepHalfL' | 'deepHalfR' | 'deepThirdL' | 'deepMiddle' | 'deepThirdR' | 'quarter1' | 'quarter2' | 'quarter3' | 'quarter4'
@@ -201,6 +215,8 @@ export interface DefCall {
   /** The jobs are written with the offense's strength (more receivers) on the right, and mirror when
    *  it's on the left (D89: split-field coverages, Cover 6 and Cover 9). */
   strongRight?: boolean
+  /** D126: defenders the player moved in the playbook line up here instead of their usual spot. */
+  align?: Partial<Record<DefRole, DefSpot>>
 }
 
 const R: DefJob = { kind: 'rush' }
@@ -447,9 +463,28 @@ export function jobsFor(d: DefCall, strong: 1 | -1): Partial<Record<DefRole, Def
   for (const [role, job] of Object.entries(d.jobs) as [DefRole, DefJob][]) {
     out[MIRROR_ROLE[role] ?? role] = job.kind === 'zone'
       ? { ...Z(MIRROR_ZONE[job.zone] ?? job.zone), ...(job.x !== undefined ? { x: -job.x, depth: job.depth } : {}) }
+      : job.kind === 'man' && job.target ? { kind: 'man', target: MIRROR_TARGET[job.target] }
       : job
   }
   return out
+}
+
+/** D126: the moved defenders' spots, mirrored like the jobs when the strength is on the left. */
+export function alignFor(d: DefCall, strong: 1 | -1): Partial<Record<DefRole, DefSpot>> {
+  const a = d.align ?? {}
+  if (!d.strongRight || strong === 1) return a
+  const out: Partial<Record<DefRole, DefSpot>> = {}
+  for (const [role, sp] of Object.entries(a) as [DefRole, DefSpot][]) out[MIRROR_ROLE[role] ?? role] = { x: -sp.x, depth: sp.depth }
+  return out
+}
+
+/** D126: which receiver a man target names, from receivers' x (offsets from the ball) and which is the back. */
+export function pickTarget<T extends { x: number; back: boolean }>(t: ManTarget, recs: T[]): T | null {
+  if (t === 'RB') return recs.find((r) => r.back) ?? null
+  const side = t[0] === 'L' ? -1 : 1
+  const n = Number(t[1])
+  const row = recs.filter((r) => !r.back && Math.sign(r.x || 0.001) === side).sort((a, b) => Math.abs(b.x) - Math.abs(a.x))
+  return row[n - 1] ?? null
 }
 
 /** The badge on a defensive call: does it bring pressure, and is it man or zone? */
@@ -489,8 +524,10 @@ export function nearestZone(x: number, depth: number): ZoneId {
 // ── Playbook edits (D121) ─────────────────────────────────────────────────────────────────────────
 // The player can change any defender's job in any call (rush, man, spy, or a zone anywhere). The edits
 // replace those roles' jobs in DEF_CALLS itself, so the game, the coach and the play cards all use them.
-const ORIGINAL = Object.fromEntries(DEF_CALLS.map((d) => [d.id, { jobs: d.jobs, tags: d.tags }]))
+const ORIGINAL = Object.fromEntries(DEF_CALLS.map((d) => [d.id, { jobs: d.jobs, tags: d.tags, align: d.align }]))
 export type DefEdits = Record<string, Partial<Record<DefRole, DefJob>>>
+/** D126: the defenders the player moved, per call. */
+export type DefAligns = Record<string, Partial<Record<DefRole, DefSpot>>>
 
 /** The call as written, before any edits. */
 export function originalJobs(id: string): Partial<Record<DefRole, DefJob>> {
@@ -498,9 +535,11 @@ export function originalJobs(id: string): Partial<Record<DefRole, DefJob>> {
 }
 
 /** Apply the player's edits (all of them; a call not in `edits` goes back to as written). */
-export function customizeDefense(edits: DefEdits): void {
+export function customizeDefense(edits: DefEdits, aligns: DefAligns = {}): void {
   for (const d of DEF_CALLS) {
     const o = ORIGINAL[d.id]
+    const al = aligns[d.id]
+    d.align = al && Object.keys(al).length ? { ...(o.align ?? {}), ...al } : o.align
     const e = edits[d.id]
     if (!e || !Object.keys(e).length) {
       d.jobs = o.jobs

@@ -188,7 +188,12 @@ export function humanJamClick(s: GameState, h: Player, rng: RngState): boolean {
     return true
   }
   const v = jamTarget(s, h)
-  if (!v) return false
-  tryJam(s, h, v, rng)
-  return true
+  if (v) {
+    tryJam(s, h, v, rng)
+    return true
+  }
+  // D125 (the user: hand fighting was taken for calling for the ball): still in the fight (held up, or
+  // a jam or rip just tried and cooling down), a click is a fight click that does nothing yet, never a
+  // call for the ball.
+  return h.jamT > 0 || h.jamCd > 0
 }

@@ -14,6 +14,9 @@ export interface TouchButton {
 
 /** A phone button's style from the player's layout (Settings → Arrange phone buttons): his spot if he
  *  moved it, else the default from the CSS; and the size setting. */
+/** D125: a tap this close to a button (px) is a missed button press, not a click. */
+const NEAR_BUTTON = 28
+
 export function buttonStyle(cls: string, s: Settings): React.CSSProperties | undefined {
   const pos = s.touchLayout[cls]
   const sc = s.touchButtonScale ?? 1
@@ -40,6 +43,16 @@ export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; on
     input.stickY = 0
   }, [])
 
+  /** Within a thumb's width of one of the buttons (or the pause button)? */
+  const nearButton = (x: number, y: number): boolean => {
+    for (const el of document.querySelectorAll('.touch-layer .tbtn')) {
+      const r = el.getBoundingClientRect()
+      const dx = Math.max(r.left - x, 0, x - r.right)
+      const dy = Math.max(r.top - y, 0, y - r.bottom)
+      if (Math.hypot(dx, dy) < NEAR_BUTTON) return true
+    }
+    return false
+  }
   const down = (e: RPE<HTMLDivElement>) => {
     // Only fingers (and pens) drive the stick: a mouse on a touch-screen laptop must never move you.
     if (e.pointerType === 'mouse') return
@@ -88,7 +101,9 @@ export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; on
       lookId.current = null
       // A tap on the look side: throw (QB), catch / intercept, or dive; two quick taps swat.
       const moved = Math.hypot(e.clientX - tapStart.current.x, e.clientY - tapStart.current.y)
-      if (moved < 14 && performance.now() - tapStart.current.t < 280) input.click()
+      // D125: never a tap that just missed a button (a thumb going for JUMP or BALL CAM), and never a
+      // call for the ball (that's the CALL button's alone).
+      if (moved < 14 && performance.now() - tapStart.current.t < 280 && !nearButton(e.clientX, e.clientY)) input.click(true)
     }
   }
 
@@ -122,6 +137,8 @@ export function TouchControls({ buttons, onPause }: { buttons: TouchButton[]; on
                 input.touchSprint = !input.touchSprint
                 redraw((n) => n + 1)
               } else {
+                // D125: the action button calls for the ball only when it says CALL.
+                if (b.id === 'action') input.callButton = b.label === 'CALL'
                 input.press(b.id)
                 if (b.id === 'freeLook') redraw((n) => n + 1)
               }

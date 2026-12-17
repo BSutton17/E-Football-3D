@@ -237,9 +237,16 @@ export class InputManager {
     this.power = Math.max(0.05, Math.min(1, this.power + d))
   }
 
+  /** D125: the click pending this tick may not call for the ball (sent as `noCall`). */
+  private noCallEdge = false
+  /** D125: set just before a touch press of the action button: whether it said CALL. */
+  callButton = true
+
   /** A primary click (mouse button or a tap on the touch screen): throw / catch / dive; twice = swat. */
-  click() {
+  click(noCall = false) {
     const now = performance.now()
+    if (!this.clickEdge) this.noCallEdge = noCall
+    else this.noCallEdge = this.noCallEdge && noCall
     this.clickEdge = true
     if (now - this.lastClick <= DOUBLE_CLICK_MS) {
       this.dblEdge = true
@@ -276,7 +283,10 @@ export class InputManager {
     }
     this.down.add(a)
     this.edges.add(a)
-    if (a === 'action') this.click()
+    if (a === 'action') {
+      this.click(!this.callButton)
+      this.callButton = true
+    }
     if (a === 'jukeLeft' || a === 'jukeRight') {
       const now = performance.now()
       const dir = a === 'jukeLeft' ? -1 : 1
@@ -387,6 +397,7 @@ export class InputManager {
     inp.autoHands = getSettings().autoHands
     inp.touch = this.touch
     inp.click = this.clickEdge
+    inp.noCall = this.clickEdge && this.noCallEdge
     inp.dblClick = this.dblEdge
     // A keyboard-bound swat (action2 pressed) counts as a double-click.
     if (this.edges.has('action2')) inp.dblClick = true

@@ -111,4 +111,26 @@ describe('D61: jams and shoves at the line', () => {
     expect(shoved).toBeGreaterThan(1)
     expect(answered).toBeGreaterThan(0)
   })
+
+  // D125 (the user: hand fighting was taken for calling for the ball): clicking again right after a shove,
+  // while it cools down, is still hand fighting, not a call.
+  it('mashing the fight button after a shove never calls for the ball', () => {
+    let checked = 0
+    for (let seed = 1; seed <= 8; seed++) {
+      const s = atSnap(seed, 'off')
+      const me = s.players[s.humanId]
+      const cb = s.players.find((p) => p.onField && p.team !== s.sit.possession && p.pos === 'CB')!
+      faceOff(s, me, cb)
+      cb.yaw = Math.atan2(me.x - cb.x, me.z - cb.z)
+      step(s, click(s, me), DT)
+      if (me.jamCd <= 0) continue
+      checked++
+      for (let i = 0; i < 12 && me.jamCd > 0; i++) {
+        step(s, click(s, me), DT)
+        step(s, { [me.id]: neutralInput(me.yaw) }, DT)
+      }
+      expect(s.play!.lastCall).toBeUndefined()
+    }
+    expect(checked).toBeGreaterThan(0)
+  })
 })

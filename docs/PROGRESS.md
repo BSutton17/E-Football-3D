@@ -11,6 +11,26 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17 — Calls only from CALL (D125); playbook: move players, pick man targets (D126)
+
+- **D125 built:** hand-fight clicks in the cooldown never call for the ball; on a phone a tap that just
+  misses a button does nothing, a tap on open screen catches but never calls, and the action button
+  calls only when it says CALL (`PlayerInput.noCall`).
+- **D125 checked:** new sim tests (mashing SHOVE after a shove: no call, and the test fails on the old
+  code; a click marked noCall never calls). In the browser at 844×390, spying on the input layer during
+  a live play with CALL showing: open-screen tap → click(noCall); near misses by JUMP and BALL CAM → no
+  click; JUMP and BALL CAM → no click; CALL → click. (Pointer events fired in the page: a CDP touch
+  takes 0.8 s in headless Chromium, too long to count as a tap.)
+- **D126 built:** in Playbook, drag a defender to move where he lines up; in man, choose whom he covers
+  (Left/Right #1–#3, the Back, or Auto) by chip or by tapping the receiver.
+- **D126 checked:** new sim tests (a moved MIKE lines up 6 yd left and 2 deep in a real play and on the
+  card; CB_L on L1, R1, R2 and FS on the back take exactly those men; the card draws FS to the back).
+  Screenshots at 1280×720 and 844×390 (`scripts/drive-d126.mjs`): Mike dragged, the left corner put on
+  Right #2 (line drawn across, the target ringed in yellow); both saved. Looked at them.
+- typecheck clean; vitest 302 pass; build OK.
+- **Not checked:** on a real phone; whether a thumb still hits CALL when going for JUMP (the buttons
+  sit close: the near-miss test tapped above JUMP and landed on SPRINT).
+
 ## 2026-12-17 — Phone BALL CAM (D124)
 
 - **Built:** on a phone the LOOK button is now BALL CAM: the view locks onto the ball (QB's hands, then

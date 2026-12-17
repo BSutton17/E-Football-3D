@@ -180,7 +180,7 @@ function humanTick(s: GameState, p: Player, input: PlayerInput, dt: number, rng:
       } else p.handsT = HANDS_WINDOW
     } else if (input.click && !frozen && !hasBall && humanJamClick(s, p, rng)) {
       // A jam (or a shove, or ripping free) at the line (D61).
-    } else if (input.click && !frozen && !hasBall && callForBall(s, p, rng)) {
+    } else if (input.click && !input.noCall && !frozen && !hasBall && callForBall(s, p, rng)) {
       // Calling for the ball (D75).
     } else if (input.click && !frozen && !hasBall) {
       if (p.team === s.sit.possession) p.blockT = BLOCK_WINDOW

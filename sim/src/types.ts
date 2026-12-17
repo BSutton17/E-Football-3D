@@ -44,6 +44,9 @@ export interface PlayerInput {
   /** The primary button was pressed this tick (an edge): throw (QB), hands / intercept, block (offense),
    *  tackle (defense, near the carrier), and Ready before the snap (D50). */
   click: boolean
+  /** D125: this tick's click may not call for the ball (a phone tap on the screen, or the action button
+   *  pressed while it said SHOVE, JAM, RIP, BLOCK or HANDS): on a phone only the CALL button calls. */
+  noCall?: boolean
   /** A double-click this tick: swat the ball (defense) when it's in the air. */
   dblClick: boolean
   /** The QB's throw power from the power bar, 0..1. */

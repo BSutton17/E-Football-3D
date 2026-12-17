@@ -13,7 +13,7 @@ function until(s: GameState, c: () => boolean, inp: () => Record<number, ReturnT
 
 /** One pass play with the human at WR running straight down the field; clicks at the given times (s after
  *  the snap). Returns who the ball went to and the messages he got. */
-function play(seed: number, clicks: number[]) {
+function play(seed: number, clicks: number[], noCall = false) {
   const s = newGame({ seed, human: { team: 0, offPos: 'WR', defPos: 'CB' }, quarterSeconds: 300 })
   // The first snap of ours from scrimmage, with Four Verts called (the computer calls our plays).
   let ok = false
@@ -40,15 +40,29 @@ function play(seed: number, clicks: number[]) {
         pending.shift()
         calledOk ||= canCallForBall(s, me)
       }
-      return { [me.id]: { ...neutralInput(look), moveZ: dir, sprint: true, click } }
+      return { [me.id]: { ...neutralInput(look), moveZ: dir, sprint: true, click, noCall: click && noCall } }
     },
     60 * 8,
   )
   const msgs = s.events.filter((e) => e.kind === 'message' && e.a === me.id).map((e) => e.text ?? '')
-  return { toMe: s.play!.passThrown && s.ball.intended === me.id, msgs, calledOk }
+  return { toMe: s.play!.passThrown && s.ball.intended === me.id, msgs, calledOk, lastCall: s.play!.lastCall }
 }
 
 describe('call for the ball', () => {
+  // D125: a phone tap on the screen, or the action button pressed while it said SHOVE/RIP/HANDS, sends
+  // noCall: such a click never calls for the ball.
+  it('a click marked noCall never calls for the ball', () => {
+    let tried = 0
+    for (let seed = 1; seed <= 6; seed++) {
+      const r = play(seed, [1.1, 1.5, 2.0], true)
+      if (!r || !r.calledOk) continue
+      tried++
+      expect(r.lastCall).toBeUndefined()
+      expect(r.msgs.some((m) => /call/i.test(m))).toBe(false)
+    }
+    expect(tried).toBeGreaterThan(0)
+  })
+
   it('a call gets the ball thrown his way far more often than not calling', () => {
     let base = 0
     let called = 0

@@ -3862,3 +3862,45 @@ is, whether it is still in the QB's hands or in the air."
 - It ends when free look ends (a teammate catches it, or you do, or on defense the carrier is a runner
   past the QB); then the usual assists (follow the carrier) take over.
 - Computers keep the old free look (the mouse is quicker than a phone thumb, and it was asked for phones).
+
+## D125 — Only CALL calls for the ball (2026-12-17)
+
+The user: "The game still mistakes actions like hand fighting, jumping and ball cam button for calling
+for the ball."
+
+Three ways a click became a call:
+1. **Hand fighting:** after a shove, jam or rip there's a short cooldown; a click in it found no man to
+   fight and fell through to "call for the ball". Now, while still in the fight (held up, or cooling
+   down), a click is a fight click that waits, never a call (`humanJamClick`).
+2. **Taps on the screen:** on a phone a short tap anywhere on the right half is a click (catch, block,
+   swat). A thumb that just missed JUMP or BALL CAM tapped the screen, and the tap called for the ball.
+   Now a tap within 28 px of any button does nothing, and a tap on open screen still catches or swats,
+   but is marked `noCall`.
+3. **The action button's label changes under the thumb** (SHOVE → CALL, HANDS → CALL). The press now
+   carries the label it had: it can call only if it said CALL.
+
+`PlayerInput.noCall` (sent online too, sanitized in the room) tells the sim a click may not call. On a
+computer, a mouse click still calls (D75), and fight clicks in the cooldown no longer do.
+Rejected: a separate CALL button (one more button on a crowded phone screen; the action button
+already says CALL when a call is possible).
+
+## D126 — Playbook: move defenders, choose whom they cover (2026-12-17)
+
+The user: "allow me to change the positions of players, their assignments and even who they are
+manned on."
+
+- **Positions:** drag any defender on the playbook field to where he lines up (x from the ball, depth;
+  half-yard steps; 0.5–22 yd deep). In the game he lines up there, and the pre-snap adjustments
+  (man defenders walking over their man, apexing a slot) leave him where you put him. "Spot as drawn"
+  puts him back.
+- **Assignments:** as in D121 (rush/blitz, man, spy QB, zone anywhere).
+- **Who he's on in man:** Auto (the old matching: nearest, by position fit) or a receiver counted the
+  way coaches count, from the sideline in on each side: Left #1/#2/#3, Right #1/#2/#3, or the Back. Pick
+  a chip, or tap the receiver on the field. In a game, those defenders get their man first; if the
+  formation has no such receiver (Left #3 against two-by-two), he's matched automatically.
+- Calls written for the strength (Cover 6, Cover 9) mirror the spots and the targets with the strength,
+  like the jobs. The play card draws both.
+- Saved next to the D121 edits (a second localStorage key, so old saves still load). Online games still
+  use the book as written.
+- Rejected: naming targets by jersey or position (WR2, TE): formations change who stands where, and
+  coaches assign by alignment ("#2 strong"), which works against every formation.

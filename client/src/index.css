@@ -990,3 +990,6 @@ kbd { display: inline-block; min-width: 1.4em; padding: 0 4px; border-radius: 4p
   .ds-dance { padding: 4px 7px; font-size: 12px; }
   .dstudio .sv-views { left: 156px; }
 }
+.de-target { cursor: pointer; }
+.de-note { opacity: 0.6; font-size: 11px; }
+.de-resets { display: flex; gap: 6px; flex-wrap: wrap; }

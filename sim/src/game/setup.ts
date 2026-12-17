@@ -8,7 +8,7 @@ import type { Pos } from '../ratings'
 import { random, range, type RngState } from '../rng'
 import type { GameState, HumanSetup, PlayCall, Player, TeamId, Unit } from '../types'
 import { humanFor, humanOfSeat, restoreControl, syncHumanIds } from './humans'
-import { DEF_BY_ID, FRONT_ROLES, ZONES, alignRole, deepSlide, jobsFor, zoneSpot, type DefRole, type ZoneId } from '../plays/defense'
+import { DEF_BY_ID, FRONT_ROLES, ZONES, alignFor, alignRole, deepSlide, jobsFor, pickTarget, zoneSpot, type DefRole, type ManTarget, type ZoneId } from '../plays/defense'
 import { FORMATIONS, OL_SPOTS } from '../plays/formations'
 import { PLAY_BY_ID } from '../plays/playbook'
 import { NFL_BY_ID, applyNflTeam } from '../teams/apply'
@@ -287,6 +287,9 @@ export function setupPlay(s: GameState): void {
     p.lookYaw = p.yaw
   }
   const jobs = jobsFor(dcall, strong)
+  // D126: defenders the player moved in the playbook stand where he put them.
+  const moved = alignFor(dcall, strong)
+  const placed = new Set<number>()
   const twoHigh = dcall.tags.includes('twoHigh')
   // A cloud corner (his zone is the flat) squats at 4 yd instead of bailing from 7 (D89).
   const cbDepth = (role: 'CB_L' | 'CB_R') => {
@@ -301,12 +304,17 @@ export function setupPlay(s: GameState): void {
       bx, mid: FIELD.CENTER_X, strong, left: left.map((q) => q.x), right: right.map((q) => q.x), teLeft: teLeft?.x, teRight: teRight?.x,
       twoHigh, slide, cbDepthL: cbDepth('CB_L'), cbDepthR: cbDepth('CB_R'),
     })
-    at(p, spot.x, spot.depth)
+    const own = moved[tag]
+    if (own) {
+      at(p, bx + own.x, own.depth)
+      placed.add(p.id)
+    } else at(p, spot.x, spot.depth)
   }
 
   // ── Assignments ────────────────────────────────────────────────────────────
   const defenders = s.players.filter((p) => p.onField && p.team === def)
   const manDefs: Player[] = []
+  const targets = new Map<number, ManTarget>()
   for (const p of defenders) {
     const job = jobs[p.ai.tag as DefRole] ?? { kind: 'rush' }
     if (job.kind === 'rush') {
@@ -323,13 +331,14 @@ export function setupPlay(s: GameState): void {
     } else if (job.kind === 'man') {
       p.ai.role = 'man'
       manDefs.push(p)
+      if (job.target) targets.set(p.id, job.target)
     } else {
       p.ai.role = 'spy'
       p.ai.label = 'Spy the QB'
     }
   }
-  matchMan(manDefs, eligible, s)
-  zoneDiscipline(defenders, eligible, bx, dcall.press, losZ, dir)
+  matchMan(manDefs, eligible, s, targets, bx)
+  zoneDiscipline(defenders, eligible, bx, dcall.press, losZ, dir, placed)
 
   const qb = s.players[tagToId.QB]
   const routeOf = (tag: string) => play.routes[tag as keyof typeof play.routes]
@@ -455,7 +464,7 @@ export function toggleKeepIn(s: GameState, slot: number): '' | 'in' | 'out' {
  *    underneath zone defender from that side "apexes" a slot receiver nobody is over (SCHEMES.md §5a).
  */
 export const ZONE_FIT = { apex: true, manAlign: true, sortZones: true, underShift: 3, underShiftMax: 7, deepShade: 1.5, deepShadeMax: 3, split: 4.5, apexDepth: 5.5 }
-function zoneDiscipline(defs: Player[], eligible: Player[], bx: number, press: boolean, losZ: number, dir: 1 | -1): void {
+function zoneDiscipline(defs: Player[], eligible: Player[], bx: number, press: boolean, losZ: number, dir: 1 | -1, placed: Set<number> = new Set()): void {
   const wide = eligible.filter((r) => Math.abs(r.x - bx) > ZONE_FIT.split && (r.z - losZ) * dir > -2.5)
   const imb = wide.filter((r) => r.x > bx).length - wide.filter((r) => r.x < bx).length
   const zoned = defs.filter((p) => p.ai.role === 'zone' && p.ai.zoneKind in ZONES && p.ai.zoneKind !== 'robber')
@@ -476,7 +485,8 @@ function zoneDiscipline(defs: Player[], eligible: Player[], bx: number, press: b
     })
   }
   // Presnap: over every split receiver. Corners already sit on #1.
-  const moved = new Set<number>()
+  // D126: a defender the player placed in the playbook stays put.
+  const moved = new Set<number>(placed)
   const place = (p: Player, x: number, depth: number) => {
     p.x = clamp(x, 1, FIELD.WIDTH - 1)
     p.z = losZ + dir * depth
@@ -484,7 +494,7 @@ function zoneDiscipline(defs: Player[], eligible: Player[], bx: number, press: b
   }
   const isCorner = (p: Player) => p.ai.tag === 'CB_L' || p.ai.tag === 'CB_R'
   for (const p of defs) {
-    if (!ZONE_FIT.manAlign || p.ai.role !== 'man' || isCorner(p) || p.ai.target < 0) continue
+    if (!ZONE_FIT.manAlign || p.ai.role !== 'man' || isCorner(p) || p.ai.target < 0 || moved.has(p.id)) continue
     const r = wide.find((w) => w.id === p.ai.target)
     // Off the slot (5 yd), not pressed: only a nickel corner on a press call gets up on him.
     if (r) place(p, r.x - Math.sign(r.x - bx) * 0.9, press && p.pos === 'CB' ? 1.5 : 5)
@@ -570,7 +580,23 @@ export function humanMatchups(s: GameState, losZ: number, dir: 1 | -1, press: bo
  * force over permutations is fine at ≤ 6×6. Extra defenders become spies/robbers; extra receivers go
  * uncovered by man (zone players and the robber help). Ported idea: E-Football-Two `pairMan`.
  */
-function matchMan(defs: Player[], recs: Player[], s: GameState): void {
+function matchMan(defs: Player[], allRecs: Player[], s: GameState, targets: Map<number, ManTarget> = new Map(), bx = FIELD.CENTER_X): void {
+  if (!defs.length) return
+  // D126: a defender told whom to take (the playbook) gets him first, if he's in this formation.
+  const recs = [...allRecs]
+  const pinned: Player[] = []
+  const view = recs.map((r) => ({ r, x: r.x - bx, back: r.pos === 'RB' || r.pos === 'FB' }))
+  for (const d of defs) {
+    const t = targets.get(d.id)
+    if (!t) continue
+    const hit = pickTarget(t, view.filter((v) => recs.includes(v.r)))
+    if (!hit) continue
+    recs.splice(recs.indexOf(hit.r), 1)
+    d.ai.target = hit.r.id
+    d.ai.label = `Man: #${hit.r.num} (${hit.r.pos})`
+    pinned.push(d)
+  }
+  defs = defs.filter((d) => !pinned.includes(d))
   if (!defs.length) return
   const cost = (d: Player, r: Player) => {
     const fit = d.pos === 'CB' ? (r.pos === 'WR' ? 0 : r.pos === 'TE' ? 6 : 10) : d.pos === 'S' ? (r.pos === 'TE' ? 0 : r.pos === 'WR' ? 3 : 2) : (r.pos === 'RB' || r.pos === 'FB' ? 0 : r.pos === 'TE' ? 2 : 9)

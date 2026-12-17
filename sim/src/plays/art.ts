@@ -5,7 +5,7 @@
 // into a view: the offense sees downfield up with its own right on the right; the defense sees the same
 // picture turned 180°, so a card always matches what the player sees through his own eyes.
 import { FIELD } from '../constants'
-import { DEF_BY_ID, FRONT_ROLES, ZONES, alignRole, deepSlide, zoneSpot, type DefRole, type ZoneId } from './defense'
+import { DEF_BY_ID, FRONT_ROLES, ZONES, alignRole, deepSlide, pickTarget, zoneSpot, type DefRole, type ZoneId } from './defense'
 import { FORMATIONS, OL_SPOTS } from './formations'
 import { PLAY_BY_ID } from './playbook'
 import { ROUTE_DEF } from './routes'
@@ -138,7 +138,9 @@ export function defenseArt(defId: string): PlayArt {
   const roles = FRONT_ROLES[d.front].map((f) => f.role)
   for (const r of roles) {
     const at = alignRole(d.front, r, look)
-    pos[r] = { x: at.x, y: at.depth }
+    // D126: a defender moved in the playbook is drawn where he was put.
+    const own = d.align?.[r]
+    pos[r] = own ? { x: own.x, y: own.depth } : { x: at.x, y: at.depth }
   }
   const label = DEF_LABEL
   const taken = new Set<string>()
@@ -155,6 +157,17 @@ export function defenseArt(defId: string): PlayArt {
       art.zones.push({ owner: r, x: zx, y: z.depth, rx: cat === 'deep' ? 7 : 5, ry: cat === 'deep' ? 4.5 : 3, cat })
       art.lines.push({ owner: r, kind: 'zone', pts: [p, { x: zx, y: z.depth }] })
     } else man.push(r)
+  }
+  // D126: a defender told whom to take gets him first.
+  const view = LOOK.map((q) => ({ ...q, back: q.id === 'RB' }))
+  for (const r of [...man]) {
+    const job = d.jobs[r]
+    const t = job?.kind === 'man' ? job.target : undefined
+    const hit = t ? pickTarget(t, view.filter((q) => !taken.has(q.id))) : null
+    if (!hit) continue
+    taken.add(hit.id)
+    art.lines.push({ owner: r, kind: 'man', pts: [pos[r]!, { x: hit.x, y: hit.y }] })
+    man.splice(man.indexOf(r), 1)
   }
   // Man: outside-in, each defender takes the nearest receiver nobody has yet.
   man.sort((a, b) => Math.abs(pos[b]!.x) - Math.abs(pos[a]!.x))
