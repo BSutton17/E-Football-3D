@@ -3831,3 +3831,18 @@ The user asked to "see every stadium" from the main menu.
   both show SoFi Stadium, the Giants and Jets MetLife, as in real life.
 - The Overhead spot is 46 yd up, under the roofs, so roofed stadiums (Dallas) aren't just a grey lid.
   Rejected: a true blimp shot from above the roof (shows nothing of a domed stadium).
+
+## D123 — Dance studio in the main menu (2026-12-17)
+
+The user asked to "see every dance" from the main menu.
+
+- **Main menu → Dances**: all 18 touchdown dances (D119) in a list; the chosen one loops on your team's
+  player in your home stadium. Prev/Next, **Solo / With the crew** (three teammates join, in the same
+  spots as in a game) and **Full speed / Slow motion**. Drag to orbit, scroll or pinch to zoom.
+- **The same code as the game**: the screen builds a still game (`newGame`), takes every player off the
+  field except the dancers, and sets a celebration with the chosen dance; the game's own `Players`
+  renderer draws it, through a small stand-in for the game runner. So what you see here is exactly what
+  plays after a touchdown, and a change to a dance shows in both places.
+- Rejected: a separate preview model or a video of each dance (two copies to keep in step).
+- The main menu's three new screens sit in one row of small buttons under Settings, so the main
+  buttons keep their size on a phone.

@@ -7,6 +7,7 @@ import { OnlineLobby } from './ui/OnlineLobby'
 import { MainMenu } from './ui/MainMenu'
 import { DefenseEditor } from './ui/DefenseEditor'
 import { StadiumViewer } from './ui/StadiumViewer'
+import { DanceStudio } from './ui/DanceStudio'
 import { applyDefEdits } from './game/defEdits'
 import { PlayScreen } from './ui/PlayScreen'
 import { PositionPicker, savedSetup, type GameSetup } from './ui/PositionPicker'
@@ -51,6 +52,7 @@ export function App() {
         />
       )}
       {screen === 'stadiums' && <StadiumViewer start={params.get('team') ?? setup.mine} onBack={() => setScreen('menu')} />}
+      {screen === 'dances' && <DanceStudio setup={setup} onBack={() => setScreen('menu')} />}
       {screen === 'playbook' && <DefenseEditor onBack={() => setScreen('menu')} />}
       {screen === 'settings' && <SettingsScreen onBack={() => setScreen('menu')} />}
       {screen === 'free' && <PlayScreen onQuit={() => setScreen('menu')} />}

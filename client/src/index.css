@@ -978,3 +978,15 @@ kbd { display: inline-block; min-width: 1.4em; padding: 0 4px; border-radius: 4p
   .sv-views .btn { padding: 5px 9px; font-size: 12px; }
 }
 .sv-head .btn { background: rgba(8,20,14,0.78); backdrop-filter: blur(4px); }
+
+/* ── Dance studio (D123) ──────────────────────────────────────────────── */
+.ds-list { position: absolute; top: 70px; bottom: 64px; left: 12px; width: 170px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px;
+  background: rgba(8,20,14,0.72); border-radius: 12px; padding: 6px; backdrop-filter: blur(4px); }
+.ds-dance { text-align: left; padding: 6px 9px; border-radius: 8px; border: 1px solid transparent; background: none; cursor: pointer; font-weight: 700; font-size: 14px; }
+.ds-dance.on { border-color: var(--accent); background: rgba(242,200,29,0.2); }
+.dstudio .sv-views { left: 194px; }
+@media (max-height: 480px) {
+  .ds-list { top: 56px; bottom: 8px; left: 8px; width: 140px; }
+  .ds-dance { padding: 4px 7px; font-size: 12px; }
+  .dstudio .sv-views { left: 156px; }
+}

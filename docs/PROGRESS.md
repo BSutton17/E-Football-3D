@@ -11,6 +11,19 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17 — Dance studio (D123); the menu's three new screens are done
+
+- **Built:** Main menu → **Dances**. Every one of the 18 dances on your team's player, in your stadium,
+  alone or with three teammates, at full speed or in slow motion; drag to look around.
+  `client/src/ui/DanceStudio.tsx`. The main menu now has a row of three buttons under Settings:
+  **Stadiums · Playbook · Dances** (D121–D123).
+- **Checked:** typecheck clean; vitest pass; build OK. Screenshots at 1280×720 and 844×390
+  (`scripts/drive-d123.mjs`): Floss solo and with the crew, Griddy, The Worm, Take the L with the crew;
+  the main menu with the new row on both sizes. Looked at them: the player faces the camera (face mask
+  visible), the crew stands in its game spots.
+- **Not checked:** every one of the 18 dances by eye in this screen (they were all checked in game for
+  D119); frame rate on a phone.
+
 ## 2026-12-17 — Stadium viewer (D122)
 
 - **Built:** Main menu → **Stadiums**. Pick any of the 32 teams; its home stadium loads in 3D with the
