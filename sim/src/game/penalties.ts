@@ -1,7 +1,6 @@
 // Penalties, first set (M4; research/NFL-RULES.md §12). Fouls come out of what physically happens:
 //   • holding: a beaten blocker grabs instead of letting his man go (engage.ts);
 //   • defensive pass interference: a defender all over the intended receiver as the ball arrives (live.ts);
-//   • intentional grounding: a throw-away from inside the tackle box (live.ts);
 //   • false start / offside: rare pre-snap jumps; delay of game: a human QB who never hikes.
 // The fouled team accepts or declines by comparing the two outcomes in yards and downs (D22).
 import { tagOf } from '../teams/apply'
@@ -12,11 +11,10 @@ import { clamp } from '../math'
 import { chance } from '../rng'
 import type { Flag, FlagKind, GameState, TeamId } from '../types'
 
-const YARDS: Record<FlagKind, number> = { hold: 10, dpi: 0, grounding: 10, falseStart: 5, offside: 5, delay: 5 }
+const YARDS: Record<FlagKind, number> = { hold: 10, dpi: 0, falseStart: 5, offside: 5, delay: 5 }
 const NAME: Record<FlagKind, string> = {
   hold: 'Holding, offense',
   dpi: 'Pass interference, defense',
-  grounding: 'Intentional grounding',
   falseStart: 'False start',
   offside: 'Offside, defense',
   delay: 'Delay of game',
@@ -115,18 +113,6 @@ export function enforceAfterPlay(s: GameState, gain: number): boolean {
     if (play.turnover || res === 'safety') return false
     if (f.kind === 'hold' && res === 'sack' && gain <= -YARDS.hold) return false
     if (f.kind === 'hold' && res === 'incomplete' && s.sit.down === 4) return false
-  }
-  if (f.kind === 'grounding') {
-    // Loss of down, 10 yards or the spot of the pass, whichever is worse.
-    const spotYL = relYard(f.spotZ, play.dir)
-    const back = Math.max(YARDS.grounding, startYL - spotYL)
-    const n = walk(s, off, back)
-    count(s, off, n)
-    s.sit.down++
-    s.sit.distance = clamp(Math.round(s.sit.distance - n), 1, 99)
-    emit(s, 'penalty', f.by, off, `${NAME[f.kind]}: loss of down, ${Math.abs(Math.round(n))} yards`)
-    if (s.sit.down > RULES.DOWNS) return false
-    return true
   }
   const n = walk(s, off, YARDS[f.kind])
   count(s, off, n)

@@ -11,6 +11,31 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D116, a quick snap keeps the shown clock; intentional grounding removed
+
+**What changed:**
+- **Clock:** with a human on the field, the snap no longer runs the clock down to the full
+  between-plays runoff. The clock stays where the scoreboard shows it, so a quick snap saves time. Only a
+  human defender's Ready still runs it fast.
+- **Intentional grounding:** removed completely (the flag, the check, the enforcement).
+- Details in D116.
+
+**How it was checked:**
+- typecheck: 0 errors.
+- vitest: 60 files, 286 tests pass.
+  - New `snap-clock.test.ts`: a human QB snapping fast keeps the shown clock. Checked that it fails on the
+    old code (879.5 vs more than 880.0).
+  - `no-grounding.test.ts` replaces the grounding tests.
+- build: OK.
+- In the browser (`scripts/drive-d116.mjs`, as QB, desktop and phone):
+  - desktop: the scoreboard showed 4:47.7 (runoff target 4:36.9); 0.25 s after the hike the clock was
+    4:46.1, not 4:36.9;
+  - phone: 4:44 before and 4:42 after.
+  - Screenshots looked at.
+
+**Not changed:** the "Ready" flow for a human on offense who isn't the QB still snaps soon after Ready;
+only the scoreboard no longer speeds up for it.
+
 ## 2026-12-17: D115, onside kicks that can be recovered; the coach decides with a clock model
 
 **What changed:**

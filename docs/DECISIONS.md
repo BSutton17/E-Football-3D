@@ -3634,3 +3634,25 @@ landed. Measured: **0 of 200 recovered.**
 
 **Rejected:** a human onside choice. The user asked for the coach's decision; a menu for the human
 kicking team could come later.
+
+## D116: A quick snap keeps the shown clock; no intentional grounding
+
+The user asked: "Snapping the ball shouldn't accelerate the clock on offense, that's only if you ready up
+on defense / Remove the intentional grounding call from the game."
+
+**The clock:** after an in-bounds play, the between-plays runoff (D17/D79) comes off `sit.clock` at the
+whistle, and the scoreboard counts down to it in real time.
+- **Before:** at the snap the scoreboard jumped to the full runoff, so a quick snap on offense saved
+  nothing; the clock seemed to run fast.
+- **Now** (`keepShownClock`): with a human on the field, the snap comes at the time the scoreboard shows,
+  and the unused part of the runoff comes back. This is the same rule a timeout already used. A
+  hurry-up offense saves time, as in the NFL.
+- Only a human **defender's** Ready still runs the clock fast to the full runoff (`defenseReadied`). A
+  human receiver's or back's Ready no longer does.
+- All-computer games keep the full runoff, so they still take the same number of snaps.
+
+**Intentional grounding (D71) is removed:** the flag type, the throw snapshot, the check where the ball
+lands, and the penalty enforcement. The computer QB still throws it away near a receiver at the sideline
+(it just looks right).
+- `grounding.test.ts` became `no-grounding.test.ts`: the throw that used to be flagged (in the box, under
+  pressure, nobody near it) is now just an incompletion with no flag.

@@ -120,6 +120,7 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
       if (motionDone(s) || (hq && inputs[hq.id]?.hike)) {
         s.phase = 'live'
         s.phaseT = 0
+        keepShownClock(s)
         snap(s)
       }
       return
@@ -181,7 +182,10 @@ export function stepGame(s: GameState, inputs: Inputs, dt: number): void {
       s.phase = 'live'
       s.phaseT = 0
       if (kickPlay) snapKick(s)
-      else snap(s)
+      else {
+        keepShownClock(s)
+        snap(s)
+      }
     }
   }
 }
@@ -331,9 +335,28 @@ function tickScoreboardClock(s: GameState, dt: number): void {
     s.clockShow = target
     return
   }
-  const fast = s.phase === 'presnap' && s.readyCountdown
+  const fast = s.phase === 'presnap' && s.readyCountdown && defenseReadied(s)
   const rate = fast ? (shown - target) / Math.max(dt, s.timer) : 1
   s.clockShow = Math.max(target, shown - rate * dt)
+}
+
+/** A human defender pressed Ready (the only thing that runs the clock fast to the snap, D116). */
+function defenseReadied(s: GameState): boolean {
+  return s.readyIds.some((id) => s.players[id]?.team !== s.sit.possession)
+}
+
+/**
+ * D116 (the user: "Snapping the ball shouldn't accelerate the clock on offense, that's only if you ready
+ * up on defense"). With a human on the field, the snap comes at the time the scoreboard shows: the part
+ * of the between-plays runoff that hadn't run yet comes back (a quick snap saves time, as in the NFL).
+ * Only a defender's Ready runs it fast to the full runoff first. Computer-only games keep the runoff.
+ */
+function keepShownClock(s: GameState): void {
+  if (!s.humans.length || !s.players.some((p) => p.human && p.onField) || defenseReadied(s)) return
+  if (s.lastRunoff <= 0 || s.clockShow === undefined) return
+  s.sit.clock = clamp(s.clockShow, s.sit.clock, s.sit.clock + s.lastRunoff)
+  s.clockShow = s.sit.clock
+  s.lastRunoff = 0
 }
 
 function startHuddle(s: GameState): void {

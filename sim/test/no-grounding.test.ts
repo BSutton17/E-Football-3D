@@ -1,5 +1,5 @@
-// D71: intentional grounding is called only when it really is grounding: under pressure, from the
-// tackle box (or short of the line), and with no eligible receiver in the area (a generous 10 yards).
+// D116 (the user: "Remove the intentional grounding call from the game"): a throw-away is never flagged,
+// even the one that used to be grounding (D71): in the box, under pressure, nobody near it.
 import { describe, expect, it } from 'vitest'
 import { DT, executeThrow, neutralInput, newGame, releasePoint, solveLaunch, step, submitCall, type GameState, type Player } from '../src/index'
 
@@ -51,42 +51,13 @@ function clearReceivers(s: GameState, qb: Player): void {
   for (const p of s.players) if (p.onField && p.team === qb.team && ELIGIBLE.includes(p.pos)) p.z = s.play!.losZ + s.play!.dir * 30
 }
 
-const grounded = (s: GameState) => !!s.play?.flags.some((f) => f.kind === 'grounding')
-
-describe('intentional grounding', () => {
-  it('in the box, under pressure, into the dirt with nobody near: grounding', () => {
+describe('no intentional grounding (D116)', () => {
+  it('in the box, under pressure, into the dirt with nobody near: just an incompletion, no flag', () => {
     const s = throwInto(3, 8, 1, (s, qb) => {
       clearReceivers(s, qb)
       pressure(s, qb)
     })
-    expect(grounded(s)).toBe(true)
-  })
-
-  it('a receiver within 10 yards of where it lands: not grounding', () => {
-    const s = throwInto(3, 8, 1, (s, qb) => {
-      clearReceivers(s, qb)
-      const r = s.players.find((p) => p.onField && p.team === qb.team && p.pos === 'WR')!
-      r.x = qb.x + 8 + 6
-      r.z = qb.z + s.play!.dir * (1 + 7)
-      pressure(s, qb)
-    })
-    expect(grounded(s)).toBe(false)
-  })
-
-  it('no pressure on him: not grounding (he was not avoiding a sack)', () => {
-    const s = throwInto(3, 8, 1, (s, qb) => {
-      clearReceivers(s, qb)
-      for (const p of s.players) if (p.onField && p.team !== qb.team) p.z = s.play!.losZ + s.play!.dir * 25
-    })
-    expect(grounded(s)).toBe(false)
-  })
-
-  it('outside the tackle box with the ball past the line: not grounding', () => {
-    const s = throwInto(3, 6, 14, (s, qb) => {
-      clearReceivers(s, qb)
-      qb.x = s.sit.ballX + 8
-      pressure(s, qb)
-    })
-    expect(grounded(s)).toBe(false)
+    expect(s.play?.result).toBe('incomplete')
+    expect(s.play?.flags.length).toBe(0)
   })
 })

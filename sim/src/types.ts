@@ -343,8 +343,6 @@ export interface PlayState {
   /** For player stats: who threw (−1 none) and who made the tackle (−1 none). */
   passer?: number
   tackler?: number
-  /** Where a forward pass was thrown from, for the intentional-grounding call when it falls (D71). */
-  throwFrom?: { x: number; z: number; inBox: boolean; pressured: boolean; receivers: { x: number; z: number }[] } | null
   /** Backs and tight ends the human QB kept in to block (D74): their route, to restore on a second
    *  double-tap. */
   /** Pre-snap motion (D96): the man in motion and his path (absolute, the last point his spot at the
@@ -359,7 +357,7 @@ export interface PlayState {
   penaltyChoice?: 'accept' | 'decline'
 }
 
-export type FlagKind = 'hold' | 'dpi' | 'grounding' | 'falseStart' | 'offside' | 'delay'
+export type FlagKind = 'hold' | 'dpi' | 'falseStart' | 'offside' | 'delay'
 export interface Flag {
   kind: FlagKind
   /** The team that fouled. */
