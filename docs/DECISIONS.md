@@ -4028,3 +4028,46 @@ reference videos (`docs/Dances/*.mp4`) and said the engines could be redone. So:
     rates do the same job readably;
   - a formation tab row: there are 20+ formations, too many for a phone; a picker fits.
 
+## D131 — Tracked dances: a steady helmet, arms outside the jersey, and a Worm that holds together (2026-12-17)
+
+The user: "During dances the helmet is kind of twisted and the arms look a little distorted and off and
+during the worm it's completely bugged and just flails around."
+
+- **The helmet.** The head's turn came from MediaPipe's ear and nose depth, its weakest guess, so a
+  dancer looking ahead read as a helmet turned and tilted. The chest's twist came from the shoulders'
+  depth, the same weakness.
+  - Each now has its resting offset taken out (the median over the dance: the dancer's build and the
+    camera, not a pose).
+  - A share of the motion is kept (head yaw 60%, roll 40%, chest 80%), capped to a neck's range (head yaw
+    ±0.6, roll ±0.3, neck pitch ±0.5 rad), and smoothed.
+- **The arms.**
+  - Our torso is bulkier than the dancer's, so a hand placed against his body ended up inside ours, and
+    the arm came out through the jersey. Hands now stay just outside the front of the torso.
+  - Elbows never point in through the chest.
+  - On a nearly straight arm, the tracked bend direction is noise (the forearm spun), so it eases to the
+    natural out-and-back.
+  - The elbow and knee directions are smoothed.
+- **The Worm.** Four problems:
+  1. **Upside down and lying flat track badly.** `extract.py` can now turn the picture 90/180/270° before
+     tracking and turn the landmarks back; the turned runs agree with the upright one to 2–4 cm.
+     `merge.py` chooses one turn per frame along the best path over the whole video (Viterbi:
+     visibility, less a penalty for each metre the pose jumps).
+  2. **Left/right swaps and depth flips.** Upside down, the tracker swaps left and right (sometimes the
+     legs only), and the depth can flip: a body can't be told from its mirror image in depth. The merge
+     undoes these by keeping the reading nearest the frame before (20 undone in the Worm).
+  3. **Gimbal lock.** The pelvis was stored as Euler angles, which lock up at 90° of pitch: yaw and roll
+     swung wildly between frames. Tracked dances now carry the pelvis as a quaternion (new channels
+     `qx..qw`, `NC` 47 → 51, mirrored and blended the right way). Hand-made clips leave it zero and keep
+     their angles.
+  4. **A spinning hip line.** Seen side on, the hips overlap in the picture, and the line across them
+     shrank and spun. When it's short, the bake leans on the last frame's direction. When he tips over,
+     the pelvis now follows the trunk all the way.
+
+  The Worm also gets more smoothing (σ 2.5 frames, per dance in `cuts.json`).
+- **Checked.** A new test asserts the Worm's pelvis never turns more than about 15° between 60 fps
+  samples, and that he does go flat or upside down for over a second. Before these fixes it found jumps
+  of up to 87°.
+- **Rejected:**
+  - going back to the hand-keyed Worm: the user had rejected the hand-made dances;
+  - smoothing the Worm hard enough to hide the flips: it blurs the dance and still spins.
+

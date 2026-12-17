@@ -29,13 +29,15 @@ const dir = process.argv[2]
 if (!dir) throw new Error('usage: bake.ts TRACK_DIR')
 
 /** Which part of each video to use (seconds), in dance id order (celebrate.ts DANCES). */
-const CUTS: { file: string; start: number; len: number }[] = JSON.parse(readFileSync(new URL('./cuts.json', import.meta.url), 'utf8'))
+const CUTS: { file: string; start: number; len: number; sigma?: number }[] = JSON.parse(readFileSync(new URL('./cuts.json', import.meta.url), 'utf8'))
 
 const OUT_FPS = 30
 /** How far forward (rad) the tracker's trunk reads when the dancer stands straight. */
 const TRUNK_BIAS = 0.14
 /** Our helmet's width (yd), ear to ear. */
 const HELMET_W = 0.36
+/** How far in front of the chest's centre our jersey's front is (yd): hands stay outside it (D131). */
+const TORSO_FRONT = 0.24
 const L = {
   nose: 0, lEar: 7, rEar: 8, lSh: 11, rSh: 12, lEl: 13, rEl: 14, lWr: 15, rWr: 16,
   lHip: 23, rHip: 24, lKn: 25, rKn: 26, lAn: 27, rAn: 28, lHeel: 29, rHeel: 30, lToe: 31, rToe: 32,
@@ -91,7 +93,7 @@ function fill<T>(a: (T | null)[], lerp: (x: T, y: T, u: number) => T): T[] {
   })
 }
 
-function bake(file: string, start: number, len: number): Float32Array {
+function bake(file: string, start: number, len: number, sigma = 1.1): Float32Array {
   const raw: Raw = JSON.parse(readFileSync(`${dir}/${file}.json`, 'utf8'))
   const [W, H] = raw.size
   // Resample to 30 a second over the cut (nearest source frame; the source is 25–30 fps).
@@ -113,7 +115,7 @@ function bake(file: string, start: number, len: number): Float32Array {
     (a, b, u) => a.map((p, j) => p.map((x, k) => x + (b[j][k] - x) * u)),
   )
   // Smooth every coordinate (fast dances like the Floss keep their snap at σ = 1 frame).
-  const sig = 1.1
+  const sig = sigma
   for (let j = 0; j < 33; j++)
     for (let k = 0; k < 3; k++) {
       const s = smooth(world.map((f) => f[j][k]), sig)
@@ -168,6 +170,24 @@ function bake(file: string, start: number, len: number): Float32Array {
     return new THREE.Matrix4().makeBasis(xx, y, z)
   }
   const eu = new THREE.Euler()
+  const qp = new THREE.Quaternion()
+  // D131: the left-right line across the hips (or shoulders), square to the trunk. Seen side on (the
+  // Worm), the two hips sit one behind the other in the picture and that line rests on the tracker's
+  // depth, its weakest guess: it shrinks and spins. When it's short, lean on the last frame's.
+  const hipW = median(world.map((_, i) => P(i, L.lHip).distanceTo(P(i, L.rHip))))
+  const shW = median(world.map((_, i) => P(i, L.lSh).distanceTo(P(i, L.rSh))))
+  const hipAx = v(1, 0, 0)
+  const shAx = v(1, 0, 0)
+  const steady = (line: V3, up: V3, w: number, last: V3) => {
+    const flat = line.addScaledVector(up, -line.dot(up))
+    const conf = Math.max(0, Math.min(1, (flat.length() / w - 0.35) / 0.4))
+    const lastFlat = last.clone().addScaledVector(up, -last.dot(up))
+    if (lastFlat.lengthSq() < 1e-6) lastFlat.copy(flat)
+    const ax = lastFlat.normalize().multiplyScalar(1 - conf).add(flat.normalize().multiplyScalar(conf))
+    if (ax.lengthSq() < 1e-6) ax.copy(lastFlat)
+    last.copy(ax.normalize())
+    return ax
+  }
   const tmpM = new THREE.Matrix4()
   const neckRaw: number[] = []
   const headWorld: number[] = []
@@ -184,9 +204,22 @@ function bake(file: string, start: number, len: number): Float32Array {
     const ahead = new THREE.Vector3().crossVectors(hipL.clone().sub(hipR), up0).normalize()
     const up = up0.addScaledVector(ahead, -Math.tan(TRUNK_BIAS)).normalize()
     // Pelvis: the hips' line, leaning a third of the way with the trunk.
-    const pelvisUp = v(0, 1, 0).lerp(up, 0.35).normalize()
-    const Rp = basis(hipL.clone().sub(hipR), pelvisUp)
-    const Rc = basis(shL.clone().sub(shR), up)
+    // (D131: once he tilts well over, flat on the floor or upside down, the pelvis goes all the way with
+    // the trunk: there's no standing pelvis left to keep.)
+    const tilt = Math.acos(Math.max(-1, Math.min(1, up.y)))
+    const follow = 0.35 + 0.65 * Math.max(0, Math.min(1, (tilt - 0.5) / 0.6))
+    const pelvisUp = v(0, 1, 0).lerp(up, follow)
+    if (pelvisUp.lengthSq() < 1e-4) pelvisUp.copy(up)
+    pelvisUp.normalize()
+    const Rp = basis(steady(hipL.clone().sub(hipR), pelvisUp, hipW, hipAx), pelvisUp)
+    qp.setFromRotationMatrix(Rp)
+    if (i > 0 && qp.x * out[o - NC + C.qx] + qp.y * out[o - NC + C.qy] + qp.z * out[o - NC + C.qz] + qp.w * out[o - NC + C.qw] < 0)
+      qp.set(-qp.x, -qp.y, -qp.z, -qp.w)
+    out[o + C.qx] = qp.x
+    out[o + C.qy] = qp.y
+    out[o + C.qz] = qp.z
+    out[o + C.qw] = qp.w
+    const Rc = basis(steady(shL.clone().sub(shR), up, shW, shAx), up)
     eu.setFromRotationMatrix(Rp, 'YXZ')
     out[o + C.pPitch] = eu.x
     out[o + C.pYaw] = eu.y
@@ -224,6 +257,11 @@ function bake(file: string, start: number, len: number): Float32Array {
         const onHead = wr.clone().sub(earM).applyMatrix4(RcInv).multiplyScalar(HELMET_W / earW).add(v(0, SK.TORSO + 0.2, 0.03))
         hand.lerp(onHead, wHead * wHead * (3 - 2 * wHead))
       }
+      // D131: our chest is bulkier than his: a hand the tracker puts against his body would sit inside
+      // ours (and the arm would come out of the jersey). Keep it just outside the front of the torso.
+      const lx = side * hand.x
+      if (lx < 0.27 && lx > -0.27 && hand.y > -0.05 && hand.y < SK.TORSO + 0.02 && hand.z < TORSO_FRONT && hand.z > -0.16)
+        hand.z = hand.z > -0.04 ? TORSO_FRONT : -0.2
       const elbow = el.clone().sub(sh).applyMatrix4(RcInv).multiplyScalar(kArm).add(ourSh)
       const h = k === 0 ? C.lhx : C.rhx
       out[o + h] = side * hand.x
@@ -235,6 +273,15 @@ function bake(file: string, start: number, len: number): Float32Array {
       pole.addScaledVector(d, -pole.dot(d))
       if (pole.lengthSq() < 1e-6) pole.set(0, -0.3, -1)
       pole.normalize()
+      // D131: an elbow never points in through the chest; and on a nearly straight arm the tracked bend
+      // is noise (the forearm would spin), so it eases to the natural out-and-back.
+      if (side * pole.x < -0.15) {
+        pole.x = -0.15 * side
+        pole.normalize()
+      }
+      const straight = hand.distanceTo(ourSh) / (SK.UPPER + SK.FORE)
+      const wBend = Math.max(0, Math.min(1, (0.97 - straight) / 0.15))
+      pole.lerp(v(0.35 * side, -0.35, -0.87), 1 - wBend).normalize()
       const q = k === 0 ? C.lpx : C.rpx
       out[o + q] = side * pole.x
       out[o + q + 1] = pole.y
@@ -302,6 +349,40 @@ function bake(file: string, start: number, len: number): Float32Array {
       while (b - a < -Math.PI) b += Math.PI * 2
       out[i * NC + c] = b
     }
+  // D131 cleanups. The tracker's ears and shoulders are its weakest points in depth: a dancer looking
+  // straight ahead read as a helmet turned and tilted, and the chest as twisted. Take out each one's
+  // resting offset (his build and the camera, not a pose), keep a share of the motion, cap it, smooth it.
+  const chan = (c: number) => Array.from({ length: n }, (_, i) => out[i * NC + c])
+  const put = (c: number, a: number[]) => a.forEach((x, i) => (out[i * NC + c] = x))
+  const clampA = (x: number, lim: number) => Math.max(-lim, Math.min(lim, x))
+  for (const [c, keep, lim, sig2] of [[C.hYaw, 0.6, 0.6, 3], [C.hRoll, 0.4, 0.3, 3], [C.cYaw, 0.8, 0.7, 1.5], [C.cRoll, 0.8, 0.5, 1.5]]) {
+    const a = chan(c)
+    const m = median(a)
+    put(c, smooth(a.map((x) => clampA((x - m) * keep, lim)), sig2))
+  }
+  {
+    // The neck (the head's pitch on the chest): smoothed and within a neck's range.
+    const lean = (i: number) => 0.7 * (out[i * NC + C.cPitch] + out[i * NC + C.pPitch])
+    const neck = smooth(Array.from({ length: n }, (_, i) => out[i * NC + C.hPitch] - lean(i)), 3)
+    neck.forEach((x, i) => (out[i * NC + C.hPitch] = clampA(x, 0.5) + lean(i)))
+  }
+  // The pelvis's turn: a little smoothing on top (its quaternion is sign-continuous, so plain smoothing
+  // of the four numbers, then normalising, is a fair average of nearby turns).
+  {
+    const a = [C.qx, C.qy, C.qz, C.qw].map((c) => smooth(chan(c), 1.5))
+    for (let i = 0; i < n; i++) {
+      const l = Math.hypot(a[0][i], a[1][i], a[2][i], a[3][i]) || 1
+      for (let k = 0; k < 4; k++) out[i * NC + C.qx + k] = a[k][i] / l
+    }
+  }
+  // Where the elbows and knees point: smoothed, so a bend doesn't flicker from frame to frame.
+  for (const q of [C.lpx, C.rpx, C.lqx, C.rqx]) {
+    const a = [0, 1, 2].map((k) => smooth(chan(q + k), 2))
+    for (let i = 0; i < n; i++) {
+      const l = Math.hypot(a[0][i], a[1][i], a[2][i]) || 1
+      for (let k = 0; k < 3; k++) out[i * NC + q + k] = a[k][i] / l
+    }
+  }
   // 6. Feet that stand still on the floor stay exactly put.
   for (const f of [C.lfx, C.rfx]) {
     const planted = (i: number) => {
@@ -346,7 +427,7 @@ for (const [id, cut] of CUTS.entries()) {
     lines.push(`  /* ${id} ${cut.file}: no track */ '',`)
     continue
   }
-  const t = bake(cut.file, cut.start, cut.len)
+  const t = bake(cut.file, cut.start, cut.len, cut.sigma)
   const q = new Int16Array(t.length)
   for (let i = 0; i < t.length; i++) q[i] = Math.max(-32767, Math.min(32767, Math.round(t[i] * 1000)))
   const b64 = Buffer.from(q.buffer).toString('base64')

@@ -9,7 +9,7 @@
   { "file": "Groove_Jam", "start": 1.0, "len": 8 },
   { "file": "Best_Mates", "start": 1.0, "len": 8 },
   { "file": "Fresh", "start": 1.0, "len": 8 },
-  { "file": "The_worm_crop", "start": 3.5, "len": 9 },
+  { "file": "The_worm_rot", "start": 3.5, "len": 9, "sigma": 2.5 },
   { "file": "Savage_crop", "start": 1.0, "len": 8 },
   { "file": "Smeeze", "start": 1.0, "len": 8 },
   { "file": "Out_West", "start": 1.0, "len": 8 },

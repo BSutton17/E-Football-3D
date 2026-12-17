@@ -11,6 +11,41 @@ describe('skeleton (D127)', () => {
     expect(danceTracked(0)).toBe(true)
   })
 
+  it('the Worm turns smoothly, flat and upside down, with no spinning (D131)', () => {
+    const pose = new Float32Array(NC)
+    const q = new THREE.Quaternion()
+    const prev = new THREE.Quaternion()
+    let maxStep = 0
+    let flat = 0
+    for (let k = 0; k < 9 * 60; k++) {
+      sampleDance(10, k / 60, pose)
+      q.set(pose[C.qx], pose[C.qy], pose[C.qz], pose[C.qw])
+      expect(q.length()).toBeGreaterThan(0.5)
+      q.normalize()
+      if (k) maxStep = Math.max(maxStep, q.angleTo(prev))
+      prev.copy(q)
+      // How far the pelvis's up has tipped from straight up.
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q)
+      if (up.y < 0.5) flat++
+    }
+    // At 60 frames a second no turn of more than ~15° from one frame to the next.
+    expect(maxStep).toBeLessThan(0.27)
+    // And he really does go over (it's the Worm).
+    expect(flat).toBeGreaterThan(60)
+  })
+
+  it('the helmet stays within a neck\'s turn of the chest in every tracked dance (D131)', () => {
+    const pose = new Float32Array(NC)
+    for (let d = 0; d < DANCE_COUNT; d++) {
+      if (!danceTracked(d)) continue
+      for (let t = 0; t < 8; t += 0.1) {
+        sampleDance(d, t, pose)
+        expect(Math.abs(pose[C.hYaw])).toBeLessThan(0.62)
+        expect(Math.abs(pose[C.hRoll])).toBeLessThan(0.32)
+      }
+    }
+  })
+
   it('every dance, all the way through: limbs keep their lengths and stay joined', () => {
     const rig = newRig()
     const pose = new Float32Array(NC)

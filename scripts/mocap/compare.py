@@ -1,10 +1,10 @@
 # Side by side: the video (top) and the game's dancer (bottom) at the same eight moments.
 # Usage: python compare.py SHOTS_DIR OUT.jpg ID FILE START [T0 STEP]   (FILE, START from cuts.json)
-import sys, subprocess, os
+import sys, subprocess, os, re
 from PIL import Image
 shots, out, did, name, start = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4], float(sys.argv[5])
 t0, step = (float(sys.argv[6]), float(sys.argv[7])) if len(sys.argv) > 7 else (0.3, 0.9)
-video = os.path.join(os.path.dirname(__file__), '..', '..', 'docs', 'Dances', name.replace('_crop', '').replace('_', ' ') + '.mp4')
+video = os.path.join(os.path.dirname(__file__), '..', '..', 'docs', 'Dances', re.sub(r'_(crop|rot)$', '', name).replace('_', ' ') + '.mp4')
 cols = []
 for k in range(8):
     t = start + t0 + k * step

@@ -46,8 +46,11 @@ export const C = {
    * set (not zero) it overrides the angles above: tracked motion knows exactly where the joints went. */
   lpx: 35, lpy: 36, lpz: 37, rpx: 38, rpy: 39, rpz: 40,
   lqx: 41, lqy: 42, lqz: 43, rqx: 44, rqy: 45, rqz: 46,
+  /** D131: the pelvis as a quaternion (x, y, z, w). When set (not zero) it overrides the pelvis angles:
+   * tracked motion lies flat and turns upside down (the Worm), where angles lock up and spin. */
+  qx: 47, qy: 48, qz: 49, qw: 50,
 } as const
-export const NC = 47
+export const NC = 51
 
 /** Channels that are whole-turn angles (a flip ends at −2π, the same as 0). */
 const WRAP = [C.bPitch, C.bRoll, C.bYaw]
@@ -86,6 +89,9 @@ export function mirror(src: Float32Array, out = new Float32Array(NC)): Float32Ar
     out[C.rqx + k] = src[C.lqx + k]
   }
   for (const c of NEG) out[c] = -src[c]
+  // A reflection left ↔ right keeps a turn about x (pitch) and reverses the turns about y and z.
+  out[C.qy] = -src[C.qy]
+  out[C.qz] = -src[C.qz]
   return out
 }
 
@@ -97,6 +103,9 @@ export function nearAngle(a: number, b: number): number {
 export function blendPose(a: Float32Array, b: Float32Array, w: number, out: Float32Array): Float32Array {
   for (let c = 0; c < NC; c++) out[c] = a[c] + (b[c] - a[c]) * w
   for (const c of WRAP) out[c] = a[c] + (nearAngle(a[c], b[c]) - a[c]) * w
+  // The pelvis quaternion: q and −q are the same turn, so blend toward the nearer one.
+  if (a[C.qx] * b[C.qx] + a[C.qy] * b[C.qy] + a[C.qz] * b[C.qz] + a[C.qw] * b[C.qw] < 0)
+    for (let c = C.qx; c <= C.qw; c++) out[c] = a[c] + (-b[c] - a[c]) * w
   return out
 }
 
@@ -245,6 +254,14 @@ function segment(out: THREE.Matrix4, from: THREE.Vector3, to: THREE.Vector3, fro
   out.makeBasis(ax, ay, az).setPosition(from)
 }
 
+const pq = new THREE.Quaternion()
+/** The pelvis's turn: its quaternion when the pose has one (tracked dances, D131), else its angles. */
+function pelvisRot(out: THREE.Matrix4, p: Float32Array) {
+  const l2 = p[C.qx] * p[C.qx] + p[C.qy] * p[C.qy] + p[C.qz] * p[C.qz] + p[C.qw] * p[C.qw]
+  if (l2 > 0.04) return out.makeRotationFromQuaternion(pq.set(p[C.qx], p[C.qy], p[C.qz], p[C.qw]).normalize())
+  return rot(out, p[C.pPitch], p[C.pYaw], p[C.pRoll], 'YXZ')
+}
+
 function rot(out: THREE.Matrix4, x: number, y: number, z: number, order: THREE.EulerOrder) {
   return out.makeRotationFromEuler(eu.set(x, y, z, order))
 }
@@ -260,7 +277,7 @@ export function buildRig(p: Float32Array, sw: number, world: THREE.Matrix4, out:
   // Body: turned about the pelvis.
   out.body.copy(world).multiply(ra.makeTranslation(px, H, pz)).multiply(rot(rb, p[C.bPitch], p[C.bYaw], p[C.bRoll], 'YXZ')).multiply(ra.makeTranslation(-px, -H, -pz))
   // Pelvis (in the body frame first: the legs' IK runs there).
-  const pelvisL = rb.makeTranslation(px, H, pz).multiply(rot(ra, p[C.pPitch], p[C.pYaw], p[C.pRoll], 'YXZ'))
+  const pelvisL = rb.makeTranslation(px, H, pz).multiply(pelvisRot(ra, p))
   out.hip.copy(out.body).multiply(pelvisL)
   out.chest.copy(out.hip).multiply(rot(ra, p[C.cPitch], p[C.cYaw], p[C.cRoll], 'XZY'))
   // The neck keeps the eyes up when the back bends forward.
@@ -268,7 +285,7 @@ export function buildRig(p: Float32Array, sw: number, world: THREE.Matrix4, out:
   out.head.copy(out.chest).multiply(ra.makeTranslation(0, SK.TORSO + 0.2, 0.03)).multiply(rot(rb, neck, p[C.hYaw], p[C.hRoll], 'YXZ'))
 
   // Legs, in the body frame, then out to the world.
-  const pelvisL2 = rp.makeTranslation(px, H, pz).multiply(rot(ra, p[C.pPitch], p[C.pYaw], p[C.pRoll], 'YXZ'))
+  const pelvisL2 = rp.makeTranslation(px, H, pz).multiply(pelvisRot(ra, p))
   for (let k = 0; k < 2; k++) {
     const side = k === 0 ? 1 : -1
     const f = k === 0 ? C.lfx : C.rfx

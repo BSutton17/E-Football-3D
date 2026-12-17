@@ -110,6 +110,21 @@ The retargeting:
 
 The hand-keyed D127 clips remain as the fallback while the chunk loads.
 
+## Fixes after the first look (D131)
+
+**The Worm (and other upside-down moves)** need more than one pass:
+
+1. Track the video upright and turned 90/180/270° (`extract.py ... CROP ROT`).
+2. Merge the runs with `python scripts/mocap/merge.py OUT.json IN0 IN90 IN180 IN270`. It keeps the best
+   turn per frame along the smoothest path, and undoes left/right swaps and depth flips.
+3. Point `cuts.json` at the merged file. A per-dance `"sigma"` sets extra smoothing.
+
+**In the skeleton:**
+- The pelvis is a quaternion in tracked dances, so there's no gimbal lock when lying flat.
+- The head and chest turns are re-centred, damped and capped, because the tracker's depth for ears and
+  shoulders is unreliable.
+- Hands are kept outside our torso.
+
 ## Sources
 
 - MediaPipe Pose Landmarker (web): https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/web_js

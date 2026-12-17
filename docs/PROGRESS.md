@@ -11,6 +11,38 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: Dance fixes: helmet, arms, the Worm (D131)
+
+**Fixed:**
+- **The helmet.** It no longer twists: the noisy head and chest turns are re-centred, damped, capped and
+  smoothed.
+- **The arms.** Hands no longer sit inside the torso, elbows don't point into the chest, and straight
+  arms don't spin.
+- **The Worm** is rebuilt:
+  - it was re-tracked with the picture turned 0/90/180/270°, with the best turn kept per frame;
+  - left/right swaps and depth flips are undone;
+  - the pelvis is stored as a quaternion, so lying flat and upside down no longer lock up;
+  - the line across the hips is steadied when seen side on.
+
+**Checked:**
+- Side-by-side sheets of the Worm against the video, at 0.9 s and at 0.25 s steps (looked at). The
+  handstand, the flop forward, lying flat and the kick back all read in order with no flailing. Before,
+  frames 0.25 s apart jumped between unrelated poses.
+- Close-ups of Savage and Jabba before and after (looked at): the helmet follows the body, and no arm
+  comes out of the chest.
+- Take the L re-compared: unchanged.
+- Phone screenshots (844×390) of the Worm in the studio.
+- typecheck clean; vitest 67 files, 319 tests pass. New tests: the Worm's pelvis has no jumps over ~15°
+  between 60 fps samples, and he does go over; every tracked dance's helmet stays within a neck's turn.
+- build: OK. The dance chunk is 594 kB (332 kB gzipped), from the 4 new channels.
+
+**Still imperfect:**
+- The Worm's fastest moments still turn quickly (up to ~14° in 1/60 s).
+- Raised arms in Savage reach head height, not fully overhead: our shoulders are lower and our arms
+  shorter.
+- The rotated Worm tracks live in the session scratchpad, like the other tracking JSON. The steps to
+  remake them are in `scripts/mocap/extract.py` and `merge.py`.
+
 ## 2026-12-17: Better play calling (D130)
 
 **Built:**
