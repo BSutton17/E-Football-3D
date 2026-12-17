@@ -11,6 +11,23 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17 — Research: other ways to get the dances in (docs/research/DANCE-ANIMATION.md)
+
+- **Why:** the user says the D127 hand-made dances don't look like the originals.
+- **What I did:**
+  - compared seven ways (tracking our own videos, mocap libraries, sign-up services, Mixamo, desktop
+    apps, ripping game files, hand-keying);
+  - tested the best one: MediaPipe pose tracking, run offline on the user's videos.
+- **Results:** Floss 450/450 and Griddy 292/292 frames tracked; the skeleton sits on the dancer, and
+  the 3D from the side is believable. The Worm 344/461 frames, losing the dancer on the ground.
+  - Looked at the check sheets.
+  - Scripts are in `scripts/mocap/`.
+- **Proposed next step:** track all 18 videos, clean them up, retarget them onto the D127 skeleton, and
+  bake each one as a frame track. This replaces the hand-made keyframes and keeps the engine.
+  Waiting for the user's go-ahead.
+
+---
+
 ## 2026-12-17 — The dances rebuilt on a new animation engine (D127)
 
 - **Built:**
