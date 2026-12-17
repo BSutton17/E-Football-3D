@@ -459,6 +459,8 @@ function updateBall(s: GameState, dt: number, rng: RngState): void {
 
 // ── Handoffs and tackles ─────────────────────────────────────────────────────────────────────────
 
+export const HANDOFF_REACH = { ai: 1.15, human: 1.8 }
+
 function handoff(s: GameState): void {
   const play = s.play!
   const b = s.ball
@@ -468,7 +470,11 @@ function handoff(s: GameState): void {
   if (qb.ai.role === 'runner') return // designed QB run
   const rb = s.players.find((p) => p.onField && p.team === qb.team && p.ai.role === 'runner' && p.id !== qb.id)
   const t = sinceSnap(s)
-  if (rb && t > 0.25 && hypot2(rb.x - qb.x, rb.z - qb.z) < 1.15) {
+  // The exchange reaches further when a human is in it (D111, the user: "increase the range to accept
+  // handoffs and jet sweeps"): a human back judging the mesh in first person, or a human QB judging his
+  // back, gets 1.8 yd; two computer players still meet at 1.15 so it looks like a real mesh.
+  const reach = rb && (rb.human || qb.human) ? HANDOFF_REACH.human : HANDOFF_REACH.ai
+  if (rb && t > 0.25 && hypot2(rb.x - qb.x, rb.z - qb.z) < reach) {
     b.carrier = rb.id
     play.handedOff = true
     play.carrier = rb.id

@@ -3500,3 +3500,22 @@ pre-snap until the throw or handoff, the same window as the icons.
 **Rejected:** jersey numbers in every circle. At the radar's size, 22 two-digit numbers are
 unreadable, and the throw number is the one that matters to a QB. "The numbers" in the request reads
 as the throw numbers he sees over the receivers.
+
+## D111: A longer handoff reach with a human in it; the "you have the ball" badge
+
+The user asked: "Increase the range to accept handoffs and jet sweeps, when you have the ball a little
+ball indicator should appear in the bottom right."
+
+**Reach:** handoffs and jet sweeps share one exchange check in `live.ts`. It now reaches 1.8 yd when the
+back or the QB is human (`HANDOFF_REACH.human`), up from 1.15. In first person the mesh point is hard
+to judge, and missing it by a step used to leave the QB keeping the ball. Two computer players still
+mesh at 1.15, so their exchange keeps looking like a real one.
+
+Rejected: raising it for everyone. The ball would visibly jump almost two yards between computer
+players on every run.
+
+**Badge:** a small football in a gold-edged chip, shown while the ball is in your hands during a play
+(runs, catches, returns, interceptions). It sits bottom right on a computer. On a phone the action
+buttons take the corner, so it sits just left of them, clear of the stamina bar.
+
+Test: `sim/test/handoff-reach.test.ts`: a human back gets the ball at 1.6 yd and not at 2.2.

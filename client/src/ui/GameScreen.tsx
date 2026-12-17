@@ -10,7 +10,7 @@ import { Scene } from '../render/Scene'
 import { paintTeams, TEAM_COLORS, textOn } from '../render/teamColors'
 import { logoUrl } from '../render/logos'
 import { codeLabel, getSettings, useTouch, updateSettings, useSettings } from '../settings'
-import { DevOverlay, StaminaBar, useTicker } from './Hud'
+import { BallIndicator, DevOverlay, StaminaBar, useTicker } from './Hud'
 import { loadCustom } from './CharacterCreator'
 import { PlayCall } from './PlayCall'
 import { Radar } from './Radar'
@@ -599,6 +599,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
       )}
       {held.slot > 0 && <div className="callout small">{held.lob ? 'Lob' : 'Bullet'} to {held.slot}</div>}
       <StaminaBar runner={runner} />
+      <BallIndicator runner={runner} touch={touch} />
       <DevOverlay runner={runner} showFps={settings.showFps} />
       {!touch && wantLock && !locked && (
         <div className="click-to-play">{s.phase === 'live' ? 'Click to aim' : 'Click to play'}</div>

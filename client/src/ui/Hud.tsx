@@ -73,3 +73,27 @@ export function DevOverlay({ runner, showFps }: { runner: GameRunner; showFps: b
     </div>
   )
 }
+
+/**
+ * You have the ball (D111, the user: "when you have the ball a little ball indicator should appear in
+ * the bottom right"): a football badge, there while the ball is in your hands during a play. On a phone
+ * it sits just left of the action buttons, which take the corner itself.
+ */
+export function BallIndicator({ runner, touch }: { runner: GameRunner; touch: boolean }) {
+  useTicker(12)
+  const s = runner.state
+  const mine = s.phase === 'live' && s.ball.state === 'held' && s.ball.carrier === s.humanId && s.humanId >= 0
+  if (!mine) return null
+  return (
+    <div className={'ball-badge' + (touch ? ' touch' : '')} aria-label="You have the ball">
+      <svg viewBox="0 0 64 40" width="40" height="25">
+        <ellipse cx="32" cy="20" rx="29" ry="17" fill="#8b4a1f" stroke="#3a1d0b" strokeWidth="2.5" />
+        <path d="M9 20 Q32 9 55 20" fill="none" stroke="#f4efe6" strokeWidth="1.6" opacity="0.35" />
+        <line x1="22" y1="20" x2="42" y2="20" stroke="#f4efe6" strokeWidth="2.4" strokeLinecap="round" />
+        {[25, 29, 33, 37, 41].map((x) => (
+          <line key={x} x1={x - 1} y1="16.5" x2={x - 1} y2="23.5" stroke="#f4efe6" strokeWidth="1.8" strokeLinecap="round" />
+        ))}
+      </svg>
+    </div>
+  )
+}

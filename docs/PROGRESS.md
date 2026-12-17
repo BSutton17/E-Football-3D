@@ -11,6 +11,24 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D111, longer handoff reach for humans; the ball badge
+
+**What changed:**
+- **Handoff reach:** handoffs and jet sweeps reach 1.8 yd when the back or the QB is human, up from
+  1.15. Two computer players still mesh at 1.15.
+- **Ball badge:** while the ball is in your hands during a play, a small football badge shows bottom
+  right. On a phone it sits just left of the action buttons.
+
+**Checked:**
+- Typecheck: clean.
+- Vitest: 282 pass (new: `handoff-reach.test.ts`, 1.6 yd works, 2.2 doesn't).
+- Build: OK.
+- Browser: `scripts/drive-d111.mjs` (human RB; the ball is handed to him through dev state, for the
+  picture) at desktop and phone size. The badge shows bottom right on desktop and left of DIVE on the
+  phone, clear of the stamina bar.
+
+**Not checked in the browser:** a real human handoff at the longer reach. The unit test covers it.
+
 ## 2026-12-17: D110, receiver numbers in the radar (as QB)
 
 **What changed:** as the QB, until the ball is out, each receiver's circle on the radar (the mini map)
