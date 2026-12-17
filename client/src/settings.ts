@@ -98,6 +98,8 @@ export interface Settings {
   assistCatchSpot: boolean
   /** With the ball in your hands, pushing the stick sideways also turns the view. */
   assistSteer: boolean
+  /** D112: before the catch, pushing the stick sideways also turns the view (route runners). */
+  assistSteerRoute: boolean
   quarterMinutes: number
   /** On-screen touch controls: auto (phones and tablets without a mouse), always, or never. */
   touchControls: 'auto' | 'on' | 'off'
@@ -141,6 +143,7 @@ export const DEFAULT_SETTINGS: Settings = {
   assistLook: true,
   assistCatchSpot: true,
   assistSteer: true,
+  assistSteerRoute: true,
   quarterMinutes: 5,
   touchControls: 'auto',
   freeLookAtSnap: false,

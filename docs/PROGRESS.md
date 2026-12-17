@@ -11,6 +11,23 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D112, phone assists: run to the catch any direction; steer before the catch
+
+**What changed:**
+- **Run to the catch:** with a pass in the air to you, or a kick you're returning, pushing the stick in
+  any direction runs you to where it comes down.
+- **New setting, "Steer before the catch"** (Gameplay → Phone assists, on by default): while you run a
+  route, a sideways stick also turns your view, like it does once you have the ball.
+
+**Checked:**
+- Typecheck: clean.
+- Vitest: 284 pass (2 new in `assist.test.ts`).
+- Build: OK.
+- Browser: `scripts/drive-d112.mjs` opens Settings → Gameplay at desktop and phone size. The new
+  toggle and the reworded "Run to the catch" help show.
+
+**Not checked:** a live catch on a real phone. The input behaviour is covered by the unit tests.
+
 ## 2026-12-17: D111, longer handoff reach for humans; the ball badge
 
 **What changed:**

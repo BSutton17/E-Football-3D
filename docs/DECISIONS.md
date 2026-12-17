@@ -3519,3 +3519,25 @@ players on every run.
 buttons take the corner, so it sits just left of them, clear of the stamina bar.
 
 Test: `sim/test/handoff-reach.test.ts`: a human back gets the ball at 1.6 yd and not at 2.2.
+
+## D112: Run to the catch in any direction; steer before the catch (phones)
+
+The user asked: "Right now the auto movement on mobile only works if you hold forward, if toggled on it
+should work in any direction. Add a setting for mobile that's like the auto turn on movement but before
+you catch the ball."
+
+**Any direction:** "Run to the catch" (D91/D95) is the assist heading the stick to where a pass thrown to
+you, or a kick you're returning, comes down. Before, only the forward part of the stick ran you there;
+sideways and back still strafed or backed up relative to that heading. Now, while the assist heading is
+set, the stick pushed any way runs you to the spot, as hard as it's pushed (`InputManager.sample`).
+Outside that moment, the stick works as before.
+
+**Steer before the catch** (`assistSteerRoute`, on by default, under Phone assists): the "steer with the
+stick" assist (a sideways stick also turns the view) now works before the catch too. It applies to a
+receiver, back or blocker on offense while the ball is still in someone else's hands. Not the QB (he
+aims), not on defense, not on kicks.
+
+**Rejected:** the look assist turning you toward the QB automatically during the route. It would fight
+the player over where he looks; steering keeps him in charge.
+
+Tests: 2 new in `client/src/input/assist.test.ts`.

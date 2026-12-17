@@ -9,6 +9,9 @@
 //     never for a pass to someone else: until then you run where you please (user, 2026-12-12).
 //   • Carrier steering: with the ball in your hands, pushing the stick sideways also turns the view
 //     (one thumb runs and steers).
+//   • Route steering (D112): the same before the catch, for a receiver or back on a route (not the QB,
+//     not on defense), so one thumb runs the route and turns to look for the ball.
+// D112: catch-spot steering takes the stick pushed in any direction, not only forward.
 // D95 (the user): no look assist on kicks; instead a returner's stick runs him under the kick. Each
 // assist has its own setting (assistLook, assistCatchSpot, assistSteer) under "Phone assists".
 // Whenever the player drags the view himself, the assist stands back for a moment. It only moves the
@@ -68,7 +71,7 @@ export function assistView(s: GameState, dt: number): void {
     const arr = mine && input.assistCatchSpot ? predictArrival(ball) : null
     if (arr && (kick || Math.hypot(arr.x - me.x, arr.z - me.z) < CATCH_SPOT_RANGE)) {
       input.assistMoveYaw = Math.atan2(arr.x - me.x, arr.z - me.z)
-      input.assistNote = kick ? 'Kick in the air: push forward to get under it' : 'Ball in the air: push forward to run under it'
+      input.assistNote = kick ? 'Kick in the air: push the stick to get under it' : 'Ball in the air: push the stick to run under it'
     }
     if (!kick && input.assistLook && !handsOff) turnToward(ball.x, ball.y, ball.z, me, BALL_RATE, dt)
     return
@@ -81,6 +84,11 @@ export function assistView(s: GameState, dt: number): void {
       input.yaw -= input.stickX * STEER_RATE * dt
       input.pitch += (-0.08 - input.pitch) * (1 - Math.exp(-3 * dt))
     }
+    return
+  }
+  // Before the catch (D112): a route runner steers the view with the stick, as a carrier does.
+  if (input.assistSteerRoute && !isKick(s) && me.team === s.sit.possession && me.ai.tag !== 'QB' && ball.state === 'held' && Math.abs(input.stickX) > 0.2 && !handsOff) {
+    input.yaw -= input.stickX * STEER_RATE * dt
     return
   }
   // On defense: follow the ball carrier once he's a runner (not the QB in the pocket).

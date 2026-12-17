@@ -133,4 +133,38 @@ describe('phone assists', () => {
     expect(input.yaw).not.toBe(yaw)
     expect(input.assistMoveYaw).toBeNull()
   })
+
+  // D112: catch-spot steering takes the stick in any direction.
+  it('with a pass thrown to him, a sideways or backward stick also runs him to the catch spot', () => {
+    passTo(s, me, 3)
+    frames(s, 2, me)
+    const to = input.assistMoveYaw!
+    for (const [sx, sy] of [[1, 0], [-0.7, 0], [0, -1]]) {
+      input.stickX = sx
+      input.stickY = sy
+      const inp = input.sample()
+      const push = Math.hypot(sx, sy)
+      expect(Math.hypot(inp.moveX, inp.moveZ)).toBeCloseTo(push, 5)
+      expect(Math.abs(Math.atan2(inp.moveX, inp.moveZ) - to)).toBeLessThan(1e-6)
+    }
+    input.stickX = input.stickY = 0
+  })
+
+  // D112: before the catch a route runner steers the view with the stick (its own setting).
+  it('before the catch, a sideways stick turns a route runner\'s view; off, it does not', () => {
+    const qb = s.players.find((p) => p.onField && p.team === s.sit.possession && p.ai.tag === 'QB')!
+    s.ball.state = 'held'
+    s.ball.carrier = qb.id
+    input.assistSteerRoute = true
+    input.stickX = 1
+    const yaw = input.yaw
+    frames(s, 30, me)
+    expect(input.yaw).toBeLessThan(yaw - 0.5)
+    input.assistSteerRoute = false
+    const yaw2 = input.yaw
+    frames(s, 30, me)
+    expect(input.yaw).toBe(yaw2)
+    input.stickX = 0
+    input.assistSteerRoute = true
+  })
 })

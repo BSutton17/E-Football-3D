@@ -488,6 +488,7 @@ export function GameScreen({ setup, net, onQuit: quit }: { setup: GameSetup; net
   input.assistLook = settings.assistLook
   input.assistCatchSpot = settings.assistCatchSpot
   input.assistSteer = settings.assistSteer
+  input.assistSteerRoute = settings.assistSteerRoute
   const freeLooking = routing && input.freeLookOn
   // The human QB before the snap: a single hike waits a moment in case it's a double-tap hard count.
   input.hikeGate = s.phase === 'presnap' && !!me && me.ai.tag === 'QB' && me.team === s.sit.possession && !s.play?.special

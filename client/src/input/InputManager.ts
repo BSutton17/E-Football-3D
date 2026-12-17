@@ -69,6 +69,8 @@ export class InputManager {
   assistLook = true
   assistCatchSpot = true
   assistSteer = true
+  /** D112: before the catch, the stick pushed sideways also turns the view (route runners). */
+  assistSteerRoute = true
   /** When the player last turned the view himself (the assist stands back for a moment after). */
   lastManualLook = -1e9
   /** The assist's heading for the stick (run to the catch spot), over everything else, this frame. */
@@ -337,6 +339,13 @@ export class InputManager {
     if (m > 1) {
       f /= m
       r /= m
+    }
+    // Catch-spot steering (D112, the user: "if toggled on it should work in any direction"): with the
+    // assist heading set, the stick pushed any way runs you to the spot, as hard as it's pushed.
+    if (this.assistMoveYaw !== null) {
+      const push = Math.hypot(f, r)
+      f = push > 0.15 ? push : 0
+      r = 0
     }
     // forward = (sin yaw, cos yaw); right = (−cos yaw, sin yaw)  (see sim math.ts / locomotion.ts)
     const my = this.assistMoveYaw ?? this.moveYaw ?? this.yaw
