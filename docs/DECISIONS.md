@@ -3371,3 +3371,48 @@ on the field) sent no input, so he couldn't skip the break. His input now goes i
 player, offline and online (`runner.ts`, `room.ts`, `flow.ts`).
 
 `window.__call(side, id)` in dev builds submits a call, for test scripts (`scripts/drive-d107.mjs`).
+
+## D108: The computer QB plays for the sticks on 3rd and 4th & long
+
+**The problem:** on 3rd & long the QB checked the ball down at once. His throw value was (chance it's
+open)^1.6 × (yards + 2, with a flat +4 for reaching the sticks). A wide-open 3-yard dump beat a
+contested 14-yard dig on 3rd & 12.
+
+**The change** (`thinkQb` in `sim/src/ai/qb.ts`). A money down here means 3rd or 4th down with
+need ≥ 5, where need = min(distance, yards to the goal). On a money down:
+- **Short of the sticks:** a read short of the line to gain is scaled down, by (depth / need)². The
+  floor is 0.22 on 3rd down and 0.10 on 4th down. A route a yard short keeps most of its value; a
+  flat route on 3rd & 12 keeps about a quarter.
+- **Reaching the sticks:** the bonus grows to 4 + need/2 (it was a flat 4).
+- **Room to run:** "depth" counts the catch point plus up to 5 yards after the catch, scaled by how
+  open the window is. A wide-open crosser 2 yards short still counts as a first-down throw.
+- **The check-down still happens.** His bar for a throw still falls as the play ages and drops
+  further under pressure. So he works the sticks reads first and takes the check-down late, or when
+  the rush is on him.
+- **4th down:**
+  - No throwaways: an incompletion loses the ball just like a sack.
+  - Under pressure, or after 3.4 s, he throws into a tighter window (margin > −1.0, not −0.6), or he
+    runs if he has a lane, whatever his speed.
+
+**Measured** (`runPlays`-style loop; 12 seeds × 40 plays per situation). "Past the sticks" means the
+target is at the sticks or beyond when the ball arrives.
+
+| Situation | Before | After |
+|---|---|---|
+| Coach's calls, 3rd & 8 | 32% | 44% |
+| Coach's calls, 3rd & 12 | 24% | 31% |
+| Forced dropbacks, 3rd & 12 | 12% | 18% |
+| Forced dropbacks, 4th & 10 | 20% | 34% |
+
+- Conversion rates held within noise: about 22–25% on 3rd & 12 and 44–46% on 4th & 10.
+- The average release came about 0.3 s later.
+- Sacks rose a little: the QB holds the ball longer, and on 4th down he no longer throws it away.
+
+**Test:** `sim/test/sticks.test.ts`. It requires a past-the-sticks share above 27% on forced 4th & 10.
+The old logic scored 23% on the same seeds and fails it.
+
+**Rejected:**
+- A hard rule ("never throw short of the sticks on 3rd & long"). Real QBs check down when nothing is
+  there, and a hard rule would turn those plays into sacks.
+- Re-ordering the progression to read the deep routes first. The play's read order is part of its
+  design; value weighting gives the same result without rewriting 60+ plays.

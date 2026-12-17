@@ -11,6 +11,29 @@ This is the first thing the user reads when they come back, so be specific and h
 
 ---
 
+## 2026-12-17: D108, the computer QB plays for the sticks on 3rd and 4th & long
+
+**What changed:**
+- On 3rd and 4th down with 5+ to go, the computer QB values reads that reach the line to gain much
+  more, and short ones much less.
+- A wide-open man short of the sticks still counts if he has room to run.
+- He works the deep reads first and checks down only late in the play or under pressure.
+- On 4th down he never throws the ball away; he gives his man a chance or runs.
+
+**Results:** throws past the sticks on forced 4th & 10 went from 20% to 34%. The other situations
+(3rd & 8 and 3rd & 12, with the coach's calls or forced dropbacks) are in DECISIONS D108.
+Conversion rates are unchanged within noise.
+
+**Checked:**
+- `npm run typecheck`: clean.
+- Vitest: 279 pass (new: `sim/test/sticks.test.ts`, which fails on the old logic).
+- `npm run build`: OK.
+- Browser: `scripts/drive-d108.mjs` (LB vs a forced 3rd & 12, Cover 3) shoots the moment of the throw
+  at desktop and phone size, and logs the target's route depth against the sticks.
+
+**Not done:** the QB's read order is still each play's own order. Only the value of each read
+changed.
+
 ## 2026-12-17: D107, more defensive formations
 
 **What was built:**

@@ -230,6 +230,19 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
     }
   }
 
+  // The line to gain (D108). On 3rd and 4th & long a throw short of the sticks loses the down (or the
+  // ball), so it's worth much less: he works the reads that get there first, and the check-down only
+  // comes once the play is old or the rush is on him (the want falls below, so it still comes).
+  const need = Math.max(1, Math.min(s.sit.distance, 100 - s.sit.yardLine))
+  const money = s.sit.down >= 3 && need >= 5
+  const sticksBonus = money ? 4 + need * 0.5 : 4
+  const shortOfSticks = (depth: number): number => {
+    if (!money || depth >= need - 0.5) return 1
+    // Close to the sticks is worth something (yards after the catch); a 2-yard dump on 3rd & 12 isn't.
+    const frac = clamp(depth / need, 0, 1)
+    const floor = s.sit.down === 4 ? 0.1 : 0.22
+    return floor + (1 - floor) * frac * frac
+  }
   // Progression: each read gets ~0.45–0.7 s (awareness) before the eyes move on.
   const readTime = 0.75 - (qb.r.awareness / 99) * 0.3
   // Each read is valued as (chance it's open) × (yards it gains, more past the sticks). The QB takes a
@@ -265,10 +278,13 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
     const seen = plan.margin + hashGauss(play.noise, r.id, Math.floor(t / 0.6)) * misread * (pressure < 3 ? 1.6 : 1)
     const pOpen = 1 / (1 + Math.exp(-(seen + 0.33) / 0.09))
     const depth = (pe.z - play.losZ) * dir
+    // Where he'll likely get to: the catch point plus some room to run if the window is wide (a
+    // defender a second late gives ~5 yd after the catch), for the sticks only.
+    const reach = depth + clamp(plan.margin, 0, 1) * 5
     // A human receiver gets a slight edge (the user's request: don't force it, but favor him); a
     // receiver a human defender is covering gets more (D94: throw at the human corner), and a human
     // receiver manned up by a human defender the most (D82).
-    const value = Math.pow(pOpen, 1.6) * (Math.max(1, depth + 2) + (depth >= s.sit.distance ? 4 : 0)) * humanEdge(s, r)
+    const value = Math.pow(pOpen, 1.6) * (Math.max(1, depth + 2) + (reach >= need ? sticksBonus : 0)) * shortOfSticks(reach) * humanEdge(s, r)
     if (value > bestValue) {
       bestValue = value
       bestPlan = plan
@@ -290,14 +306,16 @@ export function thinkQb(s: GameState, qb: Player): QbDecision {
   // Under real pressure: best available if it's not suicidal; else a mobile QB with a lane takes off;
   // a smart one throws it away; others hang on (and may take the sack).
   const lane = scrambleLane(s, qb)
+  // On 4th down a throwaway loses the ball as surely as a sack: give his man a chance instead (D108).
+  const lastDown = s.sit.down === 4
   if ((pressure < 2.4 || arrive < feel) && t > 0.8) {
-    if (bestPlan && bestPlan.margin > -0.6) return { kind: 'throw', plan: bestPlan }
-    if (lane && qb.r.speed >= 86) return { kind: 'scramble' }
-    if (qb.r.awareness >= 60) return { kind: 'throwAway' }
+    if (bestPlan && bestPlan.margin > (lastDown ? -1.0 : -0.6)) return { kind: 'throw', plan: bestPlan }
+    if (lane && (qb.r.speed >= 86 || lastDown)) return { kind: 'scramble' }
+    if (qb.r.awareness >= 60 && !lastDown) return { kind: 'throwAway' }
   }
   if (t > 3.4) {
-    if (bestPlan && bestPlan.margin > -0.6) return { kind: 'throw', plan: bestPlan }
-    if (lane && qb.r.speed >= 86) return { kind: 'scramble' }
+    if (bestPlan && bestPlan.margin > (lastDown ? -1.0 : -0.6)) return { kind: 'throw', plan: bestPlan }
+    if (lane && (qb.r.speed >= 86 || lastDown)) return { kind: 'scramble' }
     return { kind: 'throwAway' }
   }
   return { kind: 'none' }
